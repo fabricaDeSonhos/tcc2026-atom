@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="ATOM: arquitetura distribuída tolerante a faltas. Monografia, apresentação e código do TCC de Helder Martins dos Santos, IFC Campus Blumenau.">
+  <title>ATOM · Arquitetura distribuída tolerante a faltas</title>
+  <style>
+    :root{color-scheme:light;--paper:#faf8fc;--ink:#252135;--muted:#635c72;--accent:#614794;--line:#ded8e8}
+    *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.6}
+    main{max-width:1050px;margin:auto;padding:56px 28px 32px}.eyebrow{font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:var(--accent);font-weight:650}
+    header{padding:36px 0 44px;border-bottom:1px solid var(--line)}h1{font-size:clamp(64px,13vw,116px);letter-spacing:-.07em;line-height:1;margin:16px 0 24px;font-weight:650}
+    .subtitle{font-size:clamp(21px,3.5vw,31px);max-width:740px;line-height:1.3;margin:0 0 20px;letter-spacing:-.02em}.byline{font-size:14px;color:var(--muted);margin:0}
+    .intro{max-width:760px;color:var(--muted);margin:30px 0}.materials{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:28px 0 44px}
+    .material{display:flex;flex-direction:column;align-items:flex-start;padding:26px;border:1px solid var(--line);border-radius:12px;background:#fff}.number{color:var(--accent);font-size:12px;letter-spacing:.1em}h2{font-size:22px;line-height:1.3;margin:12px 0 8px}.material p{color:var(--muted);margin:0 0 22px}.button{display:inline-block;background:var(--accent);color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:600;margin-top:auto}
+    a{color:var(--accent);text-underline-offset:4px}a:hover{filter:brightness(.86)}a:focus-visible{outline:3px solid #ad91da;outline-offset:5px}.software{border-top:1px solid var(--line);padding-top:28px}.software h2{margin:0 0 20px}.component{display:grid;grid-template-columns:210px 1fr auto;gap:20px;align-items:start;padding:20px 0;border-bottom:1px solid var(--line)}.component h3{font-size:17px;margin:0}.component p{margin:0;color:var(--muted);font-size:14px}.links{display:flex;gap:18px;font-size:14px;white-space:nowrap}code{font-size:12px;overflow-wrap:anywhere}footer{display:flex;justify-content:space-between;gap:20px;padding-top:30px;font-size:12px;color:var(--muted)}
+    @media(max-width:650px){main{padding:24px 20px}.materials{grid-template-columns:1fr}.component{grid-template-columns:1fr;gap:8px}.subtitle{font-size:24px}footer{flex-direction:column;gap:6px}}
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="eyebrow">IFC Campus Blumenau · Ciência da Computação · 2026</div>
+      <h1>ATOM</h1>
+      <p class="subtitle">Uma arquitetura distribuída tolerante a faltas.</p>
+      <p class="byline">Trabalho de Conclusão de Curso de Helder Martins dos Santos<br>Orientação: Prof. Dr. Hylson Vescovi Netto</p>
+    </header>
+    <p class="intro">Arquitetura para serviços institucionais em múltiplos campi, com replicação de dados por consenso Raft. O software Cub's é a prova de conceito que acompanha a proposta.</p>
+    <section class="materials" aria-label="Materiais do trabalho">
+      <article class="material">
+        <span class="number">01 / APRESENTAÇÃO</span>
+        <h2>Slides e simulação</h2>
+        <p>A apresentação do projeto, com a simulação interativa do protocolo Raft.</p>
+        <a class="button" href="./slides/">Abrir os slides <span aria-hidden="true">↗</span></a>
+      </article>
+      <article class="material">
+        <span class="number">02 / MONOGRAFIA</span>
+        <h2>O trabalho completo</h2>
+        <p>Fundamentação, arquitetura, experimentos e considerações finais em PDF.</p>
+        <a class="button" href="./monografia/">Ler a monografia <span aria-hidden="true">↗</span></a>
+      </article>
+    </section>
+    <section class="software" aria-labelledby="software-title">
+      <h2 id="software-title">Código e pacote</h2>
+      <article class="component">
+        <h3>rqlite-client</h3>
+        <p>Cliente tipado para rqlite, com schemas declarativos e migrações.<br><code>npm install @cubs/rqlite-client</code></p>
+        <div class="links"><a href="https://www.npmjs.com/package/@cubs/rqlite-client">npm ↗</a><a href="https://github.com/fabricaDeSonhos/tcc2026-atom/tree/main/rqlite-client">Código ↗</a></div>
+      </article>
+      <article class="component">
+        <h3>frontend-atom</h3>
+        <p>Interface da aplicação Cub's, desenvolvida com React e TypeScript.</p>
+        <div class="links"><a href="https://github.com/fabricaDeSonhos/tcc2026-atom/tree/main/frontend-atom">Código ↗</a></div>
+      </article>
+      <article class="component">
+        <h3>backend-atom</h3>
+        <p>API e serviços da aplicação, desenvolvidos com Node.js e TypeScript.</p>
+        <div class="links"><a href="https://github.com/fabricaDeSonhos/tcc2026-atom/tree/main/backend-atom">Código ↗</a></div>
+      </article>
+    </section>
+    <footer><span>ATOM · Instituto Federal Catarinense</span><a href="https://github.com/fabricaDeSonhos/tcc2026-atom">Repositório do trabalho ↗</a></footer>
+  </main>
+</body>
+</html>

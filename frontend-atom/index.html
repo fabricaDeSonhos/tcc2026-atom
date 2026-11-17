@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/x-icon" href="/cubs.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cub's</title>
+    <!--
+      Anti-flash de tema. É um ARQUIVO e não um script inline por causa da CSP
+      de produção (`script-src 'self'`, ver nginx/nginx.conf) — inline exigiria
+      um hash sha256 que muda a cada edição do script.
+      Sem `defer`/`async` de propósito: precisa rodar antes da primeira pintura.
+    -->
+    <script src="/theme-init.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

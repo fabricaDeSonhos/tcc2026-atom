@@ -1,0 +1,196 @@
+\chapter{FUNDAMENTAÇÃO TEÓRICA}
+\pagestyle{myheadings}
+\markright{}
+
+Este capítulo apresenta o embasamento científico que sustenta a arquitetura proposta, percorrendo os estudos sobre infraestrutura de sistemas distribuídos, o paradigma de computação de borda (\textit{edge computing}) e o desenvolvimento de software a ele aplicado. Busca-se, ainda, analisar os padrões e critérios de qualidade relacionados ao desenvolvimento de software e a arquiteturas distribuídas. A fundamentação aqui exposta visa fornecer as ferramentas teóricas necessárias para compreender como o sistema pode operar sob condições de instabilidade e latência variáveis, características intrínsecas das infraestruturas multicampi de instituições de ensino. Para isso, serão explorados os conceitos de sistemas distribuídos, o teorema CAP e as adaptações modernas do motor de banco de dados SQLite para ambientes de rede descentralizados.
+
+\section{SISTEMAS DISTRIBUÍDOS E TOLERÂNCIA A FALTAS}
+
+A base conceitual deste projeto reside na capacidade de manter a integridade e a funcionalidade dos dados em ambientes onde falhas de rede e limitações de recursos são frequentes. Um sistema distribuído é caracterizado pela coordenação de múltiplos nós independentes que aparecem para o usuário final como uma única entidade coerente. No contexto da arquitetura em análise, a tolerância a faltas torna-se o pilar central, permitindo que, mesmo diante do isolamento temporário de um campus ou da falha de um servidor local, os dados acadêmicos e os registros de projetos permaneçam protegidos e, dentro do possível, acessíveis.  
+A implementação de tal tolerância exige mecanismos de replicação de estado, nos quais algoritmos de consenso preservam a ordem das operações confirmadas, sem exigir aplicação simultânea em todas as réplicas. Essa redundância é o que diferencia arquiteturas resilientes de sistemas centralizados tradicionais, que apresentam um ponto único de falha.
+
+Parte dessa descentralização apoia-se no paradigma de computação de borda (\textit{edge computing}), que consiste em deslocar o processamento e o armazenamento de dados para mais próximo de onde são gerados e consumidos, em vez de concentrá-los em data centers remotos. Essa proximidade caracteriza a chamada borda da rede. Ao reduzir a distância entre o usuário e a infraestrutura que o atende, esse modelo pode reduzir a latência de acesso a serviços locais e parte da dependência de conectividade externa. Na proposta multicampi, a coordenação de escritas continua dependente da comunicação com uma maioria do cluster. É sob essa perspectiva que os termos ``borda'' e ``nó local'' são empregados ao longo deste capítulo, sendo sua aplicação prática à infraestrutura detalhada na Seção~\ref{sec:nuvem-incerta}.
+
+\subsection{O TEOREMA CAP E A CONSISTÊNCIA DE DADOS}
+
+No desenvolvimento de sistemas distribuídos, o teorema CAP explicita um limite para serviços sujeitos a partições de rede \cite{Brewer2000,GilbertLynch2012}. Nesse contexto, consistência refere-se à linearizabilidade: as operações devem admitir uma ordem única compatível com a ordem de tempo real das operações que não se sobrepõem. Disponibilidade exige que toda requisição recebida por um nó não faltoso termine com uma resposta válida para a operação solicitada; uma simples resposta de erro não satisfaz esse requisito. Tolerar partições implica considerar a perda de comunicação entre grupos de participantes. Enquanto a partição persistir, não se pode garantir simultaneamente linearizabilidade e disponibilidade para todas as requisições.
+
+A escolha de consistência adotada pela arquitetura busca preservar o estado compartilhado. No caminho de confirmação de escritas pelo Raft, usualmente caracterizado como CP, uma partição que separe um nó da maioria impede que esse participante confirme novas alterações \cite{Ongaro2014,Ahlstrom2025}. Isso não exige que todos os nós visualizem o mesmo estado no mesmo instante. No rqlite, a garantia das consultas depende também do nível de leitura selecionado: leituras locais no nível \texttt{none} podem retornar dados desatualizados. O nível \texttt{weak}, padrão da API, também não oferece linearizabilidade; os níveis \texttt{linearizable} e \texttt{strong} empregam coordenação adicional. Essas opções não demonstram qual política foi validada em cada fluxo do Cub's \cite{RqliteReadConsistency}.
+
+\subsection{ALGORITMOS DE CONSENSO: O PROTOCOLO RAFT}
+
+No domínio dos sistemas distribuídos, a manutenção de um estado coerente entre múltiplos nós exige mecanismos de coordenação. O Raft é um algoritmo de gerenciamento de logs replicados,\footnote{Nesse contexto, log é o registro ordenado de operações usado para coordenar o estado das réplicas, e não apenas um arquivo de mensagens de diagnóstico.} concebido para oferecer segurança equivalente à de Paxos e facilitar a compreensão do consenso \cite{Ongaro2014}. Sua contribuição é preservar a ordem e as decisões confirmadas sob falhas não bizantinas, segundo as premissas do protocolo. A aplicação de entradas nos seguidores pode ocorrer com atraso, e o progresso depende de comunicação suficiente entre uma maioria dos votantes.
+
+Didaticamente, o funcionamento do Raft baseia-se na decomposição do problema de consenso em três subproblemas independentes: eleição de líder, replicação de log e segurança \cite{Ongaro2014}. Para gerenciar essa estrutura, o algoritmo opera como uma máquina de estados finitos composta por três papéis distintos: Líder, Seguidor e Candidato. A transição entre os estados é ilustrada na Figura~\ref{fig:transicao_estados}.
+
+\begin{figure}[htb]
+    \centering
+    \caption{Diagrama de transição entre os estados.} % O título fica em cima
+    \label{fig:transicao_estados}
+    \includegraphics[width=0.7\textwidth]{figuras/candidates-raft-schema.png} 
+    \par\vspace{4pt} % Pequeno espaço entre a imagem e a fonte
+    \small Fonte: \textcite{Ongaro2014}. % A fonte fica embaixo
+\end{figure}
+
+O processo é centrado em um líder por termo, eleito por uma maioria do cluster para coordenar a replicação das entradas do log. Os seguidores recebem mensagens de replicação e respondem também a solicitações de voto. Ao expirar o tempo de eleição sem comunicação válida de liderança, um seguidor pode tornar-se candidato e solicitar votos. Uma maioria comunicante e condições adequadas de temporização permitem restabelecer a coordenação; quórum, isoladamente, não elimina interrupções durante a eleição \cite{Ongaro2014}. O encaminhamento de requisições de um seguidor ao líder é uma característica da implementação rqlite, distinta das regras de consenso \cite{RqliteApi}.
+
+Esta coordenação e a manutenção da autoridade do líder são sustentadas por um fluxo constante de mensagens na rede, detalhado na Figura~\ref{fig:protocolo-raft}. O mecanismo central desta comunicação é a chamada de procedimento remoto denominada AppendEntries (Anexar Entradas). Este comando possui uma função dual: quando enviado vazio, atua como a pulsação (\textit{heartbeat}) que previne novas eleições; quando contém dados, serve como o veículo para a replicação de logs.
+
+\begin{figure}[htb]
+    \centering
+    \caption{Fluxo de mensagens e eleição de líder no protocolo Raft.} % O título fica em cima
+    \label{fig:protocolo-raft}
+    \includegraphics[width=0.7\textwidth]{figuras/raft-protocol.png}
+    \par\vspace{4pt} % Pequeno espaço entre a imagem e a fonte
+    \small Fonte: Do próprio autor. % A fonte fica embaixo
+\end{figure}
+
+Na implementação rqlite, as operações SQL são codificadas como comandos no log replicado e executadas nas réplicas. Essa replicação baseada em operações difere da cópia integral da base a cada alteração. Entretanto, a recuperação de um participante pode exigir transferência de estado por snapshot, e a confirmação de escritas permanece sujeita às trocas de mensagens com a maioria \cite{RqliteApi,RqlitePerformance}. Eventuais vantagens de tráfego dependem da carga e do estado transferido; não se infere dessa escolha uma redução quantitativa da latência entre campi.
+
+A preservação das entradas confirmadas decorre das regras de replicação e eleição: uma entrada do termo atual pode ser confirmada após sua replicação em uma maioria. O log persistente registra as operações que orientam a aplicação do estado, mas entradas ainda não confirmadas podem ser substituídas durante a reconciliação \cite{Ongaro2014}. A verificação formal de uma implementação de Raft apresentada no projeto Verdi \cite{wilcox2015verdi} constitui um referencial sobre segurança do protocolo; não comprova formalmente a implementação rqlite nem a arquitetura ATOM como um todo.
+
+O ReSQLite exemplifica outra implementação de SQLite replicado por Raft, independente do rqlite \cite{SternMuindi2024}. Sua discussão contribui para compreender possibilidades e limitações dessa combinação, sem constituir evidência de disponibilidade de sistemas acadêmicos ou de propriedades específicas do rqlite.
+
+\subsection{Quórum e dimensionamento do cluster}
+\label{sec:quorum}
+
+Um \textit{cluster} é um conjunto de nós que cooperam para manter o serviço de dados. No Raft, cada nó votante participa das decisões de eleição e confirmação de entradas do log. Quórum é a maioria absoluta desses participantes: não basta que existam cópias do banco, pois a maioria precisa estar disponível e conseguir comunicar-se. Para uma configuração estável com $N$ nós votantes, o quórum $Q$ é dado por \cite{Ongaro2014,RqliteGuidelines}:
+\begin{equation}
+    Q = \left\lfloor \frac{N}{2} \right\rfloor + 1.
+    \label{eq:quorum}
+\end{equation}
+O símbolo $\lfloor x \rfloor$ representa a parte inteira inferior de $x$. Assim, três nós exigem dois votos, enquanto cinco exigem três. A contagem inclui o próprio líder; réplicas sem direito a voto não entram no cálculo de $N$.
+
+O número máximo $F$ de nós simultaneamente indisponíveis que ainda permite manter uma maioria comunicante corresponde a:
+\begin{equation}
+    F = N - Q = \left\lfloor \frac{N-1}{2} \right\rfloor.
+    \label{eq:falhas}
+\end{equation}
+Inversamente, para tolerar $F$ falhas, o dimensionamento mínimo é:
+\begin{equation}
+    N_{\min} = 2F + 1.
+    \label{eq:nos-minimos}
+\end{equation}
+Essas expressões tratam de falhas por parada ou perda de comunicação, não de participantes maliciosos. A continuidade também pressupõe conectividade entre os sobreviventes, armazenamento operacional e condições para eleger um líder. Acrescentar um quarto votante a um cluster de três não aumenta a tolerância: ambos suportam uma falha; cinco votantes são necessários para suportar duas \cite{RqliteGuidelines}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Quórum e tolerância a falhas por quantidade de nós votantes.}
+    \label{tab:quorum}
+    \begin{tabular}{ccc}
+        \toprule
+        Nós votantes ($N$) & Quórum ($Q$) & Falhas toleradas ($F$) \\
+        \midrule
+        1 & 1 & 0 \\
+        3 & 2 & 1 \\
+        4 & 3 & 1 \\
+        5 & 3 & 2 \\
+        7 & 4 & 3 \\
+        \bottomrule
+    \end{tabular}
+    \par\vspace{4pt}
+    \small Fonte: Elaborado pelo autor com base em \textcite{RqliteGuidelines}.
+\end{table}
+
+Na replicação, o líder envia mensagens \textit{AppendEntries} aos seguidores. Uma entrada do termo atual pode ser confirmada após sua replicação em uma maioria, incluindo o líder. Os seguidores aplicam as entradas confirmadas ao receberem o índice de confirmação. Portanto, confirmar uma escrita não significa aguardar que todos os campi tenham aplicado a alteração ao mesmo instante; significa estabelecer uma decisão que deve ser preservada pelas lideranças futuras \cite{Ongaro2014}.
+
+A perda de quórum suspende a confirmação de novas escritas. A existência de SQLite local não autoriza um campus isolado a alterar unilateralmente o estado compartilhado. Consultas locais podem continuar com o nível de consistência \texttt{none}, se permitido pela aplicação, mas podem retornar dados desatualizados; não equivalem à garantia de uma leitura consistente com o cluster \cite{RqliteReadConsistency}.
+
+\subsection{O TEOREMA CAP E A ADAPTAÇÃO PARA A BORDA}
+
+A distribuição geográfica dos votantes pode ampliar o tempo necessário à confirmação de escritas, pois o líder depende da comunicação com uma maioria. A replicação de operações não elimina esse custo de coordenação. As adaptações de SQLite para a borda apresentam escolhas distintas de consistência e persistência \cite{Ahlstrom2025}; elas não devem ser atribuídas indistintamente ao rqlite. Nessa implementação, escritas enfileiradas constituem um modo opcional, e o recebimento na fila não equivale à confirmação pelo consenso \cite{RqliteQueuedWrites}. O caminho da aplicação examinado neste trabalho não habilita esse modo, conforme a Seção~\ref{sec:requisicoes-indisponiveis}. Não se pressupõem logs voláteis nem redução das garantias de durabilidade como configuração da ATOM.
+
+\subsection{RESILIÊNCIA E REPLICAÇÃO DE ESTADO}
+
+A resiliência de uma arquitetura distribuída define-se pela sua capacidade de manter a funcionalidade e a integridade operacional após a falha crítica de um ou mais de seus componentes. No âmbito do modelo proposto, a replicação de estado visa mitigar o risco do Ponto Único de Falha (\textit{Single Point of Failure}), uma vulnerabilidade crítica em sistemas estritamente centralizados na nuvem, onde a queda de um servidor central ou a interrupção do link de internet principal paralisaria as atividades de todos os campi. A proposta de uma infraestrutura tolerante a faltas inverte essa lógica ao distribuir a inteligência e os dados pela borda da rede.
+
+A replicação de serviços e a ordenação de requisições são abordadas em trabalhos sobre tolerância a faltas em serviços web \cite{Zhao2009}. Na ATOM, a aplicação desses princípios ocorre pela integração da aplicação com o banco replicado: cada campus previsto hospeda serviços locais, mas sua réplica pode estar atrasada ou isolada. O processamento local não assegura autonomia de escrita, e a falha do frontend ou da API pode impedir o acesso do usuário mesmo com o cluster operacional. Roteamento, acesso alternativo e recuperação de conexões são responsabilidades adicionais da arquitetura, não garantias do Raft.
+
+A avaliação experimental com o motor rqlite é descrita no capítulo de desenvolvimento. Do ponto de vista do protocolo, a replicação preserva as entradas confirmadas diante das falhas toleradas pela configuração. A manutenção do quórum permite retomar a coordenação após a perda de um líder, mas não elimina o intervalo de eleição nem garante que todas as requisições da aplicação tenham sucesso durante a transição \cite{Ongaro2014}.
+
+É necessário distinguir o comportamento do cluster diante de falhas parciais daquele observado sob perda de quórum. Enquanto uma maioria de votantes permanecer ativa e comunicante, a perda do líder pode ser superada por uma nova eleição; a perda de um seguidor não exige, por si só, a troca de liderança.
+
+Contudo, caso o número de votantes comunicantes caia abaixo do quórum (por exemplo, com apenas um nó operante em um \textit{cluster} de três), não há maioria para eleger uma nova liderança ou confirmar novas escritas. Um participante isolado pode tentar eleições sem obter os votos necessários. O comportamento concreto de seus estados também depende dos mecanismos de detecção e pré-eleição da implementação; a garantia relevante é a impossibilidade de confirmar decisões sem maioria, prevenindo escritas divergentes \cite{Ongaro2014,RqliteGuidelines}.
+
+\subsubsection{Papel do log, compactação e recuperação por snapshots}
+\label{sec:snapshot-recuperacao}
+
+O log replicado participa tanto da operação normal quanto da recuperação dos nós. Ao registrar operações em sequência, permite aplicar as entradas confirmadas na mesma ordem. No retorno de um participante, o estado persistido pode ser aproveitado, e as entradas faltantes podem ser recebidas do líder. Entradas não confirmadas não devem ser tratadas como alterações definitivas, pois podem ser substituídas durante a reconciliação \cite{Ongaro2014}.
+
+A recuperação de um participante exige considerar quanto seu estado se distanciou do cluster durante a interrupção. Segundo \textcite{Ongaro2014}, o log não pode crescer indefinidamente: a compactação por \textit{snapshot} registra o estado confirmado até determinado índice, permitindo descartar entradas anteriores. Quando um seguidor retorna e as entradas necessárias ainda estão disponíveis, ele pode atualizar-se pela replicação do log. Se o líder já descartou uma entrada necessária a essa atualização, o protocolo prevê o envio de um snapshot ao participante atrasado, seguido das entradas posteriores ao estado transferido.
+
+Assim, a expressão janela de retenção não deve ser entendida como um prazo fixo de horas ou dias. O ponto relevante é a relação entre o índice de que o seguidor necessita e as entradas ainda conservadas pelo líder. Dois isolamentos com a mesma duração podem produzir atrasos diferentes, conforme o volume de operações e as condições de compactação. Essa distinção ajuda a compreender por que reiniciar o processo nem sempre corresponde a recuperar imediatamente uma réplica atualizada.
+
+Na implementação rqlite utilizada como referência no ambiente, a versão 10.3.3, a restauração recebe o fluxo do snapshot, extrai a base para um arquivo temporário e substitui o estado local antes de atualizar os índices de aplicação. Esse procedimento envolve gravação e processamento no hospedeiro, além da transferência pela rede \cite{RqliteStore1033}. Portanto, o término do download, isoladamente, não caracteriza a conclusão de todas as etapas de recuperação.
+
+A documentação do rqlite relaciona a frequência dos snapshots ao uso de CPU, operações de disco, crescimento do log e tempo de atualização de seguidores \cite{RqlitePerformance}. Para o cenário de borda estudado, propõe-se avaliar esse compromisso em conjunto com a banda disponível: conservar mais entradas pode favorecer a recuperação pelo log em algumas interrupções, mas exige armazenamento; produzir snapshots com maior frequência também envolve trabalho adicional. A escolha desses parâmetros requer medição no ambiente, sem pressupor um ajuste universal.
+
+Um snapshot de sincronização e uma cópia de segurança possuem finalidades distintas. O primeiro participa da recuperação do estado replicado; a política de cópias de segurança deve permitir recuperar versões preservadas fora do funcionamento corrente do cluster. Como interpretação para o projeto, a existência de réplicas não dispensa essa política, pois uma exclusão lógica autorizada também pode ser propagada aos participantes.
+
+\subsubsection{Limites de progresso e impasses de coordenação}
+\label{sec:limites-progresso}
+
+A segurança do estado replicado e a capacidade de continuar processando operações são propriedades distintas. Segundo \textcite{Ongaro2014}, uma eleição pode terminar com votos divididos, sem que um candidato obtenha maioria. O Raft utiliza tempos de eleição aleatórios para reduzir a repetição desses empates. Ainda assim, a formação de uma liderança depende de condições de comunicação suficientes entre os participantes. Interrupções recorrentes podem dificultar o progresso mesmo quando os dados confirmados permanecem preservados.
+
+Na ausência de uma maioria comunicante, novas escritas não podem ser confirmadas. Essa condição é tratada neste trabalho como um impasse de coordenação, e não como um \textit{deadlock} clássico de processos que aguardam recursos uns dos outros. Para o planejamento experimental, importa observar quanto tempo a indisponibilidade persiste, se há eleições repetidas e como as solicitações da aplicação são encerradas ou retomadas. Preservar a consistência não equivale, por si só, a assegurar uma resposta útil a cada usuário durante a interrupção.
+
+\subsection{Sistemas de Arquivos Hierárquicos e Estruturação de Dados em Árvore}
+
+Os fundamentos de consenso e replicação discutidos nas subseções anteriores explicam como preservar um estado compartilhado entre nós. A fundamentação do artefato de estudo exige também compreender como as informações desse estado podem ser organizadas e relacionadas pela aplicação. Para essa segunda dimensão, os sistemas de arquivos hierárquicos oferecem um referencial teórico de composição e navegação em árvore, independentemente do mecanismo empregado para persistir e replicar os dados.
+
+A organização hierárquica constitui um dos modelos mais consolidados para representação e gerenciamento de estruturas de armazenamento em sistemas operacionais. Conforme descreve \textcite{maziero2019sistemas}, os sistemas de arquivos (\textit{file systems}) organizam diretórios e arquivos em uma estrutura em árvore, oferecendo uma abstração capaz de representar informações de maneira ordenada e previsível. Nessa arquitetura, os diretórios atuam como nós internos da hierarquia, organizando e agrupando outros diretórios e arquivos, enquanto estes últimos representam os nós terminais da estrutura.
+
+Esse modelo hierárquico permite organizar grandes volumes de informação por meio de caminhos (\textit{paths}) determinísticos, delimitando o contexto lógico de cada elemento e preservando suas relações de pertencimento dentro da árvore. A decomposição da estrutura em níveis sucessivos reduz a complexidade da organização global, permitindo que cada diretório concentre apenas a responsabilidade sobre os elementos imediatamente subordinados, característica que favorece a escalabilidade da estrutura sem comprometer sua organização lógica.
+
+Um aspecto fundamental desse paradigma reside em sua natureza recursiva: cada diretório pode conter outros diretórios estruturalmente idênticos, formando uma composição homogênea na qual todos os níveis da hierarquia obedecem ao mesmo conjunto de regras. Embora originalmente concebidos para a organização de arquivos em sistemas operacionais, os princípios de composição hierárquica, encapsulamento e navegação recursiva constituem um modelo amplamente empregado na representação de estruturas informacionais complexas, servindo como referencial conceitual para arquiteturas que organizam dados por meio de relações de composição entre seus elementos.
+
+Neste trabalho, esse referencial fundamenta a organização lógica do conteúdo no artefato de estudo, cuja estrutura será apresentada no capítulo de desenvolvimento. A aproximação está nos princípios de pertencimento, composição e recursividade, sem pressupor que uma aplicação deva reproduzir a distinção entre arquivos e diretórios. Assim, a estrutura em árvore fornece a base conceitual para o modelo de informação, enquanto o consenso e a replicação sustentam a manutenção de seu estado distribuído.
+
+\section{Infraestrutura e a ``Nuvem Incerta''}
+\label{sec:nuvem-incerta}
+
+Esta seção analisa dependências de infraestrutura relevantes para a proposta multicampi. A expressão ``nuvem incerta'' remete à discussão mais ampla de incertezas em serviços de nuvem \cite{Mezni2018}; aqui, o recorte concentra-se na conectividade, na disponibilidade dos hospedeiros e na portabilidade. As subseções seguintes discutem a aproximação dos serviços aos usuários e os limites dessa estratégia.
+
+
+\subsection{A Nuvem Incerta e a Necessidade da Borda (\textit{Edge})}
+
+Embora a computação em nuvem ofereça recursos de escalabilidade, o acesso a serviços remotos depende da conectividade e da disponibilidade da infraestrutura contratada. A literatura sobre incertezas em nuvem contempla diferentes fontes de variação e risco \cite{Mezni2018}. No recorte institucional estudado, a interrupção do enlace externo pode impedir o uso das ferramentas hospedadas remotamente, motivando a investigação de alternativas de implantação local.
+
+Dessa forma, a arquitetura proposta aproxima processamento e armazenamento dos usuários ao prever frontend, backend/API e um nó rqlite em cada campus. Subdomínios por unidade identificam os pontos de acesso do ambiente experimental descrito na Seção~\ref{sec:simulacao-campi}. A presença desses componentes locais não elimina a coordenação do estado compartilhado nem comprova sua implantação nos centros de dados físicos da instituição.
+
+Tal abordagem foi adotada com o propósito de mitigar os efeitos de falhas localizadas. O frontend e a API podem executar localmente, e o rqlite conserva uma réplica do estado aplicado. Contudo, a confirmação de novas escritas exige maioria comunicante; leituras locais potencialmente desatualizadas dependem da política de consistência. A continuidade da experiência do usuário exige ainda serviços acessíveis, recuperação das conexões e, diante da perda do hospedeiro local, uma estratégia de acesso alternativo. O isolamento de um campus não é, portanto, um evento necessariamente transparente à aplicação.
+
+\subsection{Portabilidade de Nós e Independência de Provedor}
+
+A descentralização do processamento para a borda exige uma infraestrutura que facilite a reprodução do ambiente em diferentes provedores de hospedagem. A dependência de um único fornecedor, conhecida como \textit{vendor lock-in}, surge quando a arquitetura de software se apoia em serviços e APIs proprietárias que tornam a migração para outros ambientes técnica ou financeiramente inviável \cite{Rozanska2019}. Em uma estrutura institucional multicampi, tal dependência configura um risco estratégico, pois submete a continuidade dos serviços acadêmicos às políticas e à disponibilidade de terceiros.
+
+Para mitigar esse risco, o modelo proposto busca facilitar a portabilidade dos nós por duas estratégias complementares. Na camada de dados, o binário autocontido do rqlite reúne o motor de armazenamento SQLite e a coordenação Raft, reduzindo a preparação do ambiente de execução. Sua utilização continua sujeita à compatibilidade de sistema operacional e arquitetura de processador, às permissões, ao armazenamento persistente e à conectividade exigida pelo cluster. Servidores locais e máquinas de laboratório podem hospedar nós quando atendem a esses requisitos.
+
+Na camada de aplicação, a conteinerização empacota código, dependências e ambiente de execução em imagens reproduzíveis \cite{DockerContainers}. Isso reduz divergências entre hospedeiros, mas não garante comportamento idêntico: recursos de hardware, núcleo do sistema operacional, rede, volumes e configuração continuam influenciando a execução. A migração requer verificar essas condições no destino.
+
+A estratégia favorece a implantação em servidores internos ou provedores públicos compatíveis, com parametrização dos endereços, da lista de participantes, dos acessos e do armazenamento. Essa possibilidade de reprodução contribui para reduzir o vínculo com fornecedores \cite{Rozanska2019}, sem eliminar dependências externas. No perfil de publicação descrito no desenvolvimento, por exemplo, o acesso público depende dos serviços da Cloudflare, separadamente da comunicação privada do cluster.
+
+\section{PADRÕES DE QUALIDADE E MANUTENIBILIDADE}
+
+A construção de arquiteturas distribuídas complexas, como a proposta neste trabalho, exige um rigoroso controle de qualidade para evitar a degradação sistêmica ao longo do tempo. Sob a ótica da Gestão da Qualidade Total, a qualidade não deve ser vista como um estágio final de inspeção, mas como uma característica intrínseca a todos os processos de concepção e execução. A padronização e a melhoria contínua são práticas que favorecem a previsibilidade operacional e o atendimento aos requisitos estabelecidos, minimizando retrabalhos e falhas em ambientes onde a consistência do dado é crítica \cite{Martinelli2009}.
+
+\subsection{A NORMA ISO/IEC 25010}
+
+Para orientar a análise dos atributos do software, utiliza-se o modelo de qualidade da ISO/IEC 25010:2023 \cite{ISO25010}. Confiabilidade e manutenibilidade oferecem critérios pertinentes às arquiteturas distribuídas; sua utilização como referencial não comprova conformidade nem substitui a definição de métricas. A atenção a atributos de qualidade durante o projeto arquitetural também é discutida por \textcite{SilveiraNeto2025}.
+
+Sob o domínio da Confiabilidade, destacam-se quatro subcaracterísticas relevantes à análise da proposta:
+
+\begin{itemize}
+    \item \textbf{Ausência de falhas (\textit{Faultlessness}):} Refere-se ao funcionamento sem falhas nas condições normais especificadas. A coordenação de escritas pelo Raft contribui para a segurança do estado replicado, mas não assegura ausência de defeitos na aplicação.
+    \item \textbf{Disponibilidade (\textit{Availability}):} Refere-se à condição de o produto estar operacional e acessível quando necessário. Na ATOM, depende tanto do cluster quanto da API, da interface e dos caminhos de acesso.
+    \item \textbf{Tolerância a falhas (\textit{Fault Tolerance}):} Refere-se à operação nas condições de falha especificadas. No cluster, o progresso das escritas depende da manutenção de quórum e das condições de comunicação e operação.
+    \item \textbf{Recuperabilidade (\textit{Recoverability}):} Refere-se à recuperação dos dados e do estado operacional após uma interrupção. No banco replicado, o retorno pode envolver reconciliação de logs ou instalação de snapshots; a retomada da aplicação requer verificações adicionais.
+\end{itemize}
+
+Portanto, a norma oferece um vocabulário comum que vincula cada decisão de projeto a um atributo de qualidade verificável, permitindo relacionar decisões de projeto a critérios de avaliação, sem inferir que o Raft satisfaça sozinho todos esses atributos. Esse mesmo modelo de qualidade abrange ainda a Manutenibilidade, dimensão igualmente crítica para uma arquitetura distribuída que precisa evoluir ao longo do tempo sem acumular dívidas que comprometam sua integridade. Esse aspecto é retomado na discussão sobre gestão e qualidade de software a seguir.
+
+\subsection{GESTÃO ÁGIL E A QUALIDADE DE SOFTWARE APLICADA}
+
+O desenvolvimento de ferramentas voltadas para a gestão de projetos e equipes exige que a arquitetura caminhe em sincronia com os ciclos de entrega ágeis. A agilidade em sistemas complexos é mantida por meio de ciclos rápidos de inspeção e adaptação, permitindo que a qualidade seja testada de forma incremental \cite{Sutherland2014}. Fluxos de trabalho como Scrum e Kanban materializam esses ciclos ao organizar o trabalho da equipe em quadros de tarefas, nos quais o estado de cada atividade é continuamente inspecionado e ajustado. Para sustentar a colaboração e a atualização desse estado compartilhado, é necessária uma infraestrutura estável.
+
+Essa relação não é, neste trabalho, apenas teórica. A própria condução do projeto adota um fluxo de gestão baseado em Kanban para coordenar as tarefas da equipe, e é precisamente esse tipo de fluxo que o Cub's se propõe a atender: a ferramenta tem como objetivo oferecer, à instituição, quadros de organização de tarefas em equipe apoiados sobre a arquitetura distribuída descrita neste capítulo. Dessa forma, a integração entre a gestão ágil e os padrões da ISO/IEC 25010 orienta o desenvolvimento para conciliar a função organizacional com a análise de manutenibilidade, recuperação e continuidade em ambientes distribuídos.

@@ -1,0 +1,43 @@
+{
+  "name": "cubs-components",
+  "private": true,
+  "version": "0.4.0",
+  "type": "module",
+  "description": "Primitivas de UI do Cub's — dual-mode (react-hook-form ou state), sobre o contrato de tokens do tema.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./calendar": {
+      "types": "./dist/calendar/index.d.ts",
+      "import": "./dist/calendar/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "bump": "node scripts/bump.mjs",
+    "prepack": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "clsx": "2.1.1",
+    "dayjs": "1.11.23",
+    "motion": "13.4.4",
+    "tailwind-merge": "3.6.0"
+  },
+  "peerDependencies": {
+    "@iconify/react": ">=6.0.0",
+    "@radix-ui/react-checkbox": ">=1.3.0",
+    "@radix-ui/react-dialog": ">=1.1.0",
+    "@radix-ui/react-popover": ">=1.1.0",
+    "@radix-ui/react-select": ">=2.3.0",
+    "react": ">=19.0.0",
+    "react-hook-form": ">=7.80.0"
+  }
+}

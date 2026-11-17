@@ -1,0 +1,288 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Tema base do Cub's — tokens fundamentais sobre a paleta clássica:
+ *
+ *   background  → light-100 / dark-900
+ *   contrast    → light-200 / dark-800   [superfícies e zebra]
+ *   active      → light-300 / dark-600   [hover/seleção]
+ *   divider     → light-300 / dark-700   [bordas padrão]
+ *   foreground  → dark-700 / light-300   [texto]
+ *   rounded     → raio padrão do projeto = rounded-xl
+ *
+ * `active` e `divider` são tokens separados porque representam intenções
+ * diferentes: o primeiro precisa aparecer no hover, o segundo deve recuar.
+ *
+ * COMO ADICIONAR UM TOKEN DE COR (2 passos):
+ *   1. defina o valor (light + dark) em :root e .dark abaixo;
+ *   2. registre em @theme inline (`--color-<nome>: var(--<nome>)`).
+ * É o passo 2 que faz o Tailwind GERAR as classes bg-<nome>/text-<nome>/
+ * border-<nome>/hover:bg-<nome>. Sem ele, `bg-<nome>` não existe.
+ *
+ * A escala light/dark abaixo é a do frontend clássico do Cub's. Não há tokens
+ * por componente: cada peça compõe a partir desta base com utilitários
+ * (bg-contrast, border-divider, rounded, ...).
+ */
+:root {
+  --background: var(--color-light-100);
+  --contrast: var(--color-light-200);
+  --active: var(--color-light-300);
+  --divider: var(--color-light-300);
+  --divider-contrast: var(--color-light-500);
+  --foreground: var(--color-dark-700);
+
+  /* No light, mais matéria e reflexo preservam a leitura do blur sobre o
+     background claro. O dark mantém a transparência histórica. */
+  --glass: rgb(215 215 215 / 72%);
+  /* polished: rgba(lighten(0.08, '#d7d7d7'), 0.88). Campo elevado sobre glass. */
+  --floating-input: rgba(235, 235, 235, 0.88);
+  --glow-purple-background: theme(--color-violet-400);
+
+  /* Tom "cheio" (bare) de cada cor de destaque, JÁ theme-aware: 600 no light.
+     Mapeia os nomes semânticos aos hues do Tailwind (red→rose, pink→pink,
+     purple→violet, green→emerald). É o que faz bg-p-red / text-p-red /
+     border-p-red / shadow-p-red seguirem as regras sem precisar de sufixo. */
+  --p-red: theme(--color-rose-600);
+  --p-pink: theme(--color-pink-600);
+  --p-blue: theme(--color-blue-600);
+  --p-purple: theme(--color-violet-600);
+  --p-green: theme(--color-emerald-600);
+  /* Cores adicionais: orange também integra a palette geral; yellow e grey
+     completam o vocabulário das options de select. */
+  --p-orange: theme(--color-orange-600);
+  --p-yellow: theme(--color-amber-600);
+  --p-grey: var(--color-dark-100);
+}
+
+.dark {
+  --background: var(--color-dark-900);
+  --contrast: var(--color-dark-800);
+  --active: var(--color-dark-600);
+  --divider: var(--color-dark-700);
+  --divider-contrast: var(--color-dark-600);
+  --foreground: var(--color-light-300);
+  --glass: rgb(55 55 55 / 60%);
+  /* polished: rgba(darken(0.075, '#373737'), 0.88). Campo recuado no dark. */
+  --floating-input: rgba(36, 36, 36, 0.88);
+  --glow-purple-background: theme(--color-violet-400);
+
+  /* No dark, o tom cheio cai para 500 (regra de superfície/borda da palette). */
+  --p-red: theme(--color-rose-500);
+  --p-pink: theme(--color-pink-500);
+  --p-blue: theme(--color-blue-500);
+  --p-purple: theme(--color-violet-500);
+  --p-green: theme(--color-emerald-500);
+  --p-orange: theme(--color-orange-500);
+  --p-yellow: theme(--color-amber-500);
+  --p-grey: var(--color-light-900);
+}
+
+/* Fonte padrão do projeto. Sobrescrever --font-sans faz TODO o app herdar
+   Noto Sans (o preflight do Tailwind aponta o font-family do <html> para cá,
+   e o utilitário font-sans também). A fonte é carregada em src/main.tsx via
+   @fontsource-variable/noto-sans. */
+@theme {
+  --font-sans: 'Noto Sans Variable', ui-sans-serif, system-ui, sans-serif;
+
+  /* Escala neutra histórica do Cub's. Mantê-la nomeada facilita comparar o
+     app atual com as referências antigas sem espalhar hex pelos componentes. */
+  --color-dark-100: #606060;
+  --color-dark-200: #575757;
+  --color-dark-300: #505050;
+  --color-dark-400: #474747;
+  --color-dark-500: #404040;
+  --color-dark-600: #373737;
+  --color-dark-700: #303030;
+  --color-dark-800: #272727;
+  --color-dark-900: #202020;
+
+  --color-light-100: #f7f7f7;
+  --color-light-200: #f0f0f0;
+  --color-light-300: #d7d7d7;
+  --color-light-400: #d0d0d0;
+  --color-light-500: #c7c7c7;
+  --color-light-600: #c0c0c0;
+  --color-light-700: #b7b7b7;
+  --color-light-800: #b0b0b0;
+  --color-light-900: #a7a7a7;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-contrast: var(--contrast);
+  --color-active: var(--active);
+  --color-divider: var(--divider);
+  --color-divider-contrast: var(--divider-contrast);
+  --color-foreground: var(--foreground);
+  --color-glass: var(--glass);
+  --color-floating-input: var(--floating-input);
+
+  /* Tom cheio (bare) theme-aware -> gera bg-p-red, text-p-red, border-p-red,
+     shadow-p-red (idem blue/purple/green). Ex.: `bg-p-red text-light-100` para um
+     preenchido, ou `text-p-red` para texto na cor. shadow-p-red só define a
+     COR da sombra; combine com um tamanho (ex.: `shadow-xl shadow-p-red`). */
+  --color-p-red: var(--p-red);
+  --color-p-pink: var(--p-pink);
+  --color-p-blue: var(--p-blue);
+  --color-p-purple: var(--p-purple);
+  --color-p-green: var(--p-green);
+  --color-p-orange: var(--p-orange);
+  --color-p-yellow: var(--p-yellow);
+  --color-p-grey: var(--p-grey);
+}
+
+/*
+ * Escala COMPLETA das cores de destaque como cores nativas do Tailwind, com os
+ * nomes semânticos do projeto apontando para os hues (red→rose, pink→pink,
+ * purple→violet, green→emerald). Isto gera p-red-50 ... p-red-950 em TODOS os
+ * utilitários de cor (bg-, text-, border-, ring-, shadow-, from-, ...), então
+ * dá para controlar o tom por tema quando precisar de precisão:
+ *
+ *   texto na cor .....: text-p-red-600 dark:text-p-red-400
+ *   borda na cor .....: border-p-red-600 dark:border-p-red-500
+ *   sombra suave .....: shadow-xl shadow-p-red-600/20 dark:shadow-p-red-500/20
+ *
+ * É a fonte única de verdade da palette: o objeto PALETTE (src/lib/palette.ts)
+ * compõe estas mesmas classes para o caso de cor dinâmica por prop.
+ */
+@theme {
+  --color-p-red-50: var(--color-rose-50);
+  --color-p-red-100: var(--color-rose-100);
+  --color-p-red-200: var(--color-rose-200);
+  --color-p-red-300: var(--color-rose-300);
+  --color-p-red-400: var(--color-rose-400);
+  --color-p-red-500: var(--color-rose-500);
+  --color-p-red-600: var(--color-rose-600);
+  --color-p-red-700: var(--color-rose-700);
+  --color-p-red-800: var(--color-rose-800);
+  --color-p-red-900: var(--color-rose-900);
+  --color-p-red-950: var(--color-rose-950);
+
+  --color-p-pink-50: var(--color-pink-50);
+  --color-p-pink-100: var(--color-pink-100);
+  --color-p-pink-200: var(--color-pink-200);
+  --color-p-pink-300: var(--color-pink-300);
+  --color-p-pink-400: var(--color-pink-400);
+  --color-p-pink-500: var(--color-pink-500);
+  --color-p-pink-600: var(--color-pink-600);
+  --color-p-pink-700: var(--color-pink-700);
+  --color-p-pink-800: var(--color-pink-800);
+  --color-p-pink-900: var(--color-pink-900);
+  --color-p-pink-950: var(--color-pink-950);
+
+  --color-p-blue-50: var(--color-blue-50);
+  --color-p-blue-100: var(--color-blue-100);
+  --color-p-blue-200: var(--color-blue-200);
+  --color-p-blue-300: var(--color-blue-300);
+  --color-p-blue-400: var(--color-blue-400);
+  --color-p-blue-500: var(--color-blue-500);
+  --color-p-blue-600: var(--color-blue-600);
+  --color-p-blue-700: var(--color-blue-700);
+  --color-p-blue-800: var(--color-blue-800);
+  --color-p-blue-900: var(--color-blue-900);
+  --color-p-blue-950: var(--color-blue-950);
+
+  --color-p-purple-50: var(--color-violet-50);
+  --color-p-purple-100: var(--color-violet-100);
+  --color-p-purple-200: var(--color-violet-200);
+  --color-p-purple-300: var(--color-violet-300);
+  --color-p-purple-400: var(--color-violet-400);
+  --color-p-purple-500: var(--color-violet-500);
+  --color-p-purple-600: var(--color-violet-600);
+  --color-p-purple-700: var(--color-violet-700);
+  --color-p-purple-800: var(--color-violet-800);
+  --color-p-purple-900: var(--color-violet-900);
+  --color-p-purple-950: var(--color-violet-950);
+
+  --color-p-green-50: var(--color-emerald-50);
+  --color-p-green-100: var(--color-emerald-100);
+  --color-p-green-200: var(--color-emerald-200);
+  --color-p-green-300: var(--color-emerald-300);
+  --color-p-green-400: var(--color-emerald-400);
+  --color-p-green-500: var(--color-emerald-500);
+  --color-p-green-600: var(--color-emerald-600);
+  --color-p-green-700: var(--color-emerald-700);
+  --color-p-green-800: var(--color-emerald-800);
+  --color-p-green-900: var(--color-emerald-900);
+  --color-p-green-950: var(--color-emerald-950);
+
+  /* Cores adicionais da palette/chips: orange→orange, yellow→amber,
+     grey→light/dark histórico do Cub's. */
+  --color-p-orange-50: var(--color-orange-50);
+  --color-p-orange-100: var(--color-orange-100);
+  --color-p-orange-200: var(--color-orange-200);
+  --color-p-orange-300: var(--color-orange-300);
+  --color-p-orange-400: var(--color-orange-400);
+  --color-p-orange-500: var(--color-orange-500);
+  --color-p-orange-600: var(--color-orange-600);
+  --color-p-orange-700: var(--color-orange-700);
+  --color-p-orange-800: var(--color-orange-800);
+  --color-p-orange-900: var(--color-orange-900);
+  --color-p-orange-950: var(--color-orange-950);
+
+  --color-p-yellow-50: var(--color-amber-50);
+  --color-p-yellow-100: var(--color-amber-100);
+  --color-p-yellow-200: var(--color-amber-200);
+  --color-p-yellow-300: var(--color-amber-300);
+  --color-p-yellow-400: var(--color-amber-400);
+  --color-p-yellow-500: var(--color-amber-500);
+  --color-p-yellow-600: var(--color-amber-600);
+  --color-p-yellow-700: var(--color-amber-700);
+  --color-p-yellow-800: var(--color-amber-800);
+  --color-p-yellow-900: var(--color-amber-900);
+  --color-p-yellow-950: var(--color-amber-950);
+
+  --color-p-grey-50: var(--color-light-100);
+  --color-p-grey-100: var(--color-light-200);
+  --color-p-grey-200: var(--color-light-300);
+  --color-p-grey-300: var(--color-light-500);
+  --color-p-grey-400: var(--color-light-700);
+  --color-p-grey-500: var(--color-light-900);
+  --color-p-grey-600: var(--color-dark-100);
+  --color-p-grey-700: var(--color-dark-300);
+  --color-p-grey-800: var(--color-dark-500);
+  --color-p-grey-900: var(--color-dark-700);
+  --color-p-grey-950: var(--color-dark-900);
+}
+
+/* `rounded` (sem sufixo) passa a valer o raio padrão do projeto (xl).
+   Fica em @layer utilities DEPOIS do import: mesma layer e especificidade
+   do utilitário core, então a ordem de fonte garante que este vence. */
+@layer utilities {
+  .rounded {
+    border-radius: theme(--radius-xl);
+  }
+
+  /* Glow clássico do Cub's: preenchimento e sombra usam exatamente a mesma
+     cor. As duas camadas abaixo são a geometria do `shadow-xl` do Tailwind. */
+  .glow-purple-hover:hover,
+  .glow-purple-hover:focus-visible,
+  .glow-purple-hover[data-highlighted] {
+    background-color: var(--glow-purple-background);
+    color: white;
+    box-shadow: 0 4px 16px var(--glow-purple-background);
+  }
+}
+
+@layer base {
+
+  html {
+    cursor: url('/cursor-dark.svg') 2 2, auto;
+  }
+
+  html.dark {
+    cursor: url('/cursor-light.svg') 2 2, auto;
+  }
+
+  /* Toda borda sem cor explícita usa o divider. */
+  * {
+    @apply border-divider;
+  }
+
+  body {
+    @apply min-h-dvh bg-background text-foreground antialiased;
+  }
+}

@@ -1,0 +1,47 @@
+name: Publicar materiais do ATOM
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'slides/**'
+      - 'monografia/monografia.pdf'
+      - 'scripts/build-pages.mjs'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Montar somente os arquivos públicos
+        run: node scripts/build-pages.mjs
+      - name: Configurar Pages
+        uses: actions/configure-pages@v5
+      - name: Enviar site estático
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - name: Publicar
+        id: deployment
+        uses: actions/deploy-pages@v4

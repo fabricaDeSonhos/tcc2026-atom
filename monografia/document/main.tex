@@ -1,0 +1,306 @@
+% Modelo de TCC do curso de Bacharelado em Ciência da Computação - IFC Blumenau
+% Baseado no modelo da Engenharia de Controle e Automação - UFSC/Campus Blumenau, de Ciro André Pitz, revisado por Brenda Teresa Porto de Matos
+
+\documentclass[
+12pt,				% tamanho da fonte
+%openright,			% capítulos começam em pág ímpar (insere página vazia caso preciso)
+oneside,			% para impressão no anverso. Oposto a twoside
+a4paper,			% tamanho do papel. 
+chapter=TITLE,		% títulos de capítulos convertidos em letras maiúsculas
+section=TITLE,		% títulos de seções convertidos em letras maiúsculas
+%subsection=TITLE,	% títulos de subseções convertidos em letras maiúsculas
+%subsubsection=TITLE,% títulos de subsubseções convertidos em letras maiúsculas
+% -- opções do pacote babel --
+english,			% idioma adicional para hifenização
+brazil				% o último idioma é o principal do documento
+]{abntex2}
+
+\usepackage{configs/config} % personalização da ABNTEX2 
+%\addbibresource{pos_textual/ref.bib} % Seus arquivos de referências
+\addbibresource{pos_textual/referencias.bib}
+
+%\captionsetup{width=\textwidth}
+\captionsetup{font=footnotesize}
+\captionsetup{skip=0.0cm}
+\captionsetup{format=hang}
+\counterwithout{footnote}{chapter}
+\interfootnotelinepenalty=10000
+
+\setabbreviationstyle[acronym]{long-short}
+
+\pdfminorversion=6
+
+%---------------------------------------------------------------------------------------------
+%--------- DADOS BÁSICOS DO TCC (Preencher todos) -------------------------------------
+%---------------------------------------------------------------------------------------------
+%Substituir 'Nome completo do autor' pelo seu nome.
+\autor{HELDER MARTINS DOS SANTOS}
+% FIXME Substituir 'Título do trabalho' pelo título da trabalho.
+\titulo{ATOM}
+% Substituir 'Subtítulo (se houver)' pelo subtítulo da trabalho. 
+% Se não houver subtítulo, basta deletar o texto.
+\subtitulo{Desenvolvimento de uma Arquitetura Distribuída Tolerante a Faltas como base do Desenvolvimento de Software na fábrica de software do IFC Campus Blumenau}
+% Substituir 'Orientador' pelo nome do seu orientador.
+%\orientador{Ricardo de la Rocha Ladeira, Me.}
+\orientador{Hylson Vescovi Netto, Dr.}
+% Se for orientado por uma mulher, comente a linha acima e descomente a linha a seguir.
+% \orientador[Orientadora]{Orientadora, Dra.}
+% Substituir 'XXXXXX' pelo nome do seu  coorientador. Caso não tenha coorientador, comente a linha a seguir.
+% \coorientador{Nome do Coorientador (se houver), Titulação (Esp., Me., Dr.)}
+% Se for coorientado por uma mulher, comente a linha acima e descomente a linha a seguir.
+% \coorientador[Coorientadora]{Coorientadora, Dra.}
+\dia{28}
+\mes{novembro}
+\ano{2026}
+\local{Blumenau}
+\formacao{Bacharel em Ciência da Computação}
+% Se for mulher, comente a linha acima e descomente a linha a seguir.
+%\formacao{Engenheira de Controle e Automação}
+\bancaa{Prof.\ Primeiro, Titulação} % Primeiro membro da banca (normalmente o orientador).
+\bancab{Prof.\ Segundo, Titulação} % Segundo membro da banca
+\bancac{Prof.\ Terceiro, Titulação} % Terceiro membro da banca
+
+%Resumo e palavras-chave do trabalho
+\resumotcc{Este trabalho propõe e investiga experimentalmente a ATOM, uma arquitetura distribuída e multi-tenant concebida para instituições de ensino organizadas em múltiplos campi. A motivação é mitigar a dependência de serviços centralizados e investigar a continuidade sob falhas parciais na Fábrica de Software do IFC Campus Blumenau. A proposta prevê frontend, backend/API e um nó do banco de dados distribuído rqlite por campus, com replicação coordenada pelo protocolo de consenso Raft. O modelo multi-tenant organiza contextos institucionais em workspaces logicamente separados sobre uma base replicada. O software autoral Cub's constitui a prova de conceito, integrando páginas recursivas, propriedades dinâmicas, organizações e colaboração. A contribuição de engenharia compreende a integração desses componentes, o cliente autoral para rqlite e a documentação de implantação e recuperação. Foram realizados testes funcionais de acesso em LAN, ensaios de consenso e falha principalmente em ambiente experimental local com três nós votantes e verificações de publicação externa com Cloudflare Tunnel. Observaram-se comportamentos compatíveis com os fundamentos do Raft, incluindo tentativas de eleição de um participante isolado e a impossibilidade de confirmar novas escritas sem maioria. A continuidade de escrita depende da manutenção de quórum e das condições de comunicação e operação dos participantes; a sobrevivência do cluster não assegura, isoladamente, a continuidade da aplicação. A publicação externa e os procedimentos documentados não comprovam a validação integrada entre três centros de dados institucionais, que permaneceu limitada por restrições de acesso à infraestrutura. Medições quantitativas de desempenho e recuperação e a avaliação multicampi integrada permanecem como etapas futuras. A ATOM constitui, assim, uma proposta arquitetural e uma base de referência para evolução, reutilização e investigação em outros serviços institucionais.}
+\palavraschave{Sistemas Distribuídos; Tolerância a Faltas; Protocolo Raft; Multi-tenancy; Computação de Borda.}
+
+%Abstract e keywords do trabalho
+\abstracttcc{This work proposes and experimentally investigates ATOM, a distributed, multi-tenant architecture designed for educational institutions organized across multiple campuses. Its motivation is to mitigate dependence on centralized services and investigate continuity under partial failures at the Software Factory of IFC Campus Blumenau. The proposal provides for a frontend, a backend/API, and an rqlite distributed database node at each campus, with replication coordinated by the Raft consensus protocol. The multi-tenant model organizes institutional contexts into logically separate workspaces over a replicated database. The in-house software Cub's serves as the proof of concept, integrating recursive pages, dynamic properties, organizations, and collaboration. The engineering contribution comprises the integration of these components, the in-house rqlite client, and deployment and recovery documentation. Functional LAN access tests, consensus and failure experiments mainly in a local experimental environment with three voting nodes, and external publication checks using Cloudflare Tunnel were conducted. Behaviors consistent with the foundations of Raft were observed, including election attempts by an isolated participant and the inability to commit new writes without a majority. Write continuity depends on maintaining a quorum and on the participants' communication and operating conditions; cluster survival alone does not ensure application continuity. External publication and the documented procedures do not demonstrate integrated validation across three institutional data centers, which remained limited by restrictions on infrastructure access. Quantitative performance and recovery measurements and integrated multi-campus evaluation remain future steps. ATOM therefore constitutes an architectural proposal and a reference foundation for evolution, reuse, and investigation in other institutional services.}
+\keywords{Distributed Systems; Fault Tolerance; Raft Protocol; Multi-tenancy; Edge Computing.}
+
+%Agradecimentos (opcional). Caso não queira inserir, deixe em branco (\agradecimentostcc{} )
+\agradecimentostcc{A Deus, pela minha vida e pela força para persistir na busca de meus objetivos.\par
+À minha família, pelo amor, pelo apoio e pela presença nesta caminhada. À minha mãe, Marcela Sueli Martins, por ser a base da minha vida, e também ao meu avô, Aldo José Martins, pelos grandes incentivos para essa jornada acadêmica.\par
+Em especial, ao meu irmão Marcelo, minha inspiração, pelo envolvimento desde o início da minha aprendizagem e pela contribuição para minha formação acadêmica e cidadã. Seu exemplo e seu incentivo fazem parte do caminho que me trouxe até aqui.\par
+À minha namorada, Heloisa, pela parceria, pelo carinho e pela paciência em ouvir minhas ideias, dúvidas e descobertas. Obrigado por ser meu apoio e por me ajudar a encontrar tranquilidade nos momentos difíceis.\par
+Ao professor Eder Augusto, pelos conselhos e pelas reflexões que ajudaram a fundamentar muitos dos avanços deste trabalho.\par
+Ao professor Hylson Vescovi Netto, pela confiança ao aceitar a orientação e pela participação na construção desta pesquisa. Agradeço por suas contribuições ao desenho da arquitetura e pela disponibilidade para esclarecer dúvidas. Agradeço também pela confiança e pelo apoio que ultrapassaram a discussão técnica, tornando possível enfrentar as dificuldades com mais segurança e seguir aprendendo.\par
+Aos demais professores, pelos ensinamentos, e aos colegas de curso, pelo convívio e pela troca de experiências.\par
+Ao Instituto Federal Catarinense, em especial ao \textit{Campus} Blumenau, pelas oportunidades de formação e pelo espaço para desenvolver este trabalho.}
+
+
+%Epígrafe (opcional). Caso não queira inserir, deixe em branco (\epigrafetcc{} )
+\epigrafetcc{``Qualquer tecnologia suficientemente avançada é indistinguível da magia.'' \cite[tradução própria]{Clarke1973}}
+
+%Decatória (opcional). Caso não queira inserir, deixe em branco (\dedicatoriatcc{} )
+\dedicatoriatcc{Dedico este trabalho a Deus. Sem ele nada seria possível. À minha família, que sustenta meus passos; ao meu irmão Marcelo, minha inspiração; e à Heloisa, pelo amor e pela presença.}
+
+%Lista de quadros
+%Além de figuras e tabelas, o TCC contém quadros? Caso afirmativo digite sim ou deixe em branco para não (\contemquadros{}).
+% \contemquadros{sim}
+
+%Lista de siglas (opcional).
+%Deseja incluir lista de abreviaturas e siglas? Caso afirmativo digite sim ou deixe em branco para não (\contemsiglas{}).
+\contemsiglas{sim}
+
+%Lista de símbolos (opcional).
+%Deseja incluir lista de símbolos? Caso afirmativo digite sim ou deixe em branco para não (\contemsimbolos{}).
+% \contemsimbolos{}
+
+%-------------------------FIM DOS DADOS BÁSICOS DO TCC--------------------------------------------
+
+
+
+
+% ajusta espaçamento das listas itemize e enumerate
+\setitemize{topsep=0pt,itemsep=0pt,leftmargin=\parindent+\labelwidth-\labelsep}
+\setenumerate{topsep=0pt,itemsep=0pt,leftmargin=\parindent+\labelwidth-\labelsep}
+
+% define a macro \Autoref to allow multiple references to be passed to \autoref
+\makeatletter
+\newcommand\Autoref[1]{\@first@ref#1,@}
+\def\@throw@dot#1.#2@{#1}% discard everything after the dot
+\def\@set@refname#1{%    % set \@refname to autoefname+s using \getrefbykeydefault
+	\edef\@tmp{\getrefbykeydefault{#1}{anchor}{}}%
+	\xdef\@tmp{\expandafter\@throw@dot\@tmp.@}%
+	\ltx@IfUndefined{\@tmp autorefnameplural}%
+	{\def\@refname{\@nameuse{\@tmp autorefname}s}}%
+	{\def\@refname{\@nameuse{\@tmp autorefnameplural}}}%
+}
+\def\@first@ref#1,#2{%
+	\ifx#2@\autoref{#1}\let\@nextref\@gobble% only one ref, revert to normal \autoref
+	\else%
+	\@set@refname{#1}%  set \@refname to autoref name
+	\@refname~\ref{#1}% add autoefname and first reference
+	\let\@nextref\@next@ref% push processing to \@next@ref
+	\fi%
+	\@nextref#2%
+}
+\def\@next@ref#1,#2{%
+	\ifx#2@ e~\ref{#1}\let\@nextref\@gobble% at end: print e+\ref and stop
+	\else, \ref{#1}% print  ,+\ref and continue
+	\fi%
+	\@nextref#2%
+}
+\makeatother
+
+% Cria comando para referenciar Anexo automaticamente \refanexo
+\newcommand{\refanexo}[1]{\hyperref[#1]{Anexo~\ref{#1}}}
+
+% Define comandos para tabelas que permite ajustar o tamanho da coluna e manter alinhamento C, R ou L
+%\newcommand{\PreserveBackslash}[1]{\let\temp=\\#1\let\\=\temp}
+\newcolumntype{C}[1]{>{\centering\let\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\RaggedLeft\let\arraybackslash}m{#1}}
+\newcolumntype{L}[1]{>{\RaggedRight\let\arraybackslash}m{#1}}
+
+
+% ---
+% Filtering and Mapping Bibliographies
+% ---
+\DeclareSourcemap{
+	\maps[datatype=bibtex]{
+		% remove fields that are always useless
+		\map{
+			\step[fieldset=abstract, null]
+			\step[fieldset=pagetotal, null]
+			\step[fieldset=doi, null]
+		}
+		% remove URLs for types that are primarily printed
+		\map{
+			\pernottype{software}
+			\pernottype{online}
+			\pernottype{report}
+			\pernottype{techreport}
+			\pernottype{standard}
+			\pernottype{manual}
+			\pernottype{misc}
+			\step[fieldset=url, null]
+			\step[fieldset=urldate, null]
+		}
+		\map{
+			\pertype{inproceedings}
+			% remove mostly redundant conference information
+			%\step[fieldset=venue, null]
+			%\step[fieldset=eventdate, null]
+			%\step[fieldset=eventtitle, null]
+			% do not show ISBN for proceedings
+			\step[fieldset=isbn, null]
+			% Citavi bug
+			%\step[fieldset=volume, null]
+		}
+	}
+}
+% ---
+
+\preambulo{%
+	Trabalho de Conclusão de Curso submetido ao Curso de Bacharelado em Ciência da Computação do Instituto Federal Catarinense, \textit{Campus} Blumenau para a obtenção do título de Bacharel em Ciência da Computação.
+}
+% ---
+
+% ---
+% Configurações de aparência do PDF final
+% ---
+% alterando o aspecto da cor azul
+%\definecolor{blue}{RGB}{41,5,195}
+% informações do PDF
+\makeatletter
+\hypersetup{
+	%pagebackref=true,
+	pdftitle={\@title}, 
+	pdfauthor={\@author},
+	pdfsubject={\imprimirpreambulo},
+	pdfcreator={PDFLaTeX with abnTeX2},
+	pdfkeywords={tcc, ia, dl, bcc, ifc, latex, abntex2}, 
+	colorlinks=true,       		% false: boxed links; true: colored links
+	linkcolor=black,%blue,          	% color of internal links
+	citecolor=black,%blue,        		% color of links to bibliography
+	filecolor=black,%magenta,      		% color of file links
+	urlcolor=blue,
+	bookmarksdepth=4
+}
+\makeatother
+% ---
+
+% Definição das siglas e símbolos
+\input{./pre_textual/siglas_simbolos}
+% compila a lista de abreviaturas e siglas e a lista de símbolos
+\makenoidxglossaries{}
+
+% compila o indice
+\makeindex
+
+\begin{document}
+
+	% Seleciona o idioma do documento (conforme pacotes do babel)
+	%\selectlanguage{english}
+	\selectlanguage{brazil}
+	
+	% Retira espaço extra obsoleto entre as frases.
+	\frenchspacing 
+	
+	% Espaçamento 1.5 entre linhas
+	\OnehalfSpacing{}
+	
+	% Corrige justificação
+	%\sloppy
+	
+
+	%Elementos pré-textuais
+	% \pretextual %a macro \pretextual é acionado automaticamente no início de \begin{document}
+	% Capa, folha de rosto, ficha bibliografica, errata, folha de aprovação
+	% Dedicatória, agradecimentos, epígrafe (opcional), resumos, listas
+	\input{./pre_textual/pretextual}
+
+	% Elementos textuais
+	\textual{}
+	
+	% 1 - Introdução
+	\include{capitulos/cap_1}
+	
+	% 2 - Objetivos
+	\include{capitulos/cap_2}
+	
+	% 3 - Justificativa
+	\include{capitulos/cap_3}
+	
+	% 4 - Fundamentação Teórica
+	\include{capitulos/cap_4}
+	
+	% 5 - Metodologia
+	\include{capitulos/cap_5}
+	
+	% 6 - Apresentação do Projeto Proposto
+	\include{capitulos/cap_6}
+
+	% 7 - Considerações finais
+	\include{capitulos/cap_7}
+
+	% 2 - Desenvolvimento
+	% \include{capitulos/cap_2}
+
+	% % 3 - Conclusão
+	% \include{capitulos/cap_3}
+	
+	% Elementos pós-textuais
+	\postextual{}
+
+
+	% Referências bibliográficas
+	\begingroup
+		\addcontentsline{toc}{chapter}{\numberline{}REFERÊNCIAS}
+		%\setcounter{chapter}{0}
+		\chapter*{REFERÊNCIAS}
+	    \printbibliography[heading=none,title=REFERÊNCIAS]
+	\endgroup
+
+	%Reconfiguração do título para apêndices e anexos
+	 \renewcommand{\ABNTEXchapterupperifneeded}[1]{#1} 
+	\makeatletter
+	\settocpreprocessor{chapter}{%
+      \let\tempf@rtoc\f@rtoc%
+      \def\f@rtoc{%
+      \texorpdfstring{{\tempf@rtoc}}{\tempf@rtoc}}%
+      }
+    \makeatother
+	% Apêndices
+    %\begin{apendicesenv}
+    	%\partapendices* 
+    %	\input{pos_textual/apendice_a}
+    %\end{apendicesenv}
+
+    % Anexos
+    %\begin{anexosenv}
+    	%\partanexos*
+    %	\input{pos_textual/anexo_a}
+    %\end{anexosenv}
+\end{document}

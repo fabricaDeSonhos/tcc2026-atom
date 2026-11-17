@@ -1,0 +1,14 @@
+{
+  "frontend-atom": {
+    "commit": "5be801624628364e3d4e663880f2f601bc35da19"
+  },
+  "backend-atom": {
+    "commit": "703a710b7bae271b13f53bff9adb1ca8d570732f"
+  },
+  "rqlite-client": {
+    "commit": "aa39841261236a3516b42d7cbc76b7a653f9632d"
+  },
+  "slides": {
+    "commit": "55d7b226b46c847a0066195201fb1c388459cb51"
+  }
+}

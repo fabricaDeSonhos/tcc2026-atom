@@ -1,0 +1,23 @@
+\chapter{METODOLOGIA}
+\pagestyle{myheadings}
+\markright{}
+
+Este capítulo descreve o processo metodológico adotado, classificando a pesquisa quanto à sua natureza, objetivos e procedimentos técnicos, conforme a taxonomia de \textcite{Wazlawick2021}:
+
+\begin{itemize}
+    \item \textbf{Quanto à natureza:} A pesquisa é classificada como aplicada, uma vez que busca gerar conhecimentos para aplicação prática e aborda o desenvolvimento de uma arquitetura baseada em protocolos de consenso (Raft) para um cenário institucional específico;
+    \item \textbf{Quanto aos objetivos:} Identifica-se como uma pesquisa exploratória e experimental, visando investigar as condições de tolerância a faltas por meio de ensaios controlados de consenso, interrupção e isolamento de participantes;
+    \item \textbf{Quanto aos procedimentos:} Utiliza-se a pesquisa bibliográfica para fundamentação teórica sobre o Teorema CAP e algoritmos de consenso, aliada ao procedimento experimental, no qual se observam qualitativamente comportamentos de liderança, quórum e retomada do serviço em um cluster rqlite local, complementados por verificações funcionais da aplicação.
+\end{itemize}
+
+A avaliação técnica abrangeu acesso funcional em LAN, ensaios de consenso e falha com três nós rqlite em laboratório e verificações de publicação externa. A preparação da topologia multicampi e dos procedimentos de interligação privada constitui uma etapa distinta: publicar um endereço web não comprova alta disponibilidade entre os hospedeiros. O capítulo de desenvolvimento detalha os procedimentos e os recursos de portabilidade utilizados.
+
+\section{Delimitação do Projeto (Não-Objetivos)}
+
+Este trabalho concentra-se na proposta arquitetural e na integração do artefato, com avaliação predominantemente local da coordenação e da tolerância a faltas do banco. A implantação multicampi foi planejada, mas sua validação integrada depende de autorizações de acesso aos centros de dados, de infraestrutura de rede e de hospedeiros disponíveis. Os ensaios locais não reproduzem integralmente as condições de uma rede de longa distância (WAN). Não são apresentados testes de carga ou de estresse, nem medições quantitativas de latência, vazão ou convergência; essas avaliações permanecem como trabalhos futuros. Não constituem objetivos desta pesquisa:
+
+\begin{itemize}
+    \item A substituição integral das funcionalidades acadêmicas e administrativas do SIGAA;
+    \item A otimização de latência para escritas globais em detrimento da consistência, uma vez que a confirmação de escritas prioriza a consistência do estado compartilhado e requer maioria comunicante, conforme o compromisso discutido no teorema CAP;
+    \item O desenvolvimento de novas funcionalidades de interface para o Cub's que não estejam diretamente relacionadas à sua operação sobre a camada distribuída.
+\end{itemize}

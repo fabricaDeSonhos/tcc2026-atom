@@ -1,0 +1,18 @@
+# O contexto do backend é allowlist: documentação, Git, envs, testes auxiliares
+# e qualquer arquivo novo não entram na imagem por acidente.
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!tsconfig.json
+!rqlite.config.ts
+!src
+!src/**
+# Testes e scripts operacionais/de desenvolvimento não pertencem ao runtime.
+src/**/*.test.ts
+!scripts
+!scripts/clean-build.mjs
+!scripts/copy-mail-templates.mjs
+!docker
+!docker/backend
+!docker/backend/entrypoint.sh

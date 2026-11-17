@@ -1,0 +1,151 @@
+% Capa
+\imprimircapa{}
+
+% Folha de rosto
+% o * indica que haverá a ficha bibliográfica
+\imprimirfolhaderosto*
+
+% Inserir a ficha bibliografica
+\begin{fichacatalografica}
+	\includepdf{pre_textual/ficha-catalografica.pdf}
+\end{fichacatalografica}
+
+% Inserir folha de aprovação
+\begin{folhadeaprovacao}
+	\OnehalfSpacing{}
+	\centering
+	\textbf{\MakeTextUppercase{\imprimirautor}}\\%
+	\vspace{36pt}		
+	\textbf{\MakeTextUppercase{\imprimirtitulo}}%
+    \newline%
+	\ifnotempty{\textbf{\MakeTextUppercase{\imprimirsubtitulo}}}{~\textbf{\MakeTextUppercase{\imprimirsubtitulo}}}\\%
+	%		\vspace*{31.5pt}%3\baselineskip
+	\vspace*{\baselineskip}
+	\vspace*{\baselineskip}
+	%\begin{minipage}{\textwidth}
+		\begin{adjustwidth*}{8cm}{}%8.5              
+		%\SingleSpacing
+		%{\footnotesize
+			\begin{SingleSpace}
+                Este Trabalho de Conclusão de Curso foi julgado adequado para a obtenção do título de Bacharel em Ciência da Computação e aprovado em sua forma final pelo curso de Bacharelado em Ciência da Computação do Instituto Federal Catarinense, \textit{Campus} Blumenau.
+			\end{SingleSpace}%
+		%}
+	\end{adjustwidth*}
+	\vspace{12pt}
+	%\imprimirlocal, \imprimirdia~de~\imprimirmes~de~\imprimirano.\\
+
+    \vspace*{24pt}
+	\assinatura{\OnehalfSpacing{} Prof.\ \imprimirorientador}
+        %\assinatura{\OnehalfSpacing Prof. Ricardo de la Rocha Ladeira, Me.}
+	\vspace{6pt}
+	Orientador do IFC \textit{Campus} Blumenau\\
+ 
+	\vspace*{36pt}
+	\MakeTextUppercase{Banca Examinadora}\\
+	
+	\vspace*{12pt}
+	\assinatura{\OnehalfSpacing{} Prof.\ Nome,\ Titulação}
+        %\assinatura{\OnehalfSpacing Prof. Hylson Vescovi Netto, Dr.}
+	\vspace{6pt}
+	IFC \textit{Campus} Blumenau\\
+	
+	\vspace*{24pt}
+        \assinatura{\OnehalfSpacing{} Prof.\ Nome,\ Titulação}
+	%\assinatura{\OnehalfSpacing Paulo César Rodacki Gomes, Dr.}
+	\vspace{6pt}
+	IFC \textit{Campus} Blumenau\\
+
+    \vspace*{\fill}
+    \imprimirlocal\par% 
+    \imprimirano{} 
+	
+\end{folhadeaprovacao}
+
+% Dedicatória
+\ifnotempty{\imprimirdedicatoriatcc}{
+\begin{dedicatoria}
+	\vspace*{\fill}
+	\noindent
+	\begin{adjustwidth*}{}{5.5cm} 
+		\raggedleft{}
+		\imprimirdedicatoriatcc{}
+	\end{adjustwidth*}
+\end{dedicatoria}
+}
+
+% Agradecimentos
+\ifnotempty{\imprimiragradecimentostcc}{
+\begin{agradecimentos}
+	\noindent
+	\imprimiragradecimentostcc{}
+\end{agradecimentos}
+}
+
+% Epígrafe
+\ifnotempty{\imprimirepigrafetcc}{
+\begin{epigrafe}
+	\vspace*{\fill}
+	\imprimirepigrafetcc{}
+\end{epigrafe}
+}
+
+% Resumo
+\setlength{\absparsep}{18pt} % Ajusta o espaçamento dos parágrafos do resumo
+\begin{resumo}
+	\OnehalfSpacing{}
+	\imprimirresumotcc{}
+	
+	\textbf{Palavras-chave}: \imprimirpalavraschave{}
+\end{resumo}
+
+% Abstract
+\begin{resumo}[Abstract]
+	\begin{otherlanguage*}{english}
+	\OnehalfSpacing{}
+	\imprimirabstracttcc{}
+		
+	\textbf{Keywords}: \imprimirkeywords{}
+	\end{otherlanguage*}
+\end{resumo}
+
+{%hidelinks
+	\hypersetup{hidelinks}
+	
+	% Inserir lista de figuras
+	\pdfbookmark[0]{\listfigurename}{lof}
+	\listoffigures*
+	\cleardoublepage{}
+	
+	% Inserir lista de quadros
+	\ifnotempty{\verificaquadros}{
+		\pdfbookmark[0]{\listofquadrosname}{loq}
+		\listofquadros*
+		\cleardoublepage{}
+	}
+	
+	% Inserir lista de tabelas
+	\pdfbookmark[0]{\listtablename}{lot}
+	\listoftables*
+	\cleardoublepage{}
+	
+	% Inserir lista de abreviaturas e siglas (devem ser declaradas no preâmbulo)
+	\ifnotempty{\verificasiglas}{
+	    \begingroup
+	    \edef\restaurarcontadortabelas{\noexpand\setcounter{table}{\number\value{table}}}
+	    \glsaddall[types={acronym}]
+	    \imprimirlistadesiglas{}
+	    \restaurarcontadortabelas
+	    \endgroup
+	}
+	
+	% Inserir lista de símbolos (devem ser declarados no preambulo)
+	% \ifnotempty{\verificasimbolos}{
+	% \imprimirlistadesimbolos{}
+	% }
+	
+	% Inserir o sumário
+	\pdfbookmark[0]{\contentsname}{toc}
+	\tableofcontents*
+	\cleardoublepage{}
+	
+}%hidelinks

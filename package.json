@@ -1,0 +1,11 @@
+{
+  "name": "tcc2026-atom",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:pages": "node scripts/build-pages.mjs",
+    "build:slides": "npm --prefix slides run build",
+    "preview": "python -m http.server 4173 --directory _site"
+  },
+  "engines": { "node": ">=24" }
+}
