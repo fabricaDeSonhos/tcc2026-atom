@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="800" viewBox="0 0 1000 800" role="img" aria-labelledby="use-case-title">
+    <title id="use-case-title">Casos de uso do Cub's associados ao ator Usuário</title>
+    <style>text{font-family:Arial,sans-serif;font-size:23px;fill:#111;stroke:none}line,path,rect,ellipse,circle{stroke:#111;stroke-width:2;stroke-linejoin:round}</style>
+    <rect x="355" y="25" width="600" height="750" fill="white"/>
+    <text x="655" y="65" text-anchor="middle" font-weight="bold" style="font-size:26px">Cub's</text>
+    <g fill="none"><line x1="155" y1="390" x2="405" y2="135"/>
+<line x1="155" y1="390" x2="405" y2="251"/>
+<line x1="155" y1="390" x2="405" y2="367"/>
+<line x1="155" y1="390" x2="405" y2="483"/>
+<line x1="155" y1="390" x2="405" y2="599"/>
+<line x1="155" y1="390" x2="405" y2="715"/></g>
+    <g><ellipse cx="650" cy="135" rx="245" ry="43" fill="white"/><text x="650" y="135" text-anchor="middle" dominant-baseline="middle"><tspan x="650" dy="0">Criar e editar páginas</tspan></text></g>
+<g><ellipse cx="650" cy="251" rx="245" ry="43" fill="white"/><text x="650" y="238" text-anchor="middle" dominant-baseline="middle"><tspan x="650" dy="0">Organizar páginas</tspan><tspan x="650" dy="26">e subpáginas</tspan></text></g>
+<g><ellipse cx="650" cy="367" rx="245" ry="43" fill="white"/><text x="650" y="367" text-anchor="middle" dominant-baseline="middle"><tspan x="650" dy="0">Definir propriedades tipadas</tspan></text></g>
+<g><ellipse cx="650" cy="483" rx="245" ry="43" fill="white"/><text x="650" y="470" text-anchor="middle" dominant-baseline="middle"><tspan x="650" dy="0">Preencher valores</tspan><tspan x="650" dy="26">das propriedades</tspan></text></g>
+<g><ellipse cx="650" cy="599" rx="245" ry="43" fill="white"/><text x="650" y="586" text-anchor="middle" dominant-baseline="middle"><tspan x="650" dy="0">Escolher e configurar</tspan><tspan x="650" dy="26">visualizações</tspan></text></g>
+<g><ellipse cx="650" cy="715" rx="245" ry="43" fill="white"/><text x="650" y="702" text-anchor="middle" dominant-baseline="middle"><tspan x="650" dy="0">Filtrar e agrupar</tspan><tspan x="650" dy="26">informações</tspan></text></g>
+    <g fill="none"><circle cx="110" cy="340" r="19" fill="white"/><path d="M110 359 V430 M65 390 H155 M110 430 L76 482 M110 430 L144 482"/></g>
+    <text x="110" y="520" text-anchor="middle">Usuário</text>
+  </svg>

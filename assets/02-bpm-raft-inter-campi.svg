@@ -1,0 +1,196 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1674.4757499999998 1582.0689999999997" width="1674.4757499999998" height="1582.0689999999997" style="--bg:#ffffff;--fg:#172238;--line:#334155;--accent:#334155;--muted:#172238">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Arial:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Arial', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+.edge { stroke-width: 2.4; } .node text { font-weight: 600; } .edge-label text { fill: #172238; font-weight: 600; } .edge-label rect { fill: #ffffff; stroke: #64748b; stroke-width: 1; }</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="I" data-to="L" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="897.1131666666665,211 897.1131666666665,249" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="L" data-to="E" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="897.1131666666665,302.8 897.1131666666665,340.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="E" data-to="W" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Escrita recebida" points="842.4270666666665,468.40090000000004 842.4270666666665,535.087 323.40274999999997,535.087 323.40274999999986,605.387" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="W" data-to="A" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="323.40274999999986,659.1869999999999 323.40274999999997,697.1869999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="A" data-to="B" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="323.40274999999997,750.9869999999999 323.40274999999997,788.9869999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="B" data-to="Q" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="323.40274999999997,842.7869999999998 323.40274999999997,894.3094999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Q" data-to="C" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Sim" points="293.63908333333336,924.0731666666665 293.63908333333336,1071.369 178.57449999999994,1071.369 178.57449999999994,1129.6689999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="C" data-to="R" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="178.57449999999994,1183.4689999999998 178.57449999999994,1221.4689999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="R" data-to="S" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="178.57449999999994,1275.2689999999998 178.57449999999994,1313.2689999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="S" data-to="NEXT" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="178.57449999999994,1367.0689999999997 178.57449999999994,1385.0689999999997 918.2811666666666,1385.0689999999997 918.2811666666666,1403.0689999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Q" data-to="N" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Não" points="353.1664166666667,1043.127833333333 353.1664166666667,1139.1689999999999 468.231,1139.1689999999999 468.2309999999999,1221.4689999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="N" data-to="NEXT" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="468.2309999999999,1275.2689999999998 468.2309999999999,1385.0689999999997 918.2811666666666,1385.0689999999997 918.2811666666666,1403.0689999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="E" data-to="T" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Timeout sem líder no seguidor" points="878.8844666666665,504.8583 878.8844666666665,837.5319999999999 781.4186666666666,837.5319999999999 781.4186666666665,894.3094999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="T" data-to="V" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="781.4186666666665,948.1094999999998 781.4186666666665,1008.2254999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="V" data-to="NL" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Sim" points="744.8624999999998,1191.0063333333333 744.8624999999998,1230.9689999999998 644.5561666666666,1230.9689999999998 644.5561666666666,1313.2689999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="NL" data-to="NEXT" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="644.5561666666666,1367.0689999999997 644.5561666666666,1385.0689999999997 918.2811666666666,1385.0689999999997 918.2811666666666,1403.0689999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="V" data-to="RE" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Não" points="817.9748333333332,1191.006333333333 817.9748333333332,1230.9689999999998 918.2811666666666,1230.9689999999998 918.2811666666666,1313.2689999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="RE" data-to="NEXT" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="918.2811666666666,1367.0689999999997 918.2811666666666,1385.0689999999997 918.2811666666666,1385.0689999999997 918.2811666666666,1403.0689999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="E" data-to="REC" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Campus reconectado" points="915.3418666666665,504.8583 915.3418666666665,1047.369 1086.2043333333331,1047.369 1086.2043333333331,1129.6689999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="REC" data-to="AP" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1086.2043333333331,1183.4689999999998 1086.2043333333331,1221.4689999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AP" data-to="NEXT" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1086.2043333333331,1275.2689999999998 1086.2043333333331,1385.0689999999997 918.2811666666666,1385.0689999999997 918.2811666666666,1403.0689999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="E" data-to="RD" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Leitura em campus isolado" points="951.7992666666665,468.40090000000004 951.7992666666665,946.5189999999998 1383.3065,946.5189999999998 1383.3065,1008.2255" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="RD" data-to="LOCAL" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Sim" points="1347.6148333333333,1186.6838333333328 1347.6148333333333,1242.9689999999998 1246.62925,1242.9689999999998 1246.62925,1313.2689999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="RD" data-to="FAIL" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Não" points="1418.9981666666667,1186.683833333333 1418.9981666666667,1254.9689999999998 1519.9837499999999,1254.9689999999998 1519.9837499999999,1313.2689999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="LOCAL" data-to="NEXT" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1246.62925,1367.0689999999997 1246.62925,1385.0689999999997 918.2811666666666,1385.0689999999997 918.2811666666666,1403.0689999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="FAIL" data-to="NEXT" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1519.9837499999999,1367.0689999999997 1519.9837499999999,1385.0689999999997 918.2811666666666,1385.0689999999997 918.2811666666666,1403.0689999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="E" data-to="W" data-label="Escrita recebida">
+  <rect x="274.90274999999997" y="542.087" width="96.65200000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="323.22875" y="557.237" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Escrita recebida</text>
+</g>
+<g class="edge-label" data-from="Q" data-to="C" data-label="Sim">
+  <rect x="161.07449999999994" y="1078.369" width="34.282" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="178.21549999999993" y="1093.519" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Sim</text>
+</g>
+<g class="edge-label" data-from="Q" data-to="N" data-label="Não">
+  <rect x="449.731" y="1146.1689999999999" width="36.658" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="468.06" y="1161.319" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Não</text>
+</g>
+<g class="edge-label" data-from="E" data-to="T" data-label="Timeout sem líder no seguidor">
+  <rect x="700.9186666666666" y="844.5319999999999" width="160.21" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="781.0236666666666" y="859.6819999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Timeout sem líder no seguidor</text>
+</g>
+<g class="edge-label" data-from="V" data-to="NL" data-label="Sim">
+  <rect x="627.0561666666666" y="1237.9689999999998" width="34.282" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="644.1971666666666" y="1253.119" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Sim</text>
+</g>
+<g class="edge-label" data-from="V" data-to="RE" data-label="Não">
+  <rect x="899.7811666666666" y="1237.9689999999998" width="36.658" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="918.1101666666666" y="1253.119" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Não</text>
+</g>
+<g class="edge-label" data-from="E" data-to="REC" data-label="Campus reconectado">
+  <rect x="1026.7043333333331" y="1054.369" width="118.036" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1085.7223333333332" y="1069.519" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Campus reconectado</text>
+</g>
+<g class="edge-label" data-from="E" data-to="RD" data-label="Leitura em campus isolado">
+  <rect x="1312.3065" y="953.5189999999998" width="141.796" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1383.2044999999998" y="968.6689999999998" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Leitura em campus isolado</text>
+</g>
+<g class="edge-label" data-from="RD" data-to="LOCAL" data-label="Sim">
+  <rect x="1229.12925" y="1249.9689999999998" width="34.282" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1246.27025" y="1265.119" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Sim</text>
+</g>
+<g class="edge-label" data-from="RD" data-to="FAIL" data-label="Não">
+  <rect x="1501.4837499999999" y="1261.9689999999998" width="36.658" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1519.8127499999998" y="1277.119" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Não</text>
+</g>
+<g class="node" data-id="I" data-label="Sistema em operação" data-shape="circle">
+  <circle cx="897.1131666666665" cy="121.5" r="89.5" fill="#6d28d9" stroke="#4c1d95" stroke-width="2px" />
+  <text x="897.1131666666665" y="121.5" text-anchor="middle" font-size="13" font-weight="500" fill="#ffffff" dy="4.55">Sistema em operação</text>
+</g>
+<g class="node" data-id="L" data-label="Líder envia heartbeats aos seguidores
+AppendEntries entre campi" data-shape="rectangle">
+  <rect x="759.8011666666665" y="249" width="274.624" height="53.800000000000004" rx="0" ry="0" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2px" />
+  <text x="897.1131666666665" y="275.9" text-anchor="middle" font-size="13" font-weight="500" fill="#102a56"><tspan x="897.1131666666665" dy="-3.9000000000000012">Líder envia heartbeats aos seguidores</tspan><tspan x="897.1131666666665" dy="16.900000000000002">AppendEntries entre campi</tspan></text>
+</g>
+<g class="node" data-id="E" data-label="Evento observado?" data-shape="diamond">
+  <polygon points="897.1131666666665,340.8 988.2566666666665,431.94350000000003 897.1131666666665,523.087 805.9696666666665,431.94350000000003" fill="#fde68a" stroke="#a16207" stroke-width="2px" />
+  <text x="897.1131666666665" y="431.94350000000003" text-anchor="middle" font-size="13" font-weight="500" fill="#422006" dy="4.55">Evento observado?</text>
+</g>
+<g class="node" data-id="W" data-label="rqlite do campus encaminha ao líder
+se o nó local for seguidor" data-shape="rectangle">
+  <rect x="196.83524999999986" y="605.387" width="253.13499999999996" height="53.800000000000004" rx="0" ry="0" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2px" />
+  <text x="323.40274999999986" y="632.2869999999999" text-anchor="middle" font-size="13" font-weight="500" fill="#102a56"><tspan x="323.40274999999986" dy="-3.9000000000000012">rqlite do campus encaminha ao líder</tspan><tspan x="323.40274999999986" dy="16.900000000000002">se o nó local for seguidor</tspan></text>
+</g>
+<g class="node" data-id="A" data-label="Líder registra entrada no log
+e envia AppendEntries aos seguidores" data-shape="rectangle">
+  <rect x="188.31375000000003" y="697.1869999999999" width="270.178" height="53.800000000000004" rx="0" ry="0" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2px" />
+  <text x="323.40275" y="724.0869999999999" text-anchor="middle" font-size="13" font-weight="500" fill="#102a56"><tspan x="323.40275" dy="-3.9000000000000012">Líder registra entrada no log</tspan><tspan x="323.40275" dy="16.900000000000002">e envia AppendEntries aos seguidores</tspan></text>
+</g>
+<g class="node" data-id="B" data-label="Seguidores disponíveis validam o log
+persistem a entrada e respondem" data-shape="rectangle">
+  <rect x="192.01874999999995" y="788.9869999999999" width="262.7679999999999" height="53.800000000000004" rx="0" ry="0" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2px" />
+  <text x="323.4027499999999" y="815.8869999999998" text-anchor="middle" font-size="13" font-weight="500" fill="#102a56"><tspan x="323.4027499999999" dy="-3.9000000000000012">Seguidores disponíveis validam o log</tspan><tspan x="323.4027499999999" dy="16.900000000000002">persistem a entrada e respondem</tspan></text>
+</g>
+<g class="node" data-id="Q" data-label="Maioria confirmou?
+2 de 3 nós votantes" data-shape="diamond">
+  <polygon points="323.40275,894.3094999999998 412.69375,983.6004999999998 323.40275,1072.8914999999997 234.11175000000003,983.6004999999998" fill="#fde68a" stroke="#a16207" stroke-width="2px" />
+  <text x="323.40275" y="983.6004999999998" text-anchor="middle" font-size="13" font-weight="500" fill="#422006"><tspan x="323.40275" dy="-3.9000000000000012">Maioria confirmou?</tspan><tspan x="323.40275" dy="16.900000000000002">2 de 3 nós votantes</tspan></text>
+</g>
+<g class="node" data-id="C" data-label="Líder confirma a entrada do termo atual
+e aplica a operação ao SQLite" data-shape="rectangle">
+  <rect x="42.744500000000016" y="1129.6689999999999" width="271.65999999999997" height="53.800000000000004" rx="0" ry="0" fill="#bbf7d0" stroke="#15803d" stroke-width="2px" />
+  <text x="178.5745" y="1156.569" text-anchor="middle" font-size="13" font-weight="500" fill="#052e16"><tspan x="178.5745" dy="-3.9000000000000012">Líder confirma a entrada do termo atual</tspan><tspan x="178.5745" dy="16.900000000000002">e aplica a operação ao SQLite</tspan></text>
+</g>
+<g class="node" data-id="R" data-label="Responder ao cliente após aplicação
+propagar índice de commit aos seguidores" data-shape="rectangle">
+  <rect x="32" y="1221.4689999999998" width="293.1489999999999" height="53.800000000000004" rx="0" ry="0" fill="#bbf7d0" stroke="#15803d" stroke-width="2px" />
+  <text x="178.57449999999994" y="1248.369" text-anchor="middle" font-size="13" font-weight="500" fill="#052e16"><tspan x="178.57449999999994" dy="-3.9000000000000012">Responder ao cliente após aplicação</tspan><tspan x="178.57449999999994" dy="16.900000000000002">propagar índice de commit aos seguidores</tspan></text>
+</g>
+<g class="node" data-id="S" data-label="Seguidores aplicam entradas confirmadas
+ao SQLite de cada campus" data-shape="rectangle">
+  <rect x="34.222999999999956" y="1313.2689999999998" width="288.703" height="53.800000000000004" rx="0" ry="0" fill="#bbf7d0" stroke="#15803d" stroke-width="2px" />
+  <text x="178.57449999999994" y="1340.1689999999999" text-anchor="middle" font-size="13" font-weight="500" fill="#052e16"><tspan x="178.57449999999994" dy="-3.9000000000000012">Seguidores aplicam entradas confirmadas</tspan><tspan x="178.57449999999994" dy="16.900000000000002">ao SQLite de cada campus</tspan></text>
+</g>
+<g class="node" data-id="NEXT" data-label="Próximo evento" data-shape="circle">
+  <circle cx="918.2811666666666" cy="1476.5689999999997" r="73.5" fill="#6d28d9" stroke="#4c1d95" stroke-width="2px" />
+  <text x="918.2811666666666" y="1476.5689999999997" text-anchor="middle" font-size="13" font-weight="500" fill="#ffffff" dy="4.55">Próximo evento</text>
+</g>
+<g class="node" data-id="N" data-label="Não confirmar a escrita sem quórum
+cliente pode receber erro ou timeout" data-shape="rectangle">
+  <rect x="342.40449999999987" y="1221.4689999999998" width="251.653" height="53.800000000000004" rx="0" ry="0" fill="#fecaca" stroke="#b91c1c" stroke-width="2px" />
+  <text x="468.2309999999999" y="1248.369" text-anchor="middle" font-size="13" font-weight="500" fill="#450a0a"><tspan x="468.2309999999999" dy="-3.9000000000000012">Não confirmar a escrita sem quórum</tspan><tspan x="468.2309999999999" dy="16.900000000000002">cliente pode receber erro ou timeout</tspan></text>
+</g>
+<g class="node" data-id="T" data-label="Nó inicia eleição em novo termo
+vota em si e envia RequestVote" data-shape="rectangle">
+  <rect x="670.4121666666665" y="894.3094999999998" width="222.013" height="53.800000000000004" rx="0" ry="0" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2px" />
+  <text x="781.4186666666665" y="921.2094999999998" text-anchor="middle" font-size="13" font-weight="500" fill="#102a56"><tspan x="781.4186666666665" dy="-3.9000000000000012">Nó inicia eleição em novo termo</tspan><tspan x="781.4186666666665" dy="16.900000000000002">vota em si e envia RequestVote</tspan></text>
+</g>
+<g class="node" data-id="V" data-label="Obteve maioria dos votos?" data-shape="diamond">
+  <polygon points="781.4186666666665,1008.2254999999998 891.0871666666665,1117.8939999999998 781.4186666666665,1227.5624999999998 671.7501666666665,1117.8939999999998" fill="#fde68a" stroke="#a16207" stroke-width="2px" />
+  <text x="781.4186666666665" y="1117.8939999999998" text-anchor="middle" font-size="13" font-weight="500" fill="#422006" dy="4.55">Obteve maioria dos votos?</text>
+</g>
+<g class="node" data-id="NL" data-label="Assumir liderança
+retomar heartbeats e replicação" data-shape="rectangle">
+  <rect x="529.8446666666666" y="1313.2689999999998" width="229.423" height="53.800000000000004" rx="0" ry="0" fill="#bbf7d0" stroke="#15803d" stroke-width="2px" />
+  <text x="644.5561666666666" y="1340.1689999999999" text-anchor="middle" font-size="13" font-weight="500" fill="#052e16"><tspan x="644.5561666666666" dy="-3.9000000000000012">Assumir liderança</tspan><tspan x="644.5561666666666" dy="16.900000000000002">retomar heartbeats e replicação</tspan></text>
+</g>
+<g class="node" data-id="RE" data-label="Aguardar novo timeout ou líder válido
+sem maioria não há nova liderança" data-shape="rectangle">
+  <rect x="787.2676666666666" y="1313.2689999999998" width="262.02699999999993" height="53.800000000000004" rx="0" ry="0" fill="#fecaca" stroke="#b91c1c" stroke-width="2px" />
+  <text x="918.2811666666666" y="1340.1689999999999" text-anchor="middle" font-size="13" font-weight="500" fill="#450a0a"><tspan x="918.2811666666666" dy="-3.9000000000000012">Aguardar novo timeout ou líder válido</tspan><tspan x="918.2811666666666" dy="16.900000000000002">sem maioria não há nova liderança</tspan></text>
+</g>
+<g class="node" data-id="REC" data-label="Líder reconcilia o log do seguidor
+envia entradas faltantes ou snapshot" data-shape="rectangle">
+  <rect x="958.5253333333333" y="1129.6689999999999" width="255.35799999999998" height="53.800000000000004" rx="0" ry="0" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2px" />
+  <text x="1086.2043333333334" y="1156.569" text-anchor="middle" font-size="13" font-weight="500" fill="#102a56"><tspan x="1086.2043333333334" dy="-3.9000000000000012">Líder reconcilia o log do seguidor</tspan><tspan x="1086.2043333333334" dy="16.900000000000002">envia entradas faltantes ou snapshot</tspan></text>
+</g>
+<g class="node" data-id="AP" data-label="Aplicar estado confirmado
+retomar acompanhamento do cluster" data-shape="rectangle">
+  <rect x="959.6368333333332" y="1221.4689999999998" width="253.13499999999993" height="53.800000000000004" rx="0" ry="0" fill="#bbf7d0" stroke="#15803d" stroke-width="2px" />
+  <text x="1086.2043333333331" y="1248.369" text-anchor="middle" font-size="13" font-weight="500" fill="#052e16"><tspan x="1086.2043333333331" dy="-3.9000000000000012">Aplicar estado confirmado</tspan><tspan x="1086.2043333333331" dy="16.900000000000002">retomar acompanhamento do cluster</tspan></text>
+</g>
+<g class="node" data-id="RD" data-label="Leitura local none
+permitida pela aplicação?" data-shape="diamond">
+  <polygon points="1383.3065000000001,1008.2254999999998 1490.3815000000002,1115.3004999999998 1383.3065000000001,1222.3754999999999 1276.2315,1115.3004999999998" fill="#fde68a" stroke="#a16207" stroke-width="2px" />
+  <text x="1383.3065000000001" y="1115.3004999999998" text-anchor="middle" font-size="13" font-weight="500" fill="#422006"><tspan x="1383.3065000000001" dy="-3.9000000000000012">Leitura local none</tspan><tspan x="1383.3065000000001" dy="16.900000000000002">permitida pela aplicação?</tspan></text>
+</g>
+<g class="node" data-id="LOCAL" data-label="Ler SQLite local
+dados podem estar desatualizados" data-shape="rectangle">
+  <rect x="1123.76675" y="1313.2689999999998" width="245.72499999999997" height="53.800000000000004" rx="0" ry="0" fill="#bbf7d0" stroke="#15803d" stroke-width="2px" />
+  <text x="1246.62925" y="1340.1689999999999" text-anchor="middle" font-size="13" font-weight="500" fill="#052e16"><tspan x="1246.62925" dy="-3.9000000000000012">Ler SQLite local</tspan><tspan x="1246.62925" dy="16.900000000000002">dados podem estar desatualizados</tspan></text>
+</g>
+<g class="node" data-id="FAIL" data-label="Informar indisponibilidade
+do nível de consistência solicitado" data-shape="rectangle">
+  <rect x="1397.49175" y="1313.2689999999998" width="244.98399999999992" height="53.800000000000004" rx="0" ry="0" fill="#fecaca" stroke="#b91c1c" stroke-width="2px" />
+  <text x="1519.9837499999999" y="1340.1689999999999" text-anchor="middle" font-size="13" font-weight="500" fill="#450a0a"><tspan x="1519.9837499999999" dy="-3.9000000000000012">Informar indisponibilidade</tspan><tspan x="1519.9837499999999" dy="16.900000000000002">do nível de consistência solicitado</tspan></text>
+</g>
+</svg>

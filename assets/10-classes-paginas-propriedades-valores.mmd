@@ -1,0 +1,22 @@
+classDiagram
+    direction TB
+    class pages {
+        +string id
+        +string title
+        +json data
+    }
+    class page_columns {
+        +string id
+        +string parent_id
+        +string name
+        +string type
+    }
+    class page_columns_values {
+        +string id
+        +string page_id
+        +string page_column_id
+        +string data
+    }
+    pages "1" --> "0..*" page_columns : define propriedades
+    page_columns "1" --> "0..*" page_columns_values : recebe valores
+    pages "1" --> "0..*" page_columns_values : possui valores

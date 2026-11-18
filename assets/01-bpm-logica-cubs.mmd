@@ -1,0 +1,37 @@
+%% Processo conceitual baseado na monografia. Fluxograma BPM em Mermaid, não BPMN XML.
+flowchart TB
+    I(("Início")) --> A["Acessar o Cub's no campus"]
+    A --> B["Autenticar e selecionar workspace"]
+    B --> C{"Acesso autorizado?"}
+    C -->|Não| X["Informar restrição de acesso"]
+    X --> F(("Fim"))
+    C -->|Sim| D["Abrir página na árvore do workspace"]
+    D --> E{"Operação desejada?"}
+    E -->|Consultar| R["Consultar conteúdo e atributos<br/>conforme a consistência configurada"]
+    R --> V["Exibir página e visualização selecionada"]
+    E -->|Criar ou editar| W["Compor página, blocos e atributos<br/>ou criar subpágina vinculada ao pai"]
+    W --> P["Enviar alteração à API do campus"]
+    P --> Q{"Permissão e dados válidos?"}
+    Q -->|Não| ER["Exibir erro e permitir correção"]
+    ER --> COR(("Retomar edição"))
+    Q -->|Sim| S["Submeter escrita ao rqlite<br/>encaminhar ao líder quando necessário"]
+    S --> T["Replicar e aguardar confirmação<br/>por consenso Raft"]
+    T --> U{"Escrita confirmada?"}
+    U -->|Sim| OK["Retornar sucesso e atualizar interface"]
+    U -->|Não ou timeout| NO["Informar falha ou resultado incerto<br/>consultar estado antes de repetir"]
+    NO --> V
+    OK --> V
+    V --> N{"Continuar trabalhando?"}
+    N -->|Sim| CONT(("Retomar navegação"))
+    N -->|Não| F
+
+    classDef atividade fill:#bfdbfe,stroke:#1d4ed8,color:#102a56,stroke-width:2px
+    classDef decisao fill:#fde68a,stroke:#a16207,color:#422006,stroke-width:2px
+    classDef evento fill:#6d28d9,stroke:#4c1d95,color:#ffffff,stroke-width:2px
+    classDef erro fill:#fecaca,stroke:#b91c1c,color:#450a0a,stroke-width:2px
+    classDef sucesso fill:#bbf7d0,stroke:#15803d,color:#052e16,stroke-width:2px
+    class A,B,D,R,V,W,P,S,T atividade
+    class C,E,Q,U,N decisao
+    class I,F,COR,CONT evento
+    class X,ER,NO erro
+    class OK sucesso

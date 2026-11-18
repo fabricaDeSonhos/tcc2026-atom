@@ -1,0 +1,2131 @@
+{
+  "method": "Comandos de citação e menções a chaves são contagens distintas. Páginas usam links PDF agrupados por chave e proximidade vertical (20 pt): estimativas auditáveis, não contagem exata de comandos. Predomínio visual usa área de imagens >35% e <210 palavras; requer conferência visual. Páginas sem citações são triagem, nunca presunção de falha acadêmica.",
+  "pdf": "monografia/monografia.pdf",
+  "pdf_pages": 59,
+  "bibliography_entries": 27,
+  "undefined_keys": [],
+  "unused_entries": [],
+  "duplicate_keys": [],
+  "chapter_counts": [
+    {
+      "file": "cap_1.tex",
+      "commands": 6,
+      "key_mentions": 9,
+      "forms": {
+        "parentética": 6
+      },
+      "formulaic_leads": {
+        "Segundo": 0,
+        "De acordo com": 0,
+        "Conforme": 0,
+        "À luz": 0
+      }
+    },
+    {
+      "file": "cap_2.tex",
+      "commands": 0,
+      "key_mentions": 0,
+      "forms": {},
+      "formulaic_leads": {
+        "Segundo": 0,
+        "De acordo com": 0,
+        "Conforme": 0,
+        "À luz": 0
+      }
+    },
+    {
+      "file": "cap_3.tex",
+      "commands": 4,
+      "key_mentions": 7,
+      "forms": {
+        "parentética": 4
+      },
+      "formulaic_leads": {
+        "Segundo": 0,
+        "De acordo com": 0,
+        "Conforme": 0,
+        "À luz": 0
+      }
+    },
+    {
+      "file": "cap_4.tex",
+      "commands": 37,
+      "key_mentions": 42,
+      "forms": {
+        "parentética": 31,
+        "narrativa": 6
+      },
+      "formulaic_leads": {
+        "Segundo": 2,
+        "De acordo com": 0,
+        "Conforme": 1,
+        "À luz": 0
+      }
+    },
+    {
+      "file": "cap_5.tex",
+      "commands": 1,
+      "key_mentions": 1,
+      "forms": {
+        "narrativa": 1
+      },
+      "formulaic_leads": {
+        "Segundo": 0,
+        "De acordo com": 0,
+        "Conforme": 0,
+        "À luz": 0
+      }
+    },
+    {
+      "file": "cap_6.tex",
+      "commands": 16,
+      "key_mentions": 17,
+      "forms": {
+        "parentética": 13,
+        "narrativa": 3
+      },
+      "formulaic_leads": {
+        "Segundo": 0,
+        "De acordo com": 0,
+        "Conforme": 1,
+        "À luz": 0
+      }
+    },
+    {
+      "file": "cap_7.tex",
+      "commands": 4,
+      "key_mentions": 4,
+      "forms": {
+        "narrativa": 4
+      },
+      "formulaic_leads": {
+        "Segundo": 1,
+        "De acordo com": 0,
+        "Conforme": 0,
+        "À luz": 0
+      }
+    }
+  ],
+  "sections": [
+    {
+      "file": "monografia\\document\\capitulos\\cap_1.tex",
+      "line": 1,
+      "kind": "chapter",
+      "title": "Introdução",
+      "citation_commands_including_children": 6
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_2.tex",
+      "line": 1,
+      "kind": "chapter",
+      "title": "Objetivos",
+      "citation_commands_including_children": 0
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_2.tex",
+      "line": 5,
+      "kind": "section",
+      "title": "Objetivo Geral",
+      "citation_commands_including_children": 0
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_2.tex",
+      "line": 8,
+      "kind": "section",
+      "title": "Objetivos Específicos",
+      "citation_commands_including_children": 0
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_3.tex",
+      "line": 1,
+      "kind": "chapter",
+      "title": "JUSTIFICATIVA",
+      "citation_commands_including_children": 4
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 1,
+      "kind": "chapter",
+      "title": "FUNDAMENTAÇÃO TEÓRICA",
+      "citation_commands_including_children": 37
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 7,
+      "kind": "section",
+      "title": "SISTEMAS DISTRIBUÍDOS E TOLERÂNCIA A FALTAS",
+      "citation_commands_including_children": 28
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 14,
+      "kind": "subsection",
+      "title": "O TEOREMA CAP E A CONSISTÊNCIA DE DADOS",
+      "citation_commands_including_children": 3
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 20,
+      "kind": "subsection",
+      "title": "ALGORITMOS DE CONSENSO: O PROTOCOLO RAFT",
+      "citation_commands_including_children": 9
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 54,
+      "kind": "subsection",
+      "title": "Quórum e dimensionamento do cluster",
+      "citation_commands_including_children": 5
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 99,
+      "kind": "subsection",
+      "title": "O TEOREMA CAP E A ADAPTAÇÃO PARA A BORDA",
+      "citation_commands_including_children": 2
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 103,
+      "kind": "subsection",
+      "title": "RESILIÊNCIA E REPLICAÇÃO DE ESTADO",
+      "citation_commands_including_children": 8
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 115,
+      "kind": "subsubsection",
+      "title": "Papel do log, compactação e recuperação por snapshots",
+      "citation_commands_including_children": 4
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 130,
+      "kind": "subsubsection",
+      "title": "Limites de progresso e impasses de coordenação",
+      "citation_commands_including_children": 1
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 137,
+      "kind": "subsection",
+      "title": "Sistemas de Arquivos Hierárquicos e Estruturação de Dados em Árvore",
+      "citation_commands_including_children": 1
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 149,
+      "kind": "section",
+      "title": "Infraestrutura e a ``Nuvem Incerta''",
+      "citation_commands_including_children": 5
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 155,
+      "kind": "subsection",
+      "title": "A Nuvem Incerta e a Necessidade da Borda (\\textit{Edge})",
+      "citation_commands_including_children": 1
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 163,
+      "kind": "subsection",
+      "title": "Portabilidade de Nós e Independência de Provedor",
+      "citation_commands_including_children": 3
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 173,
+      "kind": "section",
+      "title": "PADRÕES DE QUALIDADE E MANUTENIBILIDADE",
+      "citation_commands_including_children": 4
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 177,
+      "kind": "subsection",
+      "title": "A NORMA ISO/IEC 25010",
+      "citation_commands_including_children": 2
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 192,
+      "kind": "subsection",
+      "title": "GESTÃO ÁGIL E A QUALIDADE DE SOFTWARE APLICADA",
+      "citation_commands_including_children": 1
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_5.tex",
+      "line": 1,
+      "kind": "chapter",
+      "title": "METODOLOGIA",
+      "citation_commands_including_children": 1
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_5.tex",
+      "line": 15,
+      "kind": "section",
+      "title": "Delimitação do Projeto (Não-Objetivos)",
+      "citation_commands_including_children": 0
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 1,
+      "kind": "chapter",
+      "title": "DESENVOLVIMENTO E VALIDAÇÃO DO PROJETO",
+      "citation_commands_including_children": 16
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 9,
+      "kind": "section",
+      "title": "JUSTIFICATIVA DO ARTEFATO DE DESENVOLVIMENTO",
+      "citation_commands_including_children": 0
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 23,
+      "kind": "section",
+      "title": "DESCRIÇÃO DA FERRAMENTA",
+      "citation_commands_including_children": 0
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 59,
+      "kind": "subsection",
+      "title": "Composição recursiva da PageTree",
+      "citation_commands_including_children": 0
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 75,
+      "kind": "subsection",
+      "title": "Organizações, workspaces e vínculos de usuários",
+      "citation_commands_including_children": 0
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 90,
+      "kind": "subsection",
+      "title": "Área pessoal, página de entrada e acesso às páginas",
+      "citation_commands_including_children": 0
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 107,
+      "kind": "subsection",
+      "title": "Caso de uso: organizar e visualizar informações de um projeto",
+      "citation_commands_including_children": 0
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 153,
+      "kind": "section",
+      "title": "ARQUITETURA ATOM",
+      "citation_commands_including_children": 0
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 202,
+      "kind": "section",
+      "title": "AMBIENTE DE EXECUÇÃO E IMPLANTAÇÃO EXPERIMENTAL",
+      "citation_commands_including_children": 5
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 205,
+      "kind": "subsection",
+      "title": "Docker, contêineres e requisitos de execução",
+      "citation_commands_including_children": 1
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 215,
+      "kind": "subsection",
+      "title": "Integração da aplicação com o rqlite",
+      "citation_commands_including_children": 2
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 221,
+      "kind": "subsection",
+      "title": "Testes em rede local",
+      "citation_commands_including_children": 0
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 229,
+      "kind": "subsection",
+      "title": "Simulação dos centros de dados dos campi",
+      "citation_commands_including_children": 2
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 244,
+      "kind": "section",
+      "title": "CENÁRIOS DE TESTE E SIMULAÇÃO DE RESILIÊNCIA",
+      "citation_commands_including_children": 2
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 256,
+      "kind": "section",
+      "title": "PLANEJAMENTO DE RECUPERAÇÃO E REMANEJAMENTO DOS NÓS",
+      "citation_commands_including_children": 9
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 259,
+      "kind": "subsection",
+      "title": "Origens das interrupções e domínios de falha",
+      "citation_commands_including_children": 0
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 285,
+      "kind": "subsection",
+      "title": "Retorno, substituição e reconfiguração de participantes",
+      "citation_commands_including_children": 5
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 299,
+      "kind": "subsection",
+      "title": "Isolamento prolongado e custo de transferência do estado",
+      "citation_commands_including_children": 0
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 314,
+      "kind": "subsection",
+      "title": "Requisições pendentes, nós indisponíveis e repetição de operações",
+      "citation_commands_including_children": 4
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 331,
+      "kind": "subsection",
+      "title": "Ensaios adicionais de recuperação",
+      "citation_commands_including_children": 0
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 339,
+      "kind": "section",
+      "title": "PROCESSOS DE USO E COORDENAÇÃO ENTRE CAMPI",
+      "citation_commands_including_children": 0
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_7.tex",
+      "line": 1,
+      "kind": "chapter",
+      "title": "CONSIDERAÇÕES FINAIS",
+      "citation_commands_including_children": 4
+    }
+  ],
+  "citations": [
+    {
+      "file": "monografia\\document\\capitulos\\cap_1.tex",
+      "line": 7,
+      "section": "Introdução",
+      "command": "cite",
+      "keys": [
+        "Mezni2018"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_1.tex",
+      "line": 9,
+      "section": "Introdução",
+      "command": "cite",
+      "keys": [
+        "Brewer2000",
+        "GilbertLynch2012"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_1.tex",
+      "line": 9,
+      "section": "Introdução",
+      "command": "cite",
+      "keys": [
+        "Ongaro2014",
+        "RqliteReadConsistency"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_1.tex",
+      "line": 13,
+      "section": "Introdução",
+      "command": "cite",
+      "keys": [
+        "Ongaro2014"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_1.tex",
+      "line": 15,
+      "section": "Introdução",
+      "command": "cite",
+      "keys": [
+        "RqliteApi",
+        "RqlitePerformance"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_1.tex",
+      "line": 19,
+      "section": "Introdução",
+      "command": "cite",
+      "keys": [
+        "Rozanska2019"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_3.tex",
+      "line": 5,
+      "section": "JUSTIFICATIVA",
+      "command": "cite",
+      "keys": [
+        "Sutherland2014"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_3.tex",
+      "line": 7,
+      "section": "JUSTIFICATIVA",
+      "command": "cite",
+      "keys": [
+        "ISO25010"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_3.tex",
+      "line": 9,
+      "section": "JUSTIFICATIVA",
+      "command": "cite",
+      "keys": [
+        "Ongaro2014",
+        "RqliteGuidelines",
+        "RqliteReadConsistency"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_3.tex",
+      "line": 11,
+      "section": "JUSTIFICATIVA",
+      "command": "cite",
+      "keys": [
+        "Zhao2009",
+        "Ongaro2014"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 16,
+      "section": "O TEOREMA CAP E A CONSISTÊNCIA DE DADOS",
+      "command": "cite",
+      "keys": [
+        "Brewer2000",
+        "GilbertLynch2012"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 18,
+      "section": "O TEOREMA CAP E A CONSISTÊNCIA DE DADOS",
+      "command": "cite",
+      "keys": [
+        "Ongaro2014",
+        "Ahlstrom2025"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 18,
+      "section": "O TEOREMA CAP E A CONSISTÊNCIA DE DADOS",
+      "command": "cite",
+      "keys": [
+        "RqliteReadConsistency"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 22,
+      "section": "ALGORITMOS DE CONSENSO: O PROTOCOLO RAFT",
+      "command": "cite",
+      "keys": [
+        "Ongaro2014"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 24,
+      "section": "ALGORITMOS DE CONSENSO: O PROTOCOLO RAFT",
+      "command": "cite",
+      "keys": [
+        "Ongaro2014"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 32,
+      "section": "ALGORITMOS DE CONSENSO: O PROTOCOLO RAFT",
+      "command": "textcite",
+      "keys": [
+        "Ongaro2014"
+      ],
+      "form": "narrativa",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 35,
+      "section": "ALGORITMOS DE CONSENSO: O PROTOCOLO RAFT",
+      "command": "cite",
+      "keys": [
+        "Ongaro2014"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 35,
+      "section": "ALGORITMOS DE CONSENSO: O PROTOCOLO RAFT",
+      "command": "cite",
+      "keys": [
+        "RqliteApi"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 48,
+      "section": "ALGORITMOS DE CONSENSO: O PROTOCOLO RAFT",
+      "command": "cite",
+      "keys": [
+        "RqliteApi",
+        "RqlitePerformance"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 50,
+      "section": "ALGORITMOS DE CONSENSO: O PROTOCOLO RAFT",
+      "command": "cite",
+      "keys": [
+        "Ongaro2014"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 50,
+      "section": "ALGORITMOS DE CONSENSO: O PROTOCOLO RAFT",
+      "command": "cite",
+      "keys": [
+        "wilcox2015verdi"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 52,
+      "section": "ALGORITMOS DE CONSENSO: O PROTOCOLO RAFT",
+      "command": "cite",
+      "keys": [
+        "SternMuindi2024"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 57,
+      "section": "Quórum e dimensionamento do cluster",
+      "command": "cite",
+      "keys": [
+        "Ongaro2014",
+        "RqliteGuidelines"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 74,
+      "section": "Quórum e dimensionamento do cluster",
+      "command": "cite",
+      "keys": [
+        "RqliteGuidelines"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 92,
+      "section": "Quórum e dimensionamento do cluster",
+      "command": "textcite",
+      "keys": [
+        "RqliteGuidelines"
+      ],
+      "form": "narrativa",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 95,
+      "section": "Quórum e dimensionamento do cluster",
+      "command": "cite",
+      "keys": [
+        "Ongaro2014"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 97,
+      "section": "Quórum e dimensionamento do cluster",
+      "command": "cite",
+      "keys": [
+        "RqliteReadConsistency"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 101,
+      "section": "O TEOREMA CAP E A ADAPTAÇÃO PARA A BORDA",
+      "command": "cite",
+      "keys": [
+        "Ahlstrom2025"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 101,
+      "section": "O TEOREMA CAP E A ADAPTAÇÃO PARA A BORDA",
+      "command": "cite",
+      "keys": [
+        "RqliteQueuedWrites"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 107,
+      "section": "RESILIÊNCIA E REPLICAÇÃO DE ESTADO",
+      "command": "cite",
+      "keys": [
+        "Zhao2009"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 109,
+      "section": "RESILIÊNCIA E REPLICAÇÃO DE ESTADO",
+      "command": "cite",
+      "keys": [
+        "Ongaro2014"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 113,
+      "section": "RESILIÊNCIA E REPLICAÇÃO DE ESTADO",
+      "command": "cite",
+      "keys": [
+        "Ongaro2014",
+        "RqliteGuidelines"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 118,
+      "section": "Papel do log, compactação e recuperação por snapshots",
+      "command": "cite",
+      "keys": [
+        "Ongaro2014"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 120,
+      "section": "Papel do log, compactação e recuperação por snapshots",
+      "command": "textcite",
+      "keys": [
+        "Ongaro2014"
+      ],
+      "form": "narrativa",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 124,
+      "section": "Papel do log, compactação e recuperação por snapshots",
+      "command": "cite",
+      "keys": [
+        "RqliteStore1033"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 126,
+      "section": "Papel do log, compactação e recuperação por snapshots",
+      "command": "cite",
+      "keys": [
+        "RqlitePerformance"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 133,
+      "section": "Limites de progresso e impasses de coordenação",
+      "command": "textcite",
+      "keys": [
+        "Ongaro2014"
+      ],
+      "form": "narrativa",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 141,
+      "section": "Sistemas de Arquivos Hierárquicos e Estruturação de Dados em Árvore",
+      "command": "textcite",
+      "keys": [
+        "maziero2019sistemas"
+      ],
+      "form": "narrativa",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 152,
+      "section": "Infraestrutura e a ``Nuvem Incerta''",
+      "command": "cite",
+      "keys": [
+        "Mezni2018"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 157,
+      "section": "A Nuvem Incerta e a Necessidade da Borda (\\textit{Edge})",
+      "command": "cite",
+      "keys": [
+        "Mezni2018"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 165,
+      "section": "Portabilidade de Nós e Independência de Provedor",
+      "command": "cite",
+      "keys": [
+        "Rozanska2019"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 169,
+      "section": "Portabilidade de Nós e Independência de Provedor",
+      "command": "cite",
+      "keys": [
+        "DockerContainers"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 171,
+      "section": "Portabilidade de Nós e Independência de Provedor",
+      "command": "cite",
+      "keys": [
+        "Rozanska2019"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 175,
+      "section": "PADRÕES DE QUALIDADE E MANUTENIBILIDADE",
+      "command": "cite",
+      "keys": [
+        "Martinelli2009"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 179,
+      "section": "A NORMA ISO/IEC 25010",
+      "command": "cite",
+      "keys": [
+        "ISO25010"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 179,
+      "section": "A NORMA ISO/IEC 25010",
+      "command": "textcite",
+      "keys": [
+        "SilveiraNeto2025"
+      ],
+      "form": "narrativa",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 194,
+      "section": "GESTÃO ÁGIL E A QUALIDADE DE SOFTWARE APLICADA",
+      "command": "cite",
+      "keys": [
+        "Sutherland2014"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_5.tex",
+      "line": 5,
+      "section": "METODOLOGIA",
+      "command": "textcite",
+      "keys": [
+        "Wazlawick2021"
+      ],
+      "form": "narrativa",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 209,
+      "section": "Docker, contêineres e requisitos de execução",
+      "command": "cite",
+      "keys": [
+        "DockerContainers"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 217,
+      "section": "Integração da aplicação com o rqlite",
+      "command": "cite",
+      "keys": [
+        "CubsRqliteClient"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 219,
+      "section": "Integração da aplicação com o rqlite",
+      "command": "cite",
+      "keys": [
+        "CubsRqliteClient",
+        "RqliteReadConsistency"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 236,
+      "section": "Simulação dos centros de dados dos campi",
+      "command": "cite",
+      "keys": [
+        "CloudflareTunnel"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 238,
+      "section": "Simulação dos centros de dados dos campi",
+      "command": "cite",
+      "keys": [
+        "CloudflareMesh"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 250,
+      "section": "CENÁRIOS DE TESTE E SIMULAÇÃO DE RESILIÊNCIA",
+      "command": "cite",
+      "keys": [
+        "Ongaro2014"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 252,
+      "section": "CENÁRIOS DE TESTE E SIMULAÇÃO DE RESILIÊNCIA",
+      "command": "cite",
+      "keys": [
+        "RqliteReadConsistency"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 287,
+      "section": "Retorno, substituição e reconfiguração de participantes",
+      "command": "textcite",
+      "keys": [
+        "Ongaro2014"
+      ],
+      "form": "narrativa",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 289,
+      "section": "Retorno, substituição e reconfiguração de participantes",
+      "command": "cite",
+      "keys": [
+        "RqliteGuidelines"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 291,
+      "section": "Retorno, substituição e reconfiguração de participantes",
+      "command": "cite",
+      "keys": [
+        "RqliteGuidelines"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 293,
+      "section": "Retorno, substituição e reconfiguração de participantes",
+      "command": "textcite",
+      "keys": [
+        "Ongaro2014"
+      ],
+      "form": "narrativa",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 297,
+      "section": "Retorno, substituição e reconfiguração de participantes",
+      "command": "cite",
+      "keys": [
+        "RqliteGuidelines"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 317,
+      "section": "Requisições pendentes, nós indisponíveis e repetição de operações",
+      "command": "cite",
+      "keys": [
+        "RqliteApi"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 321,
+      "section": "Requisições pendentes, nós indisponíveis e repetição de operações",
+      "command": "cite",
+      "keys": [
+        "CubsRqliteClient"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 323,
+      "section": "Requisições pendentes, nós indisponíveis e repetição de operações",
+      "command": "textcite",
+      "keys": [
+        "HttpSemantics2022"
+      ],
+      "form": "narrativa",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 327,
+      "section": "Requisições pendentes, nós indisponíveis e repetição de operações",
+      "command": "cite",
+      "keys": [
+        "RqliteQueuedWrites"
+      ],
+      "form": "parentética",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_7.tex",
+      "line": 8,
+      "section": "CONSIDERAÇÕES FINAIS",
+      "command": "textcite",
+      "keys": [
+        "Ongaro2014"
+      ],
+      "form": "narrativa",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_7.tex",
+      "line": 10,
+      "section": "CONSIDERAÇÕES FINAIS",
+      "command": "textcite",
+      "keys": [
+        "Brewer2000"
+      ],
+      "form": "narrativa",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_7.tex",
+      "line": 12,
+      "section": "CONSIDERAÇÕES FINAIS",
+      "command": "textcite",
+      "keys": [
+        "Ongaro2014"
+      ],
+      "form": "narrativa",
+      "nature": "indireta; classificação conferida na leitura"
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_7.tex",
+      "line": 24,
+      "section": "CONSIDERAÇÕES FINAIS",
+      "command": "textcite",
+      "keys": [
+        "Ongaro2014"
+      ],
+      "form": "narrativa",
+      "nature": "indireta; classificação conferida na leitura"
+    }
+  ],
+  "visuals": [
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 26,
+      "kind": "figure",
+      "label": "fig:transicao_estados",
+      "caption": true,
+      "source": true,
+      "introduced_by_reference": true,
+      "following_prose": true,
+      "following_paragraph": "O processo é centrado em um líder por termo, eleito por uma maioria do cluster para coordenar a replicação das entradas do log. Os seguidores recebem mensagens de replicação e respondem também a solicitações de voto. Ao expirar o tempo de eleição sem comunicação válida de liderança, um seguidor pode tornar-se candidato e solicitar votos. Uma maioria comunicante e condições adequadas de temporização permitem restabelecer a coordenação; quórum, isoladamente, não elimina interrupções durante a eleição \\cite{Ongaro2014}. O encaminhamento de requisições de um seguidor ao líder é uma característica da implementação rqlite, distinta das regras de consenso \\cite{RqliteApi}.",
+      "images": [
+        {
+          "path": "figuras/candidates-raft-schema.png",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 39,
+      "kind": "figure",
+      "label": "fig:protocolo-raft",
+      "caption": true,
+      "source": true,
+      "introduced_by_reference": true,
+      "following_prose": true,
+      "following_paragraph": "Na implementação rqlite, as operações SQL são codificadas como comandos no log replicado e executadas nas réplicas. Essa replicação baseada em operações difere da cópia integral da base a cada alteração. Entretanto, a recuperação de um participante pode exigir transferência de estado por snapshot, e a confirmação de escritas permanece sujeita às trocas de mensagens com a maioria \\cite{RqliteApi,RqlitePerformance}. Eventuais vantagens de tráfego dependem da carga e do estado transferido; não se infere dessa escolha uma redução quantitativa da latência entre campi.",
+      "images": [
+        {
+          "path": "figuras/raft-protocol.png",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_4.tex",
+      "line": 76,
+      "kind": "table",
+      "label": "tab:quorum",
+      "caption": true,
+      "source": true,
+      "introduced_by_reference": false,
+      "following_prose": true,
+      "following_paragraph": "Na replicação, o líder envia mensagens \\textit{AppendEntries} aos seguidores. Uma entrada do termo atual pode ser confirmada após sua replicação em uma maioria, incluindo o líder. Os seguidores aplicam as entradas confirmadas ao receberem o índice de confirmação. Portanto, confirmar uma escrita não significa aguardar que todos os campi tenham aplicado a alteração ao mesmo instante; significa estabelecer uma decisão que deve ser preservada pelas lideranças futuras \\cite{Ongaro2014}.",
+      "images": []
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 31,
+      "kind": "figure",
+      "label": "fig:page-tree",
+      "caption": true,
+      "source": true,
+      "introduced_by_reference": true,
+      "following_prose": true,
+      "following_paragraph": "O conteúdo de uma página pode ser escrito em um editor de texto, utilizado para registrar descrições, orientações e documentação. A organização de registros e suas diferentes visualizações são apoiadas pelas propriedades das páginas. Essa distinção permite combinar conteúdo textual e dados estruturados, sem tratar tabela, quadro ou calendário como tipos de bloco do editor.",
+      "images": [
+        {
+          "path": "../../assets/08-slide-contexto-pagetree-branco.png",
+          "exists": false
+        }
+      ]
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 44,
+      "kind": "figure",
+      "label": "fig:paginas-propriedades-valores",
+      "caption": true,
+      "source": true,
+      "introduced_by_reference": true,
+      "following_prose": true,
+      "following_paragraph": "A organização hierárquica adotada pela aplicação inspira-se nos princípios de composição recursiva presentes em estruturas clássicas da Computação, como os sistemas de arquivos. Nesse paradigma, cada elemento pode atuar simultaneamente como unidade de informação e como agrupador de novos elementos, permitindo que estruturas complexas sejam construídas por composição sem a necessidade de modelos específicos para cada domínio da aplicação.",
+      "images": [
+        {
+          "path": "../../assets/10-classes-paginas-propriedades-valores-branco.png",
+          "exists": false
+        }
+      ]
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 66,
+      "kind": "figure",
+      "label": "fig:recursao-pagetree",
+      "caption": true,
+      "source": true,
+      "introduced_by_reference": true,
+      "following_prose": false,
+      "following_paragraph": "\\subsection{Organizações, workspaces e vínculos de usuários}",
+      "images": [
+        {
+          "path": "../../assets/09-slide-recursao-pagetree-branco.png",
+          "exists": false
+        }
+      ]
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 81,
+      "kind": "figure",
+      "label": "fig:classes-contextos",
+      "caption": true,
+      "source": true,
+      "introduced_by_reference": true,
+      "following_prose": false,
+      "following_paragraph": "\\subsection{Área pessoal, página de entrada e acesso às páginas}",
+      "images": [
+        {
+          "path": "../../assets/04-classes-organizacoes-workspaces-branco.png",
+          "exists": false
+        }
+      ]
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 98,
+      "kind": "figure",
+      "label": "fig:classes-acesso",
+      "caption": true,
+      "source": true,
+      "introduced_by_reference": true,
+      "following_prose": false,
+      "following_paragraph": "\\subsection{Caso de uso: organizar e visualizar informações de um projeto}\n\\label{sec:caso-uso-pagetree}",
+      "images": [
+        {
+          "path": "../../assets/05-classes-acesso-paginas-branco.png",
+          "exists": false
+        }
+      ]
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 112,
+      "kind": "figure",
+      "label": "fig:caso-uso-pagetree",
+      "caption": true,
+      "source": true,
+      "introduced_by_reference": true,
+      "following_prose": true,
+      "following_paragraph": "Como exemplo de uso, o usuário cria uma página para representar um projeto e organiza suas tarefas como páginas subordinadas. Cada tarefa pode receber conteúdo próprio e conter outras páginas, preservando a composição recursiva da PageTree. A função de projeto ou tarefa decorre do uso atribuído ao conteúdo e de sua posição na hierarquia, sem exigir uma classe de página exclusiva para cada finalidade.",
+      "images": [
+        {
+          "path": "../../assets/06-caso-uso-pagetree-branco.png",
+          "exists": false
+        }
+      ]
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 127,
+      "kind": "table",
+      "label": "tab:visualizacoes-pagetree",
+      "caption": true,
+      "source": true,
+      "introduced_by_reference": true,
+      "following_prose": true,
+      "following_paragraph": "As visualizações representam diferentes perspectivas sobre as páginas e seus valores. Cada uma mantém configurações de apresentação, filtros e propriedades exibidas, podendo mostrar recortes distintos do conjunto de informações. A troca de visualização não exige copiar as tarefas para outra estrutura. Quando o usuário altera a situação de uma tarefa pelo quadro, por exemplo, modifica o valor da propriedade correspondente, que também pode ser apresentado na tabela. O resultado do caso de uso é um conjunto de páginas organizado e consultável por diferentes perspectivas, conforme as permissões do usuário.",
+      "images": []
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 166,
+      "kind": "table",
+      "label": "tab:comparativo_tecnico",
+      "caption": true,
+      "source": true,
+      "introduced_by_reference": true,
+      "following_prose": true,
+      "following_paragraph": "O PageTree constitui um modelo de composição hierárquica baseado em páginas organizadas recursivamente. Cada página representa simultaneamente uma unidade de informação e um elemento estrutural da árvore, podendo reunir conteúdo textual, propriedades e outras páginas, que por sua vez seguem exatamente o mesmo modelo de organização. Essa uniformidade estrutural permite representar projetos, tarefas, documentações e demais conteúdos utilizando um único modelo lógico, diferenciando-os pelo conteúdo, pelas propriedades e pelas relações estabelecidas na hierarquia.",
+      "images": []
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 191,
+      "kind": "figure",
+      "label": "fig:c4-atom",
+      "caption": true,
+      "source": true,
+      "introduced_by_reference": false,
+      "following_prose": true,
+      "following_paragraph": "A Figura~\\ref{fig:c4-atom} representa a distribuição proposta em nível de contêiner, com frontend, backend e serviço rqlite por campus. O campus A e o campus N ilustram a repetição dessa composição; o recorte experimental de consenso utiliza três votantes, não apenas os dois grupos desenhados. Os papéis de líder e seguidor são transitórios e podem ser assumidos por qualquer participante elegível. A seta de acesso alternativo indica uma possibilidade arquitetural, sem demonstrar redirecionamento automático já validado. A replicação preserva a ordem das entradas confirmadas, mas a aplicação nos seguidores pode ocorrer com atraso.",
+      "images": [
+        {
+          "path": "../../assets/07-slide-arquitetura-atom-branco.png",
+          "exists": false
+        }
+      ]
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 263,
+      "kind": "table",
+      "label": "tab:falhas-recuperacao",
+      "caption": true,
+      "source": true,
+      "introduced_by_reference": true,
+      "following_prose": true,
+      "following_paragraph": "A instalação de participantes em máquinas distintas precisa ser acompanhada da análise das dependências compartilhadas. Para o cenário proposto, recomenda-se verificar se os nós dependem da mesma alimentação elétrica, do mesmo equipamento de rede ou de uma única conexão externa. Uma ocorrência que alcance duas dessas máquinas pode ultrapassar a tolerância de um cluster de três votantes, ainda que os processos estejam separados. A indisponibilidade do acesso público, por sua vez, deve ser diagnosticada separadamente da comunicação privada do banco.",
+      "images": []
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 344,
+      "kind": "figure",
+      "label": "fig:bpm-logica-cubs",
+      "caption": true,
+      "source": true,
+      "introduced_by_reference": true,
+      "following_prose": false,
+      "following_paragraph": "\\begin{figure}[p]\n    \\centering\n    \\caption{Processo de comunicação Raft e tratamento de eventos entre campi.}\n    \\label{fig:bpm-raft-campi}\n    \\includegraphics[width=\\textwidth,height=0.87\\textheight,keepaspectratio]{../../assets/02-bpm-raft-inter-campi-branco.png}\n    \\par\\vspace{4pt}\n    \\small Fonte: Elaborado pelo autor com base no artefato de estudo da arquitetura ATOM.\n\\end{figure}\n\\clearpage",
+      "images": [
+        {
+          "path": "../../assets/01-bpm-logica-cubs-branco.png",
+          "exists": false
+        }
+      ]
+    },
+    {
+      "file": "monografia\\document\\capitulos\\cap_6.tex",
+      "line": 353,
+      "kind": "figure",
+      "label": "fig:bpm-raft-campi",
+      "caption": true,
+      "source": true,
+      "introduced_by_reference": true,
+      "following_prose": false,
+      "following_paragraph": "",
+      "images": [
+        {
+          "path": "../../assets/02-bpm-raft-inter-campi-branco.png",
+          "exists": false
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "pdf_page": 1,
+      "zone": "pré-textual",
+      "words": 41,
+      "image_area_ratio": 0.018,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 2,
+      "zone": "pré-textual",
+      "words": 66,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 3,
+      "zone": "pré-textual",
+      "words": 27,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 4,
+      "zone": "pré-textual",
+      "words": 89,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 5,
+      "zone": "pré-textual",
+      "words": 31,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 6,
+      "zone": "pré-textual",
+      "words": 239,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 7,
+      "zone": "pré-textual",
+      "words": 12,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 1,
+      "keys": [
+        "Clarke1973"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 8,
+      "zone": "pré-textual",
+      "words": 287,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 9,
+      "zone": "pré-textual",
+      "words": 265,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 10,
+      "zone": "pré-textual",
+      "words": 242,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 11,
+      "zone": "pré-textual",
+      "words": 82,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 12,
+      "zone": "pré-textual",
+      "words": 0,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 13,
+      "zone": "pré-textual",
+      "words": 110,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 14,
+      "zone": "pré-textual",
+      "words": 831,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 15,
+      "zone": "pré-textual",
+      "words": 177,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 16,
+      "zone": "textual",
+      "words": 461,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 6,
+      "keys": [
+        "Mezni2018",
+        "Brewer2000",
+        "GilbertLynch2012",
+        "Ongaro2014",
+        "RqliteReadConsistency",
+        "Ongaro2014"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 17,
+      "zone": "textual",
+      "words": 423,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 3,
+      "keys": [
+        "RqliteApi",
+        "RqlitePerformance",
+        "Rozanska2019"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 18,
+      "zone": "textual",
+      "words": 275,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": true
+    },
+    {
+      "pdf_page": 19,
+      "zone": "textual",
+      "words": 447,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 7,
+      "keys": [
+        "Sutherland2014",
+        "ISO25010",
+        "Ongaro2014",
+        "RqliteGuidelines",
+        "RqliteReadConsistency",
+        "Zhao2009",
+        "Ongaro2014"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 20,
+      "zone": "textual",
+      "words": 445,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 2,
+      "keys": [
+        "Brewer2000",
+        "GilbertLynch2012"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 21,
+      "zone": "textual",
+      "words": 468,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 7,
+      "keys": [
+        "Ongaro2014",
+        "Ahlstrom2025",
+        "RqliteReadConsistency",
+        "Ongaro2014",
+        "Ongaro2014",
+        "Ongaro2014",
+        "RqliteApi"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 22,
+      "zone": "textual",
+      "words": 182,
+      "image_area_ratio": 0.252,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 3,
+      "keys": [
+        "Ongaro2014",
+        "RqliteApi",
+        "RqlitePerformance"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 23,
+      "zone": "textual",
+      "words": 367,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 6,
+      "keys": [
+        "Ongaro2014",
+        "wilcox2015verdi",
+        "SternMuindi2024",
+        "Ongaro2014",
+        "RqliteGuidelines",
+        "RqliteGuidelines"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 24,
+      "zone": "textual",
+      "words": 378,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 5,
+      "keys": [
+        "RqliteGuidelines",
+        "Ongaro2014",
+        "RqliteReadConsistency",
+        "Ahlstrom2025",
+        "RqliteQueuedWrites"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 25,
+      "zone": "textual",
+      "words": 491,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 6,
+      "keys": [
+        "Zhao2009",
+        "Ongaro2014",
+        "Ongaro2014",
+        "RqliteGuidelines",
+        "Ongaro2014",
+        "Ongaro2014"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 26,
+      "zone": "textual",
+      "words": 426,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 3,
+      "keys": [
+        "RqliteStore1033",
+        "RqlitePerformance",
+        "Ongaro2014"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 27,
+      "zone": "textual",
+      "words": 420,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 1,
+      "keys": [
+        "maziero2019sistemas"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 28,
+      "zone": "textual",
+      "words": 428,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 3,
+      "keys": [
+        "Mezni2018",
+        "Mezni2018",
+        "Rozanska2019"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 29,
+      "zone": "textual",
+      "words": 372,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 5,
+      "keys": [
+        "DockerContainers",
+        "Rozanska2019",
+        "Martinelli2009",
+        "ISO25010",
+        "SilveiraNeto2025"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 30,
+      "zone": "textual",
+      "words": 358,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 1,
+      "keys": [
+        "Sutherland2014"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 31,
+      "zone": "textual",
+      "words": 374,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 1,
+      "keys": [
+        "Wazlawick2021"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 32,
+      "zone": "textual",
+      "words": 429,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": true
+    },
+    {
+      "pdf_page": 33,
+      "zone": "textual",
+      "words": 206,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": true
+    },
+    {
+      "pdf_page": 34,
+      "zone": "textual",
+      "words": 145,
+      "image_area_ratio": 0.279,
+      "predominantly_visual_heuristic": true,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 35,
+      "zone": "textual",
+      "words": 194,
+      "image_area_ratio": 0.173,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": true
+    },
+    {
+      "pdf_page": 36,
+      "zone": "textual",
+      "words": 189,
+      "image_area_ratio": 0.224,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": true
+    },
+    {
+      "pdf_page": 37,
+      "zone": "textual",
+      "words": 149,
+      "image_area_ratio": 0.396,
+      "predominantly_visual_heuristic": true,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 38,
+      "zone": "textual",
+      "words": 177,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": true
+    },
+    {
+      "pdf_page": 39,
+      "zone": "textual",
+      "words": 109,
+      "image_area_ratio": 0.242,
+      "predominantly_visual_heuristic": true,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 40,
+      "zone": "textual",
+      "words": 227,
+      "image_area_ratio": 0.328,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": true
+    },
+    {
+      "pdf_page": 41,
+      "zone": "textual",
+      "words": 406,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": true
+    },
+    {
+      "pdf_page": 42,
+      "zone": "textual",
+      "words": 379,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": true
+    },
+    {
+      "pdf_page": 43,
+      "zone": "textual",
+      "words": 164,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": true
+    },
+    {
+      "pdf_page": 44,
+      "zone": "textual",
+      "words": 120,
+      "image_area_ratio": 0.342,
+      "predominantly_visual_heuristic": true,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 45,
+      "zone": "textual",
+      "words": 443,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 2,
+      "keys": [
+        "DockerContainers",
+        "CubsRqliteClient"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 46,
+      "zone": "textual",
+      "words": 443,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 3,
+      "keys": [
+        "CubsRqliteClient",
+        "RqliteReadConsistency",
+        "CloudflareTunnel"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 47,
+      "zone": "textual",
+      "words": 481,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 4,
+      "keys": [
+        "CloudflareMesh",
+        "Ongaro2014",
+        "Ongaro2014",
+        "Ongaro2014"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 48,
+      "zone": "textual",
+      "words": 425,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 5,
+      "keys": [
+        "Ongaro2014",
+        "Ongaro2014",
+        "Ongaro2014",
+        "RqliteReadConsistency",
+        "Ongaro2014"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 49,
+      "zone": "textual",
+      "words": 429,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 3,
+      "keys": [
+        "RqliteGuidelines",
+        "RqliteGuidelines",
+        "Ongaro2014"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 50,
+      "zone": "textual",
+      "words": 408,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 1,
+      "keys": [
+        "RqliteGuidelines"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 51,
+      "zone": "textual",
+      "words": 489,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 4,
+      "keys": [
+        "RqliteApi",
+        "CubsRqliteClient",
+        "HttpSemantics2022",
+        "RqliteQueuedWrites"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 52,
+      "zone": "textual",
+      "words": 409,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": true
+    },
+    {
+      "pdf_page": 53,
+      "zone": "textual",
+      "words": 26,
+      "image_area_ratio": 0.299,
+      "predominantly_visual_heuristic": true,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 54,
+      "zone": "textual",
+      "words": 27,
+      "image_area_ratio": 0.388,
+      "predominantly_visual_heuristic": true,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 55,
+      "zone": "textual",
+      "words": 482,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 3,
+      "keys": [
+        "Ongaro2014",
+        "Brewer2000",
+        "Ongaro2014"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 56,
+      "zone": "textual",
+      "words": 493,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 1,
+      "keys": [
+        "Ongaro2014"
+      ],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 57,
+      "zone": "referências",
+      "words": 217,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 58,
+      "zone": "referências",
+      "words": 235,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    },
+    {
+      "pdf_page": 59,
+      "zone": "referências",
+      "words": 68,
+      "image_area_ratio": 0.0,
+      "predominantly_visual_heuristic": false,
+      "bibliographic_mentions_estimated": 0,
+      "keys": [],
+      "review_if_no_citations": false
+    }
+  ],
+  "pretextual_citation_keys": [
+    "Clarke1973"
+  ]
+}

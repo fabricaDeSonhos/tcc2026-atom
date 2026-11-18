@@ -12,6 +12,7 @@ const entries = [
   ['slides/ifc-logo.png', 'slides/ifc-logo.png'],
   ['slides/NotoSans-VariableFont_wdth,wght.ttf', 'slides/NotoSans-VariableFont_wdth,wght.ttf'],
   ['slides/OFL.txt', 'slides/OFL.txt'],
+  ['assets/atom-c4-horizontal.png', 'assets/atom-c4-horizontal.png'],
   ['monografia/monografia.pdf', 'monografia/monografia.pdf'],
 ];
 

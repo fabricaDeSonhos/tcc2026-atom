@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="700" viewBox="0 0 1700 700" role="img" aria-labelledby="title desc">
+  <title id="title">Arquitetura distribuída do ATOM</title>
+  <desc id="desc">Usuário institucional acessa frontend, backend e rqlite de um campus. Pode recorrer ao frontend de outro campus. Os serviços rqlite participam do consenso e da replicação Raft.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#5b5470"/></marker>
+    <style>
+      text{font-family:Arial,sans-serif;fill:#252135} .campus{fill:#f9f7fc;stroke:#a79ab9;stroke-width:2;stroke-dasharray:9 6}
+      .component{fill:white;stroke:#715792;stroke-width:2} .heading{font-size:29px;font-weight:bold} .name{font-size:27px;font-weight:bold}
+      .detail{font-size:25px;fill:#51485f} .edge{fill:none;stroke:#5b5470;stroke-width:2.7;marker-end:url(#arrow)} .edge-label{font-size:23px;fill:#51485f}
+    </style>
+  </defs>
+  <rect width="1700" height="700" fill="white"/>
+  <rect class="campus" x="325" y="35" width="1340" height="245" rx="12"/>
+  <rect class="campus" x="325" y="425" width="1340" height="245" rx="12"/>
+  <text class="heading" x="350" y="78">Campus A · Líder/seguidor</text>
+  <text class="heading" x="350" y="468">Campus N · Seguidor</text>
+  <rect class="component" x="20" y="290" width="240" height="135" rx="10"/>
+  <text class="name" x="140" y="329" text-anchor="middle">Usuário</text>
+  <text class="name" x="140" y="361" text-anchor="middle">institucional</text>
+  <text class="detail" x="140" y="397" text-anchor="middle" style="font-size:22px">Estudante ou professor</text>
+  <rect class="component" x="360" y="130" width="300" height="110" rx="8"/>
+  <rect class="component" x="835" y="130" width="300" height="110" rx="8"/>
+  <rect class="component" x="1310" y="130" width="300" height="110" rx="8"/>
+  <rect class="component" x="360" y="520" width="300" height="110" rx="8"/>
+  <rect class="component" x="835" y="520" width="300" height="110" rx="8"/>
+  <rect class="component" x="1310" y="520" width="300" height="110" rx="8"/>
+  <g text-anchor="middle">
+    <text class="name" x="510" y="174">Frontend (Client)</text><text class="detail" x="510" y="212">Interface web</text>
+    <text class="name" x="985" y="174">Backend (Server)</text><text class="detail" x="985" y="212">Negócio e acessos</text>
+    <text class="name" x="1460" y="174">Serviço Raft (SQLite)</text><text class="detail" x="1460" y="212">rqlite</text>
+    <text class="name" x="510" y="564">Frontend (Client)</text><text class="detail" x="510" y="602">Interface web</text>
+    <text class="name" x="985" y="564">Backend (Server)</text><text class="detail" x="985" y="602">Negócio e acessos</text>
+    <text class="name" x="1460" y="564">Serviço Raft (SQLite)</text><text class="detail" x="1460" y="602">rqlite</text>
+  </g>
+  <path class="edge" d="M260 330 H290 V185 H360"/>
+  <text class="edge-label" x="205" y="157">HTTPS</text>
+  <path class="edge" stroke-dasharray="8 6" d="M260 390 H290 V575 H360"/>
+  <text class="edge-label" x="42" y="490">HTTPS · acesso</text><text class="edge-label" x="42" y="520">alternativo</text>
+  <path class="edge" d="M660 185 H835"/><text class="edge-label" x="747" y="145" text-anchor="middle">API · JSON</text><text class="edge-label" x="747" y="172" text-anchor="middle">/ HTTPS</text>
+  <path class="edge" d="M1135 185 H1310"/><text class="edge-label" x="1222" y="160" text-anchor="middle">SQL via HTTPS</text>
+  <path class="edge" d="M660 575 H835"/><text class="edge-label" x="747" y="535" text-anchor="middle">API · JSON</text><text class="edge-label" x="747" y="562" text-anchor="middle">/ HTTPS</text>
+  <path class="edge" d="M1135 575 H1310"/><text class="edge-label" x="1222" y="550" text-anchor="middle">SQL via HTTPS</text>
+  <path class="edge" style="marker-start:url(#arrow)" d="M1460 242 V518"/>
+  <rect x="1185" y="335" width="480" height="58" fill="white"/>
+  <text class="name" x="1425" y="372" text-anchor="middle">Consenso e replicação Raft</text>
+</svg>

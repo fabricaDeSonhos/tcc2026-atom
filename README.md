@@ -70,6 +70,19 @@ deployment → Source** e selecionar **GitHub Actions**. Depois, executar
 **Actions → Publicar materiais do ATOM → Run workflow** na branch `main`.
 Os próximos envios de materiais para `main` publicam automaticamente.
 
+Selecionar a opção deve ser feito **neste repositório**, por uma conta que possa
+gerenciar Pages. As permissões `pages: write` e `id-token: write` da workflow
+servem à publicação, mas o `GITHUB_TOKEN` padrão não ativa um site inexistente.
+A workflow confere essa condição e escreve o endereço de configuração no resumo
+da execução, antes de tentar o deploy.
+
+Como alternativa à ativação manual, um administrador pode fornecer um token
+próprio no secret `PAGES_ENABLEMENT_TOKEN`, restrito a este repositório e com
+as permissões necessárias para ativar Pages. A action usa `enablement: true`
+somente quando esse secret existe. Não coloque o token no YAML nem nos fontes.
+Depois da ativação inicial, o secret pode ser removido e as publicações usam o
+token padrão da workflow. Consulte as [permissões exigidas pela action](https://github.com/actions/configure-pages/blob/v5/action.yml).
+
 ### Preparação local
 
 Com Node.js 24 ou mais recente, sem instalar dependências na raiz:
@@ -104,6 +117,17 @@ Compile `monografia/document/main.tex` com pdfLaTeX, Biber e mais duas passagens
 de pdfLaTeX. Copie o PDF resultante para `monografia/monografia.pdf` e execute
 `npm run build:pages`. Arquivos auxiliares da compilação ficam em `build/`
 ou `out/`, fora do versionamento.
+
+Com pdfLaTeX e Biber no PATH, o processo completo pode ser executado por:
+
+```sh
+npm run build:monografia
+npm run build:pages
+```
+
+O C4 usa a mesma imagem em `assets/atom-c4-horizontal.png` nos slides e na
+monografia. Para alterar seu fonte SVG e regenerar a imagem, execute `npm ci`
+e `npm run build:c4`. Consulte o diagnóstico e a conferência final em `revisao/`.
 
 ### Licenças
 

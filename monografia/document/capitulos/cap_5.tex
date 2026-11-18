@@ -14,10 +14,25 @@ A avaliação técnica abrangeu acesso funcional em LAN, ensaios de consenso e f
 
 \section{Delimitação do Projeto (Não-Objetivos)}
 
-Este trabalho concentra-se na proposta arquitetural e na integração do artefato, com avaliação predominantemente local da coordenação e da tolerância a faltas do banco. A implantação multicampi foi planejada, mas sua validação integrada depende de autorizações de acesso aos centros de dados, de infraestrutura de rede e de hospedeiros disponíveis. Os ensaios locais não reproduzem integralmente as condições de uma rede de longa distância (WAN). Não são apresentados testes de carga ou de estresse, nem medições quantitativas de latência, vazão ou convergência; essas avaliações permanecem como trabalhos futuros. Não constituem objetivos desta pesquisa:
+Este trabalho concentra-se na proposta arquitetural e na integração do artefato, com avaliação predominantemente local da coordenação e da tolerância a faltas do banco. A implantação multicampi foi planejada, mas sua validação integrada depende de autorizações de acesso aos centros de dados, de infraestrutura de rede e de hospedeiros disponíveis. Os ensaios locais não reproduzem integralmente as condições de uma rede de longa distância (WAN). Não se apresenta uma avaliação quantitativa de carga ou estresse, nem medições de latência, vazão ou convergência. Os procedimentos exploratórios de perturbação e processamento não constituem, por si só, um estudo de capacidade; a avaliação sistemática permanece como trabalho futuro. Não constituem objetivos desta pesquisa:
 
 \begin{itemize}
     \item A substituição integral das funcionalidades acadêmicas e administrativas do SIGAA;
     \item A otimização de latência para escritas globais em detrimento da consistência, uma vez que a confirmação de escritas prioriza a consistência do estado compartilhado e requer maioria comunicante, conforme o compromisso discutido no teorema CAP;
     \item O desenvolvimento de novas funcionalidades de interface para o Cub's que não estejam diretamente relacionadas à sua operação sobre a camada distribuída.
 \end{itemize}
+
+
+Essas delimitações permitem interpretar o artefato e os ensaios sem atribuir à prova de conceito resultados de capacidade ou de operação multicampi ainda não demonstrados.
+
+\section{Disponibilização do código e da documentação}
+
+Os materiais do trabalho e os códigos do frontend, backend e cliente rqlite foram reunidos no repositório \texttt{fabricaDeSonhos/tcc2026-atom} \cite{AtomCodigo2026}. As pastas \texttt{frontend-atom}, \texttt{backend-atom} e \texttt{rqlite-client} identificam os componentes; o pacote do cliente também está disponível no registro npm, conforme a Seção~\ref{sec:integracao-rqlite}. Os procedimentos operacionais encontram-se na pasta \texttt{docs} e no roteiro versionado \texttt{cubs-linux-cluster-deploy} do backend. Esse material permite localizar as configurações e os procedimentos descritos, sem substituir seus requisitos de ambiente, credenciais e infraestrutura.
+
+O repositório complementar \texttt{imheldermartins/atom-docs} contém os fontes da apresentação e da simulação RaftScope. Seu endereço público é \url{https://imheldermartins.github.io/atom-docs/} \cite{AtomDocs2026}. Trata-se da hospedagem dos materiais de apresentação, distinta dos serviços experimentais da aplicação. O repositório consolidado mantém uma cópia desses materiais junto à monografia; o estado dos endereços de divulgação não constitui evidência da disponibilidade do cluster.
+
+\section{Transparência sobre o uso de inteligência artificial}
+
+Ferramentas de inteligência artificial foram utilizadas como apoio à revisão ortográfica e à elaboração de scripts para explorar limitação de requisições (\textit{rate limiting}) e interrupção de nós. Também apoiaram a preparação de consultas SQL complexas destinadas a manter processamento durante verificações exploratórias. Os procedimentos tiveram como finalidade investigar condições adversas de operação, estabilidade e tolerância a faltas da arquitetura em ambiente controlado; não constituíram desenvolvimento de ferramentas ofensivas nem uma avaliação de segurança como objeto central da pesquisa.
+
+Na revisão final, o Codex também foi utilizado na identificação de inconsistências do texto, na preparação de verificações documentais e na reorganização visual dos diagramas. A elaboração desses artefatos auxiliares não acrescenta resultados experimentais. A interpretação dos registros, as escolhas metodológicas, a conferência das fontes e a responsabilidade acadêmica pelo conteúdo permanecem com o autor.

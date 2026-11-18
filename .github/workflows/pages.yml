@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'site/**'
+      - 'assets/atom-c4-horizontal.png'
       - 'slides/**'
       - 'monografia/monografia.pdf'
       - 'scripts/build-pages.mjs'
@@ -36,8 +37,31 @@ jobs:
           node-version: '24'
       - name: Montar somente os arquivos públicos
         run: node scripts/build-pages.mjs
+      - name: Verificar ativação do Pages
+        env:
+          GH_TOKEN: ${{ secrets.PAGES_ENABLEMENT_TOKEN || github.token }}
+          PAGES_AUTO_ENABLE: ${{ secrets.PAGES_ENABLEMENT_TOKEN != '' }}
+        run: |
+          if gh api "repos/${GITHUB_REPOSITORY}/pages" --silent 2>/dev/null; then
+            echo "GitHub Pages configurado."
+          elif [ "$PAGES_AUTO_ENABLE" = "true" ]; then
+            echo "A action tentará ativar Pages com o token de bootstrap configurado."
+          else
+            echo "::error title=Pages ainda não configurado::O proprietário deve selecionar Settings > Pages > Source > GitHub Actions. O GITHUB_TOKEN padrão não pode ativar Pages."
+            {
+              echo '## Configuração inicial necessária'
+              echo "Abra https://github.com/${GITHUB_REPOSITORY}/settings/pages com uma conta administradora e selecione **Source → GitHub Actions**."
+              echo 'Depois execute esta workflow novamente. Como alternativa, um administrador pode configurar o secret PAGES_ENABLEMENT_TOKEN para a ativação automática.'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
       - name: Configurar Pages
         uses: actions/configure-pages@v5
+        with:
+          # Bootstrap requires a separate token belonging to a repository admin.
+          # The default GITHUB_TOKEN can deploy an already configured Pages site.
+          token: ${{ secrets.PAGES_ENABLEMENT_TOKEN || github.token }}
+          enablement: ${{ secrets.PAGES_ENABLEMENT_TOKEN != '' }}
       - name: Enviar site estático
         uses: actions/upload-pages-artifact@v4
         with:

@@ -1,0 +1,40 @@
+%% Cluster ilustrativo de três nós votantes: maioria de dois, incluindo o líder.
+%% Os papéis não estão fixados a um campus específico.
+flowchart TB
+    I(("Sistema em operação")) --> L["Líder envia heartbeats aos seguidores<br/>AppendEntries entre campi"]
+    L --> E{"Evento observado?"}
+    E -->|Escrita recebida| W["rqlite do campus encaminha ao líder<br/>se o nó local for seguidor"]
+    W --> A["Líder registra entrada no log<br/>e envia AppendEntries aos seguidores"]
+    A --> B["Seguidores disponíveis validam o log<br/>persistem a entrada e respondem"]
+    B --> Q{"Maioria confirmou?<br/>2 de 3 nós votantes"}
+    Q -->|Sim| C["Líder confirma a entrada do termo atual<br/>e aplica a operação ao SQLite"]
+    C --> R["Responder ao cliente após aplicação<br/>propagar índice de commit aos seguidores"]
+    R --> S["Seguidores aplicam entradas confirmadas<br/>ao SQLite de cada campus"]
+    S --> NEXT(("Próximo evento"))
+    Q -->|Não| N["Não confirmar a escrita sem quórum<br/>cliente pode receber erro ou timeout"]
+    N --> NEXT
+    E -->|Timeout sem líder no seguidor| T["Nó inicia eleição em novo termo<br/>vota em si e envia RequestVote"]
+    T --> V{"Obteve maioria dos votos?"}
+    V -->|Sim| NL["Assumir liderança<br/>retomar heartbeats e replicação"]
+    NL --> NEXT
+    V -->|Não| RE["Aguardar novo timeout ou líder válido<br/>sem maioria não há nova liderança"]
+    RE --> NEXT
+    E -->|Campus reconectado| REC["Líder reconcilia o log do seguidor<br/>envia entradas faltantes ou snapshot"]
+    REC --> AP["Aplicar estado confirmado<br/>retomar acompanhamento do cluster"]
+    AP --> NEXT
+    E -->|Leitura em campus isolado| RD{"Leitura local none<br/>permitida pela aplicação?"}
+    RD -->|Sim| LOCAL["Ler SQLite local<br/>dados podem estar desatualizados"]
+    RD -->|Não| FAIL["Informar indisponibilidade<br/>do nível de consistência solicitado"]
+    LOCAL --> NEXT
+    FAIL --> NEXT
+
+    classDef atividade fill:#bfdbfe,stroke:#1d4ed8,color:#102a56,stroke-width:2px
+    classDef decisao fill:#fde68a,stroke:#a16207,color:#422006,stroke-width:2px
+    classDef evento fill:#6d28d9,stroke:#4c1d95,color:#ffffff,stroke-width:2px
+    classDef erro fill:#fecaca,stroke:#b91c1c,color:#450a0a,stroke-width:2px
+    classDef sucesso fill:#bbf7d0,stroke:#15803d,color:#052e16,stroke-width:2px
+    class L,W,A,B,T,REC atividade
+    class E,Q,V,RD decisao
+    class I,NEXT evento
+    class N,RE,FAIL erro
+    class C,R,S,NL,AP,LOCAL sucesso

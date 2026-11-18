@@ -1,0 +1,19 @@
+{
+  "date": "2026-11-17",
+  "base_commit": "97b2a37688eb872c91692f4e8933646bc5ded97b",
+  "pdf_pages": 61,
+  "local_links_checked": 76,
+  "missing_local_links": [],
+  "shared_c4_pdf_page": 46,
+  "shared_c4_embedded_pixels_identical": true,
+  "frontend_and_backend_excluded_from_pages": true,
+  "undefined_bibliographic_keys": [],
+  "visuals_with_introduction_and_following_prose": 15,
+  "sha256": {
+    "monografia/monografia.pdf": "aaa88bd59565fb9e360587c9734b6a017e0ee1413cc61446af145d509af3e514",
+    "assets/atom-c4-horizontal.svg": "1ba4175910a545763bccccb91ec96cd74aacdd8f80ed3c1a2d6cfa6090f23c05",
+    "assets/atom-c4-horizontal.png": "acf003bf9e4454f0b8910e2bc53ee76b34f56ecc9ddf85f3d8f848c790aebb5f",
+    "slides/slides.html": "bcb8fa7f1d9cbe8e31649ee3453a95ee09b05dd0a3f38b79cda864da3be09743",
+    "revisao/monografia-antes.pdf": "034216faf5dc61c68513393b01b2c177dc5da3501dfa6820afcf3d74419e8d82"
+  }
+}

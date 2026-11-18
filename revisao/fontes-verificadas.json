@@ -1,0 +1,509 @@
+[
+  {
+    "key": "ifc-regulamento-bcc",
+    "url": "https://bcc.blumenau.ifc.edu.br/wp-content/blogs.dir/14/files/sites/144/2023/06/Regulamento-TCC-2022-BCC-IFCBnu-aprovado-NDE-e-colegiado.pdf",
+    "status": 200,
+    "local_file": "ifc-regulamento-bcc.pdf",
+    "retrieval": "PowerShell Invoke-WebRequest; fallback após falha de urllib",
+    "note": "Regulamento BCC aprovado em 2023, seis páginas. Não especifica declaração de IA; art. 24 remete casos omissos à coordenação e colegiado.",
+    "verification": "download pelo HttpClient do sistema, seguido de leitura integral das seis páginas"
+  },
+  {
+    "key": "ifc-biblioteca",
+    "url": "https://biblioteca.ifc.edu.br/tcc/",
+    "error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1010)>"
+  },
+  {
+    "key": "ifc-ppge",
+    "url": "https://ppge.ifc.edu.br/defesa/",
+    "error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1010)>"
+  },
+  {
+    "key": "thampi-2009",
+    "url": "https://arxiv.org/pdf/0911.4395",
+    "final_url": "https://arxiv.org/pdf/0911.4395",
+    "status": 200,
+    "local_file": "thampi-2009.pdf"
+  },
+  {
+    "key": "atom-docs-site",
+    "url": "https://imheldermartins.github.io/atom-docs/",
+    "final_url": "https://imheldermartins.github.io/atom-docs/",
+    "status": 200,
+    "local_file": "atom-docs-site.html"
+  },
+  {
+    "key": "10.1016/j.ijar.2018.09.009",
+    "url": "https://api.crossref.org/works/10.1016%2Fj.ijar.2018.09.009",
+    "final_url": "https://api.crossref.org/works/10.1016%2Fj.ijar.2018.09.009",
+    "status": 200,
+    "local_file": "10_1016_j_ijar_2018_09_009.json",
+    "metadata": {
+      "title": [
+        "The uncertain cloud: State of the art and research challenges"
+      ],
+      "author": [
+        {
+          "ORCID": "https://orcid.org/0000-0001-9932-8433",
+          "authenticated-orcid": false,
+          "given": "Haithem",
+          "family": "Mezni",
+          "sequence": "first",
+          "affiliation": [],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        },
+        {
+          "given": "Sabeur",
+          "family": "Aridhi",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        },
+        {
+          "given": "Allel",
+          "family": "Hadjali",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        }
+      ],
+      "published": {
+        "date-parts": [
+          [
+            2018,
+            12
+          ]
+        ]
+      },
+      "container-title": [
+        "International Journal of Approximate Reasoning"
+      ],
+      "publisher": "Elsevier BV",
+      "page": "139-151",
+      "DOI": "10.1016/j.ijar.2018.09.009"
+    }
+  },
+  {
+    "key": "10.1145/3368235.3370267",
+    "url": "https://api.crossref.org/works/10.1145%2F3368235.3370267",
+    "final_url": "https://api.crossref.org/works/10.1145%2F3368235.3370267",
+    "status": 200,
+    "local_file": "10_1145_3368235_3370267.json",
+    "metadata": {
+      "title": [
+        "Good Bye Vendor Lock-in"
+      ],
+      "author": [
+        {
+          "given": "Marta",
+          "family": "Różańska",
+          "sequence": "first",
+          "affiliation": [
+            {
+              "name": "University of Oslo, Oslo, Norway"
+            }
+          ],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        },
+        {
+          "given": "Kyriakos",
+          "family": "Kritikos",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "ICS-FORTH, Heraklion, Greece"
+            }
+          ],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        }
+      ],
+      "published": {
+        "date-parts": [
+          [
+            2019,
+            12,
+            2
+          ]
+        ]
+      },
+      "container-title": [
+        "Proceedings of the 12th IEEE/ACM International Conference on Utility and Cloud Computing Companion"
+      ],
+      "publisher": "ACM",
+      "page": "171-173",
+      "DOI": "10.1145/3368235.3370267"
+    }
+  },
+  {
+    "key": "10.5753/sbcars.2025.11890",
+    "url": "https://api.crossref.org/works/10.5753%2Fsbcars.2025.11890",
+    "final_url": "https://api.crossref.org/works/10.5753%2Fsbcars.2025.11890",
+    "status": 200,
+    "local_file": "10_5753_sbcars_2025_11890.json",
+    "metadata": {
+      "title": [
+        "Agile Software Architecture: Perceptions on Quality and Architectural Technical Debt Management"
+      ],
+      "author": [
+        {
+          "ORCID": "https://orcid.org/0000-0003-0470-5350",
+          "authenticated-orcid": false,
+          "given": "Manoel Valerio Da",
+          "family": "Silveira Neto",
+          "sequence": "first",
+          "affiliation": [],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0000-0002-0929-1874",
+          "authenticated-orcid": false,
+          "given": "Andreia",
+          "family": "Malucelli",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        },
+        {
+          "ORCID": "https://orcid.org/0000-0001-9430-7713",
+          "authenticated-orcid": false,
+          "given": "Sheila",
+          "family": "Reinehr",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        }
+      ],
+      "published": {
+        "date-parts": [
+          [
+            2025,
+            9,
+            22
+          ]
+        ]
+      },
+      "container-title": [
+        "Anais do XIX Simpósio Brasileiro de Componentes, Arquiteturas e Reutilização de Software (SBCARS 2025)"
+      ],
+      "publisher": "Sociedade Brasileira de Computação",
+      "page": "1-12",
+      "DOI": "10.5753/sbcars.2025.11890"
+    }
+  },
+  {
+    "key": "10.1109/MC.2011.389",
+    "url": "https://api.crossref.org/works/10.1109%2FMC.2011.389",
+    "final_url": "https://api.crossref.org/works/10.1109%2FMC.2011.389",
+    "status": 200,
+    "local_file": "10_1109_MC_2011_389.json",
+    "metadata": {
+      "title": [
+        "Perspectives on the CAP Theorem"
+      ],
+      "author": [
+        {
+          "given": "Seth",
+          "family": "Gilbert",
+          "sequence": "first",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Nancy",
+          "family": "Lynch",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "published": {
+        "date-parts": [
+          [
+            2012,
+            2
+          ]
+        ]
+      },
+      "container-title": [
+        "Computer"
+      ],
+      "publisher": "Institute of Electrical and Electronics Engineers (IEEE)",
+      "page": "30-36",
+      "DOI": "10.1109/mc.2011.389"
+    }
+  },
+  {
+    "key": "10.1145/343477.343502",
+    "url": "https://api.crossref.org/works/10.1145%2F343477.343502",
+    "final_url": "https://api.crossref.org/works/10.1145%2F343477.343502",
+    "status": 200,
+    "local_file": "10_1145_343477_343502.json",
+    "metadata": {
+      "title": [
+        "Towards robust distributed systems (abstract)"
+      ],
+      "author": [
+        {
+          "given": "Eric A.",
+          "family": "Brewer",
+          "sequence": "first",
+          "affiliation": [
+            {
+              "name": "UC Berkeley and Inktomi"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "published": {
+        "date-parts": [
+          [
+            2000,
+            7,
+            16
+          ]
+        ]
+      },
+      "container-title": [
+        "Proceedings of the nineteenth annual ACM symposium on Principles of distributed computing"
+      ],
+      "publisher": "ACM",
+      "page": "7",
+      "DOI": "10.1145/343477.343502"
+    }
+  },
+  {
+    "key": "10.1109/WI.2007.18",
+    "url": "https://api.crossref.org/works/10.1109%2FWI.2007.18",
+    "final_url": "https://api.crossref.org/works/10.1109%2FWI.2007.18",
+    "status": 200,
+    "local_file": "10_1109_WI_2007_18.json",
+    "metadata": {
+      "title": [
+        "A Lightweight Fault Tolerance Framework for Web Services"
+      ],
+      "author": [
+        {
+          "given": "Wenbing",
+          "family": "Zhao",
+          "sequence": "first",
+          "affiliation": [],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "published": {
+        "date-parts": [
+          [
+            2007,
+            11
+          ]
+        ]
+      },
+      "container-title": [
+        "IEEE/WIC/ACM International Conference on Web Intelligence (WI'07)"
+      ],
+      "publisher": "IEEE",
+      "page": "542-548",
+      "DOI": "10.1109/wi.2007.18"
+    }
+  },
+  {
+    "key": "10.1145/2737924.2737958",
+    "url": "https://api.crossref.org/works/10.1145%2F2737924.2737958",
+    "status": 200,
+    "metadata": {
+      "title": [
+        "Verdi: a framework for implementing and formally verifying distributed systems"
+      ],
+      "author": [
+        {
+          "given": "James R.",
+          "family": "Wilcox",
+          "sequence": "first",
+          "affiliation": [
+            {
+              "name": "University of Washington, USA"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Doug",
+          "family": "Woos",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "University of Washington, USA"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Pavel",
+          "family": "Panchekha",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "University of Washington, USA"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Zachary",
+          "family": "Tatlock",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "University of Washington, USA"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Xi",
+          "family": "Wang",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "University of Washington, USA"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Michael D.",
+          "family": "Ernst",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "University of Washington, USA"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        },
+        {
+          "given": "Thomas",
+          "family": "Anderson",
+          "sequence": "additional",
+          "affiliation": [
+            {
+              "name": "University of Washington, USA"
+            }
+          ],
+          "role": [
+            {
+              "vocabulary": "crossref",
+              "role": "author"
+            }
+          ]
+        }
+      ],
+      "published": {
+        "date-parts": [
+          [
+            2015,
+            6,
+            3
+          ]
+        ]
+      },
+      "container-title": [
+        "Proceedings of the 36th ACM SIGPLAN Conference on Programming Language Design and Implementation"
+      ],
+      "publisher": "ACM",
+      "page": "357-368",
+      "DOI": "10.1145/2737924.2737958"
+    }
+  }
+]

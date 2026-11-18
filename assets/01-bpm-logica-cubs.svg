@@ -1,0 +1,186 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1043.6829999999998 2585.627" width="1043.6829999999998" height="2585.627" style="--bg:#ffffff;--fg:#172238;--line:#334155;--accent:#334155;--muted:#172238">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Arial:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Arial', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+.edge { stroke-width: 2.4; } .node text { font-weight: 600; } .edge-label text { fill: #172238; font-weight: 600; } .edge-label rect { fill: #ffffff; stroke: #64748b; stroke-width: 1; }</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="I" data-to="A" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="509.65349999999984,126 509.65349999999984,164" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="A" data-to="B" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="509.65349999999984,200.9 509.6534999999999,238.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="B" data-to="C" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="509.6534999999999,275.8 509.65349999999984,313.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="C" data-to="X" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Não" points="478.7783333333332,468.1758333333334 478.7783333333332,1426.4409999999998 137.81950000000003,1426.4409999999998 137.8195,1764.3099999999995" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="X" data-to="F" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="137.8195,1801.2099999999996 137.81950000000003,2355.627 213.0613333333333,2355.627 213.0613333333333,2374.627" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="C" data-to="D" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Sim" points="540.5286666666666,468.1758333333333 540.5286666666666,525.051 623.9875,525.051 623.9875,595.3510000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="D" data-to="E" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="623.9875,632.251 623.9875,670.251" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="E" data-to="R" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Consultar" points="592.3713333333333,828.3318333333333 592.3713333333333,1438.4409999999998 306.24066666666664,1438.4409999999998 306.24066666666664,1839.2099999999996" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="R" data-to="V" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="306.24066666666664,1893.0099999999995 306.24066666666664,1991.1349999999995 519.4821666666666,1991.1349999999995 519.4821666666666,2005.9099999999996" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="E" data-to="W" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Criar ou editar" points="655.6036666666666,828.3318333333333 655.6036666666666,885.9480000000001 761.9614999999999,885.9480000000001 761.9614999999999,956.248" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="W" data-to="P" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="761.9614999999999,1010.048 761.9614999999999,1048.048" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="P" data-to="Q" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="761.9614999999999,1084.9479999999999 761.9614999999999,1122.948" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Q" data-to="ER" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Não" points="800.4936666666665,1315.6088333333332 800.4936666666665,1583.9099999999996 901.0469999999998,1583.9099999999996 901.0469999999998,1644.1254999999996" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ER" data-to="COR" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="901.0469999999998,1681.0254999999997 901.0469999999998,1729.1099999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Q" data-to="S" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Sim" points="723.4293333333333,1315.6088333333335 723.4293333333333,1380.1409999999998 622.8759999999997,1380.1409999999998 622.8759999999997,1450.4409999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="S" data-to="T" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="622.8759999999997,1504.2409999999998 622.876,1542.2409999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="T" data-to="U" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="622.876,1596.0409999999997 622.8759999999997,1644.1254999999996" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="U" data-to="OK" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Sim" points="592.2478333333331,1797.266333333333 592.2478333333331,1860.7099999999996 481.93799999999993,1860.7099999999996 481.93799999999993,1922.5599999999995" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="U" data-to="NO" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Não ou timeout" points="653.5041666666666,1797.266333333333 653.5041666666666,1843.8099999999997 763.8139999999999,1843.8099999999997 763.8139999999999,1922.5599999999995" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="NO" data-to="V" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="763.8139999999999,1976.3599999999994 763.8139999999999,1991.1349999999995 519.4821666666666,1991.1349999999995 519.4821666666666,2005.9099999999996" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="OK" data-to="V" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="481.93799999999993,1959.4599999999996 481.93799999999993,1991.1349999999995 519.4821666666666,1991.1349999999995 519.4821666666666,2005.9099999999996" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="V" data-to="N" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="519.4821666666666,2042.8099999999997 519.4821666666667,2080.81" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="N" data-to="CONT" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Sim" points="553.5683333333333,2251.2408333333333 553.5683333333333,2374.627" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="N" data-to="F" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Não" points="485.3959999999999,2251.2408333333333 485.3959999999999,2311.3269999999998 448.9821666666666,2311.3269999999998 448.9821666666666,2355.627 240.0613333333333,2355.627 240.0613333333333,2374.627" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="C" data-to="X" data-label="Não">
+  <rect x="119.31950000000003" y="1701.0099999999995" width="36.658" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="137.64850000000004" y="1716.1599999999996" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Não</text>
+</g>
+<g class="edge-label" data-from="C" data-to="D" data-label="Sim">
+  <rect x="606.4875" y="532.051" width="34.282" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="623.6284999999999" y="547.201" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Sim</text>
+</g>
+<g class="edge-label" data-from="E" data-to="R" data-label="Consultar">
+  <rect x="274.24066666666664" y="1775.9099999999996" width="63.982000000000006" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="306.2316666666666" y="1791.0599999999997" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Consultar</text>
+</g>
+<g class="edge-label" data-from="E" data-to="W" data-label="Criar ou editar">
+  <rect x="718.9614999999999" y="892.9480000000001" width="85.36600000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="761.6444999999999" y="908.0980000000001" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Criar ou editar</text>
+</g>
+<g class="edge-label" data-from="Q" data-to="ER" data-label="Não">
+  <rect x="882.5469999999998" y="1590.9099999999996" width="36.658" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="900.8759999999997" y="1606.0599999999997" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Não</text>
+</g>
+<g class="edge-label" data-from="Q" data-to="S" data-label="Sim">
+  <rect x="605.3759999999997" y="1387.1409999999998" width="34.282" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="622.5169999999997" y="1402.291" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Sim</text>
+</g>
+<g class="edge-label" data-from="U" data-to="OK" data-label="Sim">
+  <rect x="464.43799999999993" y="1867.7099999999996" width="34.282" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="481.57899999999995" y="1882.8599999999997" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Sim</text>
+</g>
+<g class="edge-label" data-from="U" data-to="NO" data-label="Não ou timeout">
+  <rect x="721.3139999999999" y="1850.8099999999997" width="84.17800000000003" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="763.4029999999999" y="1865.9599999999998" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Não ou timeout</text>
+</g>
+<g class="edge-label" data-from="N" data-to="CONT" data-label="Sim">
+  <rect x="536.0683333333333" y="2318.3269999999998" width="34.282" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="553.2093333333332" y="2333.477" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Sim</text>
+</g>
+<g class="edge-label" data-from="N" data-to="F" data-label="Não">
+  <rect x="430.4821666666666" y="2318.3269999999998" width="36.658" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="448.8111666666666" y="2333.477" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Não</text>
+</g>
+<g class="node" data-id="I" data-label="Início" data-shape="circle">
+  <circle cx="509.65349999999984" cy="79" r="47" fill="#6d28d9" stroke="#4c1d95" stroke-width="2px" />
+  <text x="509.65349999999984" y="79" text-anchor="middle" font-size="13" font-weight="500" fill="#ffffff" dy="4.55">Início</text>
+</g>
+<g class="node" data-id="A" data-label="Acessar o Cub's no campus" data-shape="rectangle">
+  <rect x="407.1684999999998" y="164" width="204.97" height="36.900000000000006" rx="0" ry="0" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2px" />
+  <text x="509.65349999999984" y="182.45" text-anchor="middle" font-size="13" font-weight="500" fill="#102a56" dy="4.55">Acessar o Cub&#39;s no campus</text>
+</g>
+<g class="node" data-id="B" data-label="Autenticar e selecionar workspace" data-shape="rectangle">
+  <rect x="386.0499999999999" y="238.9" width="247.207" height="36.900000000000006" rx="0" ry="0" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2px" />
+  <text x="509.6534999999999" y="257.35" text-anchor="middle" font-size="13" font-weight="500" fill="#102a56" dy="4.55">Autenticar e selecionar workspace</text>
+</g>
+<g class="node" data-id="C" data-label="Acesso autorizado?" data-shape="diamond">
+  <polygon points="509.65349999999984,313.8 602.2789999999999,406.4255 509.65349999999984,499.051 417.02799999999985,406.4255" fill="#fde68a" stroke="#a16207" stroke-width="2px" />
+  <text x="509.65349999999984" y="406.4255" text-anchor="middle" font-size="13" font-weight="500" fill="#422006" dy="4.55">Acesso autorizado?</text>
+</g>
+<g class="node" data-id="X" data-label="Informar restrição de acesso" data-shape="rectangle">
+  <rect x="32" y="1764.3099999999995" width="211.639" height="36.900000000000006" rx="0" ry="0" fill="#fecaca" stroke="#b91c1c" stroke-width="2px" />
+  <text x="137.8195" y="1782.7599999999995" text-anchor="middle" font-size="13" font-weight="500" fill="#450a0a" dy="4.55">Informar restrição de acesso</text>
+</g>
+<g class="node" data-id="F" data-label="Fim" data-shape="circle">
+  <circle cx="226.5613333333333" cy="2415.127" r="40.5" fill="#6d28d9" stroke="#4c1d95" stroke-width="2px" />
+  <text x="226.5613333333333" y="2415.127" text-anchor="middle" font-size="13" font-weight="500" fill="#ffffff" dy="4.55">Fim</text>
+</g>
+<g class="node" data-id="D" data-label="Abrir página na árvore do workspace" data-shape="rectangle">
+  <rect x="492.9739999999999" y="595.3510000000001" width="262.02700000000004" height="36.900000000000006" rx="0" ry="0" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2px" />
+  <text x="623.9875" y="613.8010000000002" text-anchor="middle" font-size="13" font-weight="500" fill="#102a56" dy="4.55">Abrir página na árvore do workspace</text>
+</g>
+<g class="node" data-id="E" data-label="Operação desejada?" data-shape="diamond">
+  <polygon points="623.9875,670.251 718.836,765.0995 623.9875,859.9480000000001 529.1389999999999,765.0995" fill="#fde68a" stroke="#a16207" stroke-width="2px" />
+  <text x="623.9875" y="765.0995" text-anchor="middle" font-size="13" font-weight="500" fill="#422006" dy="4.55">Operação desejada?</text>
+</g>
+<g class="node" data-id="R" data-label="Consultar conteúdo e atributos
+conforme a consistência configurada" data-shape="rectangle">
+  <rect x="177.4501666666667" y="1839.2099999999996" width="257.5809999999999" height="53.800000000000004" rx="0" ry="0" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2px" />
+  <text x="306.24066666666664" y="1866.1099999999997" text-anchor="middle" font-size="13" font-weight="500" fill="#102a56"><tspan x="306.24066666666664" dy="-3.9000000000000012">Consultar conteúdo e atributos</tspan><tspan x="306.24066666666664" dy="16.900000000000002">conforme a consistência configurada</tspan></text>
+</g>
+<g class="node" data-id="V" data-label="Exibir página e visualização selecionada" data-shape="rectangle">
+  <rect x="378.4651666666666" y="2005.9099999999996" width="282.0339999999999" height="36.900000000000006" rx="0" ry="0" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2px" />
+  <text x="519.4821666666666" y="2024.3599999999997" text-anchor="middle" font-size="13" font-weight="500" fill="#102a56" dy="4.55">Exibir página e visualização selecionada</text>
+</g>
+<g class="node" data-id="W" data-label="Compor página, blocos e atributos
+ou criar subpágina vinculada ao pai" data-shape="rectangle">
+  <rect x="636.876" y="956.248" width="250.17099999999994" height="53.800000000000004" rx="0" ry="0" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2px" />
+  <text x="761.9614999999999" y="983.148" text-anchor="middle" font-size="13" font-weight="500" fill="#102a56"><tspan x="761.9614999999999" dy="-3.9000000000000012">Compor página, blocos e atributos</tspan><tspan x="761.9614999999999" dy="16.900000000000002">ou criar subpágina vinculada ao pai</tspan></text>
+</g>
+<g class="node" data-id="P" data-label="Enviar alteração à API do campus" data-shape="rectangle">
+  <rect x="642.8039999999999" y="1048.048" width="238.31499999999997" height="36.900000000000006" rx="0" ry="0" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2px" />
+  <text x="761.9614999999999" y="1066.498" text-anchor="middle" font-size="13" font-weight="500" fill="#102a56" dy="4.55">Enviar alteração à API do campus</text>
+</g>
+<g class="node" data-id="Q" data-label="Permissão e dados válidos?" data-shape="diamond">
+  <polygon points="761.9614999999998,1122.9479999999999 877.5579999999998,1238.5445 761.9614999999998,1354.141 646.3649999999998,1238.5445" fill="#fde68a" stroke="#a16207" stroke-width="2px" />
+  <text x="761.9614999999998" y="1238.5445" text-anchor="middle" font-size="13" font-weight="500" fill="#422006" dy="4.55">Permissão e dados válidos?</text>
+</g>
+<g class="node" data-id="ER" data-label="Exibir erro e permitir correção" data-shape="rectangle">
+  <rect x="790.4109999999998" y="1644.1254999999996" width="221.272" height="36.900000000000006" rx="0" ry="0" fill="#fecaca" stroke="#b91c1c" stroke-width="2px" />
+  <text x="901.0469999999998" y="1662.5754999999997" text-anchor="middle" font-size="13" font-weight="500" fill="#450a0a" dy="4.55">Exibir erro e permitir correção</text>
+</g>
+<g class="node" data-id="COR" data-label="Retomar edição" data-shape="circle">
+  <circle cx="901.0469999999998" cy="1802.6099999999997" r="73.5" fill="#6d28d9" stroke="#4c1d95" stroke-width="2px" />
+  <text x="901.0469999999998" y="1802.6099999999997" text-anchor="middle" font-size="13" font-weight="500" fill="#ffffff" dy="4.55">Retomar edição</text>
+</g>
+<g class="node" data-id="S" data-label="Submeter escrita ao rqlite
+encaminhar ao líder quando necessário" data-shape="rectangle">
+  <rect x="483.3409999999999" y="1450.4409999999998" width="279.06999999999994" height="53.800000000000004" rx="0" ry="0" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2px" />
+  <text x="622.8759999999999" y="1477.341" text-anchor="middle" font-size="13" font-weight="500" fill="#102a56"><tspan x="622.8759999999999" dy="-3.9000000000000012">Submeter escrita ao rqlite</tspan><tspan x="622.8759999999999" dy="16.900000000000002">encaminhar ao líder quando necessário</tspan></text>
+</g>
+<g class="node" data-id="T" data-label="Replicar e aguardar confirmação
+por consenso Raft" data-shape="rectangle">
+  <rect x="505.2004999999999" y="1542.2409999999998" width="235.35099999999994" height="53.800000000000004" rx="0" ry="0" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2px" />
+  <text x="622.8759999999999" y="1569.1409999999998" text-anchor="middle" font-size="13" font-weight="500" fill="#102a56"><tspan x="622.8759999999999" dy="-3.9000000000000012">Replicar e aguardar confirmação</tspan><tspan x="622.8759999999999" dy="16.900000000000002">por consenso Raft</tspan></text>
+</g>
+<g class="node" data-id="U" data-label="Escrita confirmada?" data-shape="diamond">
+  <polygon points="622.8759999999999,1644.1254999999996 714.7604999999999,1736.0099999999998 622.8759999999999,1827.8944999999999 530.9914999999999,1736.0099999999998" fill="#fde68a" stroke="#a16207" stroke-width="2px" />
+  <text x="622.8759999999999" y="1736.0099999999998" text-anchor="middle" font-size="13" font-weight="500" fill="#422006" dy="4.55">Escrita confirmada?</text>
+</g>
+<g class="node" data-id="OK" data-label="Retornar sucesso e atualizar interface" data-shape="rectangle">
+  <rect x="348.33099999999996" y="1922.5599999999995" width="267.21399999999994" height="36.900000000000006" rx="0" ry="0" fill="#bbf7d0" stroke="#15803d" stroke-width="2px" />
+  <text x="481.93799999999993" y="1941.0099999999995" text-anchor="middle" font-size="13" font-weight="500" fill="#052e16" dy="4.55">Retornar sucesso e atualizar interface</text>
+</g>
+<g class="node" data-id="NO" data-label="Informar falha ou resultado incerto
+consultar estado antes de repetir" data-shape="rectangle">
+  <rect x="643.5449999999998" y="1922.5599999999995" width="240.53799999999995" height="53.800000000000004" rx="0" ry="0" fill="#fecaca" stroke="#b91c1c" stroke-width="2px" />
+  <text x="763.8139999999999" y="1949.4599999999996" text-anchor="middle" font-size="13" font-weight="500" fill="#450a0a"><tspan x="763.8139999999999" dy="-3.9000000000000012">Informar falha ou resultado incerto</tspan><tspan x="763.8139999999999" dy="16.900000000000002">consultar estado antes de repetir</tspan></text>
+</g>
+<g class="node" data-id="N" data-label="Continuar trabalhando?" data-shape="diamond">
+  <polygon points="519.4821666666666,2080.81 621.7406666666666,2183.0685 519.4821666666666,2285.3269999999998 417.22366666666653,2183.0685" fill="#fde68a" stroke="#a16207" stroke-width="2px" />
+  <text x="519.4821666666666" y="2183.0685" text-anchor="middle" font-size="13" font-weight="500" fill="#422006" dy="4.55">Continuar trabalhando?</text>
+</g>
+<g class="node" data-id="CONT" data-label="Retomar navegação" data-shape="circle">
+  <circle cx="553.5683333333333" cy="2460.627" r="86" fill="#6d28d9" stroke="#4c1d95" stroke-width="2px" />
+  <text x="553.5683333333333" y="2460.627" text-anchor="middle" font-size="13" font-weight="500" fill="#ffffff" dy="4.55">Retomar navegação</text>
+</g>
+</svg>

@@ -1,0 +1,21 @@
+flowchart LR
+    U(("Usuário"))
+    subgraph SISTEMA["Cub's: organização e visualização de conteúdo"]
+        direction LR
+        A(["Criar e editar páginas"])
+        B(["Organizar páginas e subpáginas"])
+        C(["Definir propriedades tipadas"])
+        D(["Preencher valores das propriedades"])
+        E(["Escolher e configurar visualizações"])
+        F(["Filtrar e agrupar informações"])
+    end
+    U --- A
+    U --- B
+    U --- C
+    U --- D
+    U --- E
+    U --- F
+    classDef ator fill:#ffffff,stroke:#111111,color:#111111,stroke-width:2px
+    classDef caso fill:#ffffff,stroke:#111111,color:#111111,stroke-width:2px
+    class U ator
+    class A,B,C,D,E,F caso

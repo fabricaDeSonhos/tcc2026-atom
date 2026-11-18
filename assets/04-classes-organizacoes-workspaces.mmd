@@ -1,0 +1,32 @@
+classDiagram
+    direction TB
+    class Organization {
+        +string id
+        +string name
+        +string owner_id
+    }
+    class Workspace {
+        +string id
+        +string organization_id
+        +string created_by_user_id
+    }
+    class User {
+        +string id
+        +string name
+    }
+    class OrganizationMember {
+        +string organization_id
+        +string user_id
+        +string organization_member_role_id
+    }
+    class WorkspaceMember {
+        +string workspace_id
+        +string user_id
+        +string workspace_member_role_id
+        +string page_root_id
+    }
+    Organization "0..1" --> "0..*" Workspace : agrupa
+    Organization "1" --> "0..*" OrganizationMember : vinculos
+    User "1" --> "0..*" OrganizationMember : participa
+    Workspace "1" --> "0..*" WorkspaceMember : vinculos
+    User "1" --> "0..*" WorkspaceMember : participa

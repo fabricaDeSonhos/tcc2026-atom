@@ -6,8 +6,9 @@ Este capítulo apresenta o embasamento científico que sustenta a arquitetura pr
 
 \section{SISTEMAS DISTRIBUÍDOS E TOLERÂNCIA A FALTAS}
 
-A base conceitual deste projeto reside na capacidade de manter a integridade e a funcionalidade dos dados em ambientes onde falhas de rede e limitações de recursos são frequentes. Um sistema distribuído é caracterizado pela coordenação de múltiplos nós independentes que aparecem para o usuário final como uma única entidade coerente. No contexto da arquitetura em análise, a tolerância a faltas torna-se o pilar central, permitindo que, mesmo diante do isolamento temporário de um campus ou da falha de um servidor local, os dados acadêmicos e os registros de projetos permaneçam protegidos e, dentro do possível, acessíveis.  
-A implementação de tal tolerância exige mecanismos de replicação de estado, nos quais algoritmos de consenso preservam a ordem das operações confirmadas, sem exigir aplicação simultânea em todas as réplicas. Essa redundância é o que diferencia arquiteturas resilientes de sistemas centralizados tradicionais, que apresentam um ponto único de falha.
+A base conceitual deste projeto reside na capacidade de manter a integridade e a funcionalidade dos dados em ambientes sujeitos a falhas de rede e limitações de recursos. Um sistema distribuído coordena processos em computadores autônomos que cooperam pela rede para realizar tarefas e compartilhar recursos \cite{Thampi2009}. No contexto da arquitetura em análise, a tolerância a faltas orienta a investigação das condições em que dados acadêmicos e registros de projetos podem permanecer preservados e acessíveis após falhas parciais. O acesso depende também da aplicação e da comunicação entre os participantes.
+
+Na discussão de uma solução em que um único nó processa a aplicação compartilhada pelos usuários, encontra-se a observação \enquote{Hence there is single point of control and single point of failure.} \cite[p.~2]{Thampi2009}. O trecho se refere a essa dependência concentrada, não demonstra que todo serviço centralizado seja necessariamente inadequado. Centralização lógica e redundância física são dimensões distintas: a avaliação deve identificar os componentes críticos, seus substitutos e as dependências de rede e energia. Na ATOM, a replicação distribui o estado, mas acrescenta a necessidade de coordenação entre os votantes \cite{Ongaro2014}.
 
 Parte dessa descentralização apoia-se no paradigma de computação de borda (\textit{edge computing}), que consiste em deslocar o processamento e o armazenamento de dados para mais próximo de onde são gerados e consumidos, em vez de concentrá-los em data centers remotos. Essa proximidade caracteriza a chamada borda da rede. Ao reduzir a distância entre o usuário e a infraestrutura que o atende, esse modelo pode reduzir a latência de acesso a serviços locais e parte da dependência de conectividade externa. Na proposta multicampi, a coordenação de escritas continua dependente da comunicação com uma maioria do cluster. É sob essa perspectiva que os termos ``borda'' e ``nó local'' são empregados ao longo deste capítulo, sendo sua aplicação prática à infraestrutura detalhada na Seção~\ref{sec:nuvem-incerta}.
 
@@ -15,7 +16,7 @@ Parte dessa descentralização apoia-se no paradigma de computação de borda (\
 
 No desenvolvimento de sistemas distribuídos, o teorema CAP explicita um limite para serviços sujeitos a partições de rede \cite{Brewer2000,GilbertLynch2012}. Nesse contexto, consistência refere-se à linearizabilidade: as operações devem admitir uma ordem única compatível com a ordem de tempo real das operações que não se sobrepõem. Disponibilidade exige que toda requisição recebida por um nó não faltoso termine com uma resposta válida para a operação solicitada; uma simples resposta de erro não satisfaz esse requisito. Tolerar partições implica considerar a perda de comunicação entre grupos de participantes. Enquanto a partição persistir, não se pode garantir simultaneamente linearizabilidade e disponibilidade para todas as requisições.
 
-A escolha de consistência adotada pela arquitetura busca preservar o estado compartilhado. No caminho de confirmação de escritas pelo Raft, usualmente caracterizado como CP, uma partição que separe um nó da maioria impede que esse participante confirme novas alterações \cite{Ongaro2014,Ahlstrom2025}. Isso não exige que todos os nós visualizem o mesmo estado no mesmo instante. No rqlite, a garantia das consultas depende também do nível de leitura selecionado: leituras locais no nível \texttt{none} podem retornar dados desatualizados. O nível \texttt{weak}, padrão da API, também não oferece linearizabilidade; os níveis \texttt{linearizable} e \texttt{strong} empregam coordenação adicional. Essas opções não demonstram qual política foi validada em cada fluxo do Cub's \cite{RqliteReadConsistency}.
+A escolha de consistência adotada pela arquitetura busca preservar o estado compartilhado. No caminho de confirmação de escritas pelo Raft, usualmente caracterizado como CP, uma partição que separe um nó da maioria impede que esse participante confirme novas alterações \cite{Ongaro2014,RqliteReadConsistency}. Isso não exige que todos os nós visualizem o mesmo estado no mesmo instante. No rqlite, a garantia das consultas depende também do nível de leitura selecionado: leituras locais no nível \texttt{none} podem retornar dados desatualizados. O nível \texttt{weak}, padrão da API, também não oferece linearizabilidade; os níveis \texttt{linearizable} e \texttt{strong} empregam coordenação adicional. Essas opções não demonstram qual política foi validada em cada fluxo do Cub's \cite{RqliteReadConsistency}.
 
 \subsection{ALGORITMOS DE CONSENSO: O PROTOCOLO RAFT}
 
@@ -23,7 +24,7 @@ No domínio dos sistemas distribuídos, a manutenção de um estado coerente ent
 
 Didaticamente, o funcionamento do Raft baseia-se na decomposição do problema de consenso em três subproblemas independentes: eleição de líder, replicação de log e segurança \cite{Ongaro2014}. Para gerenciar essa estrutura, o algoritmo opera como uma máquina de estados finitos composta por três papéis distintos: Líder, Seguidor e Candidato. A transição entre os estados é ilustrada na Figura~\ref{fig:transicao_estados}.
 
-\begin{figure}[htb]
+\begin{figure}[H]
     \centering
     \caption{Diagrama de transição entre os estados.} % O título fica em cima
     \label{fig:transicao_estados}
@@ -36,7 +37,7 @@ O processo é centrado em um líder por termo, eleito por uma maioria do cluster
 
 Esta coordenação e a manutenção da autoridade do líder são sustentadas por um fluxo constante de mensagens na rede, detalhado na Figura~\ref{fig:protocolo-raft}. O mecanismo central desta comunicação é a chamada de procedimento remoto denominada AppendEntries (Anexar Entradas). Este comando possui uma função dual: quando enviado vazio, atua como a pulsação (\textit{heartbeat}) que previne novas eleições; quando contém dados, serve como o veículo para a replicação de logs.
 
-\begin{figure}[htb]
+\begin{figure}[H]
     \centering
     \caption{Fluxo de mensagens e eleição de líder no protocolo Raft.} % O título fica em cima
     \label{fig:protocolo-raft}
@@ -73,7 +74,9 @@ Inversamente, para tolerar $F$ falhas, o dimensionamento mínimo é:
 \end{equation}
 Essas expressões tratam de falhas por parada ou perda de comunicação, não de participantes maliciosos. A continuidade também pressupõe conectividade entre os sobreviventes, armazenamento operacional e condições para eleger um líder. Acrescentar um quarto votante a um cluster de três não aumenta a tolerância: ambos suportam uma falha; cinco votantes são necessários para suportar duas \cite{RqliteGuidelines}.
 
-\begin{table}[htbp]
+A Tabela~\ref{tab:quorum} compara configurações estáveis de votantes para explicitar como o tamanho do cluster modifica o quórum e a quantidade de falhas toleradas.
+
+\begin{table}[H]
     \centering
     \caption{Quórum e tolerância a falhas por quantidade de nós votantes.}
     \label{tab:quorum}
@@ -92,7 +95,7 @@ Essas expressões tratam de falhas por parada ou perda de comunicação, não de
     \small Fonte: Elaborado pelo autor com base em \textcite{RqliteGuidelines}.
 \end{table}
 
-Na replicação, o líder envia mensagens \textit{AppendEntries} aos seguidores. Uma entrada do termo atual pode ser confirmada após sua replicação em uma maioria, incluindo o líder. Os seguidores aplicam as entradas confirmadas ao receberem o índice de confirmação. Portanto, confirmar uma escrita não significa aguardar que todos os campi tenham aplicado a alteração ao mesmo instante; significa estabelecer uma decisão que deve ser preservada pelas lideranças futuras \cite{Ongaro2014}.
+As linhas com três e quatro votantes evidenciam que acrescentar uma réplica nem sempre aumenta a tolerância: o quórum também cresce. Na replicação, o líder envia mensagens \textit{AppendEntries} aos seguidores. Uma entrada do termo atual pode ser confirmada após sua replicação em uma maioria, incluindo o líder. Os seguidores aplicam as entradas confirmadas ao receberem o índice de confirmação. Portanto, confirmar uma escrita não significa aguardar que todos os campi tenham aplicado a alteração ao mesmo instante; significa estabelecer uma decisão que deve ser preservada pelas lideranças futuras \cite{Ongaro2014}.
 
 A perda de quórum suspende a confirmação de novas escritas. A existência de SQLite local não autoriza um campus isolado a alterar unilateralmente o estado compartilhado. Consultas locais podem continuar com o nível de consistência \texttt{none}, se permitido pela aplicação, mas podem retornar dados desatualizados; não equivalem à garantia de uma leitura consistente com o cluster \cite{RqliteReadConsistency}.
 
@@ -102,7 +105,7 @@ A distribuição geográfica dos votantes pode ampliar o tempo necessário à co
 
 \subsection{RESILIÊNCIA E REPLICAÇÃO DE ESTADO}
 
-A resiliência de uma arquitetura distribuída define-se pela sua capacidade de manter a funcionalidade e a integridade operacional após a falha crítica de um ou mais de seus componentes. No âmbito do modelo proposto, a replicação de estado visa mitigar o risco do Ponto Único de Falha (\textit{Single Point of Failure}), uma vulnerabilidade crítica em sistemas estritamente centralizados na nuvem, onde a queda de um servidor central ou a interrupção do link de internet principal paralisaria as atividades de todos os campi. A proposta de uma infraestrutura tolerante a faltas inverte essa lógica ao distribuir a inteligência e os dados pela borda da rede.
+A resiliência é examinada neste trabalho pela preservação do estado e pelas condições de recuperação após as falhas consideradas. Um ponto único de falha ocorre quando a perda de um componente crítico sem alternativa operacional interrompe o serviço que dele depende. Isso pode ocorrer em um servidor central, em um enlace ou em uma dependência compartilhada por vários nós. Distribuir processos e dados não elimina automaticamente esses riscos: a proposta precisa considerar os domínios de falha e os requisitos de coordenação, além da existência de réplicas \cite{Ongaro2014,RqliteGuidelines}.
 
 A replicação de serviços e a ordenação de requisições são abordadas em trabalhos sobre tolerância a faltas em serviços web \cite{Zhao2009}. Na ATOM, a aplicação desses princípios ocorre pela integração da aplicação com o banco replicado: cada campus previsto hospeda serviços locais, mas sua réplica pode estar atrasada ou isolada. O processamento local não assegura autonomia de escrita, e a falha do frontend ou da API pode impedir o acesso do usuário mesmo com o cluster operacional. Roteamento, acesso alternativo e recuperação de conexões são responsabilidades adicionais da arquitetura, não garantias do Raft.
 
@@ -187,7 +190,7 @@ Sob o domínio da Confiabilidade, destacam-se quatro subcaracterísticas relevan
     \item \textbf{Recuperabilidade (\textit{Recoverability}):} Refere-se à recuperação dos dados e do estado operacional após uma interrupção. No banco replicado, o retorno pode envolver reconciliação de logs ou instalação de snapshots; a retomada da aplicação requer verificações adicionais.
 \end{itemize}
 
-Portanto, a norma oferece um vocabulário comum que vincula cada decisão de projeto a um atributo de qualidade verificável, permitindo relacionar decisões de projeto a critérios de avaliação, sem inferir que o Raft satisfaça sozinho todos esses atributos. Esse mesmo modelo de qualidade abrange ainda a Manutenibilidade, dimensão igualmente crítica para uma arquitetura distribuída que precisa evoluir ao longo do tempo sem acumular dívidas que comprometam sua integridade. Esse aspecto é retomado na discussão sobre gestão e qualidade de software a seguir.
+Portanto, a norma oferece um vocabulário comum para relacionar decisões de projeto a critérios de avaliação, sem inferir que o Raft satisfaça sozinho todos esses atributos. Esse mesmo modelo de qualidade abrange ainda a Manutenibilidade, dimensão igualmente crítica para uma arquitetura distribuída que precisa evoluir ao longo do tempo sem acumular dívidas que comprometam sua integridade. Esse aspecto é retomado na discussão sobre gestão e qualidade de software a seguir.
 
 \subsection{GESTÃO ÁGIL E A QUALIDADE DE SOFTWARE APLICADA}
 

@@ -1,0 +1,29 @@
+classDiagram
+    direction TB
+    class User {
+        +string id
+    }
+    class Workspace {
+        +string id
+        +string organization_id
+    }
+    class WorkspaceMember {
+        +string user_id
+        +string workspace_id
+        +string page_root_id
+    }
+    class Page {
+        +string id
+        +string owner_id
+    }
+    class PageCollaborator {
+        +string user_id
+        +string page_id
+        +string page_member_role_id
+    }
+    User "1" --> "0..*" WorkspaceMember : participa
+    Workspace "1" --> "0..*" WorkspaceMember : contexto
+    WorkspaceMember "0..1" --> "1" Page : entrada page_root_id
+    User "1" --> "0..*" Page : proprietario owner_id
+    User "1" --> "0..*" PageCollaborator : colaboracoes
+    Page "1" --> "0..*" PageCollaborator : acesso por papel

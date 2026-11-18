@@ -1,0 +1,6 @@
+flowchart TB
+    P["Página"] -->|"0:N"| A["Página filha"]
+    P -->|"0:N"| B["Página filha"]
+    A -->|"0:N"| C["Página filha"]
+    A -->|"0:N"| D["Página filha"]
+    D -.-> E["…"]

@@ -5,7 +5,14 @@
   "scripts": {
     "build:pages": "node scripts/build-pages.mjs",
     "build:slides": "npm --prefix slides run build",
-    "preview": "python -m http.server 4173 --directory _site"
+    "preview": "python -m http.server 4173 --directory _site",
+    "build:c4": "node scripts/render-c4.mjs",
+    "build:monografia": "node scripts/build-monograph.mjs"
   },
-  "engines": { "node": ">=24" }
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "sharp": "0.35.5"
+  }
 }

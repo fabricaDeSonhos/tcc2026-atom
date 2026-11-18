@@ -37,7 +37,7 @@ A Figura~\ref{fig:page-tree} apresenta a organização conceitual do modelo Page
     \small Fonte: Elaborado pelo autor com base no artefato de estudo da arquitetura ATOM.
 \end{figure}
 
-O conteúdo de uma página pode ser escrito em um editor de texto, utilizado para registrar descrições, orientações e documentação. A organização de registros e suas diferentes visualizações são apoiadas pelas propriedades das páginas. Essa distinção permite combinar conteúdo textual e dados estruturados, sem tratar tabela, quadro ou calendário como tipos de bloco do editor.
+A relação entre proprietário, workspace e página de entrada situa o ponto inicial da navegação. As páginas subordinadas mantêm a mesma estrutura e podem originar novos níveis, sem exigir um tipo diferente de registro para cada profundidade. O conteúdo de uma página pode ser escrito em um editor de texto, utilizado para registrar descrições, orientações e documentação. A organização de registros e suas diferentes visualizações são apoiadas pelas propriedades das páginas. Essa distinção permite combinar conteúdo textual e dados estruturados, sem tratar tabela, quadro ou calendário como tipos de bloco do editor.
 
 A Figura~\ref{fig:paginas-propriedades-valores} apresenta a relação entre páginas, definições de propriedades e valores. A tabela \texttt{page\_columns} define o nome, o tipo e a página de contexto de cada propriedade. A tabela \texttt{page\_columns\_values} associa cada valor à propriedade e à página que o recebe. Por exemplo, uma página de projeto pode definir a propriedade situação, enquanto cada página de tarefa guarda seu próprio valor para essa propriedade.
 
@@ -50,7 +50,7 @@ A Figura~\ref{fig:paginas-propriedades-valores} apresenta a relação entre pág
     \small Fonte: Elaborado pelo autor com base no artefato de estudo da arquitetura ATOM.
 \end{figure}
 
-A organização hierárquica adotada pela aplicação inspira-se nos princípios de composição recursiva presentes em estruturas clássicas da Computação, como os sistemas de arquivos. Nesse paradigma, cada elemento pode atuar simultaneamente como unidade de informação e como agrupador de novos elementos, permitindo que estruturas complexas sejam construídas por composição sem a necessidade de modelos específicos para cada domínio da aplicação.
+O diagrama separa a definição de uma propriedade de seu preenchimento: várias páginas podem associar valores à mesma definição, preservando o tipo e o contexto que ela estabelece. A página mantém sua identidade quando muda um valor; a definição da propriedade não precisa ser duplicada para cada tarefa. A organização hierárquica complementa essa separação ao permitir que cada página atue como unidade de informação e como agrupadora de páginas subordinadas, conforme o referencial de composição recursiva discutido na fundamentação.
 
 Essa separação sustenta a capacidade de adaptação do artefato: as mesmas páginas podem ser apresentadas em tabela, quadro ou calendário, conforme as propriedades escolhidas e a configuração da visualização. A propriedade situação pode organizar os cartões de um quadro, enquanto uma propriedade de data permite posicionar os mesmos registros no calendário. O usuário muda a perspectiva de consulta e acompanhamento, preservando a identidade das páginas e os valores já cadastrados.
 
@@ -72,6 +72,8 @@ A Figura~\ref{fig:recursao-pagetree} destaca que qualquer página pode conter ze
     \small Fonte: Elaborado pelo autor com base no artefato de estudo da arquitetura ATOM.
 \end{figure}
 
+O ramo de páginas filhas repete a estrutura da página de origem, de modo que a profundidade resulta da composição dos registros. A relação de pertencimento define o percurso de navegação, enquanto as propriedades permanecem associadas às páginas. Essa distinção permite ampliar a hierarquia sem criar uma entidade de domínio diferente para cada nível.
+
 \subsection{Organizações, workspaces e vínculos de usuários}
 
 Uma organização pode agrupar vários workspaces. Cada workspace se associa a, no máximo, uma organização, pois \texttt{organization\_id} admite valor nulo. O valor nulo identifica um contexto pessoal; um valor preenchido o vincula à organização correspondente. A multiplicidade $0..*$ admite uma organização ainda sem workspaces cadastrados, sem alterar a relação conceitual de um para muitos.
@@ -86,6 +88,8 @@ Os usuários não são armazenados como uma lista dentro do workspace. As classe
     \par\vspace{4pt}
     \small Fonte: Elaborado pelo autor com base no artefato de estudo da arquitetura ATOM.
 \end{figure}
+
+As entidades associativas distinguem a identidade do usuário dos papéis que ele assume em cada escopo. A organização pode reunir workspaces com membros distintos; um vínculo organizacional não substitui a autorização necessária à operação em uma página. O desenho relaciona, assim, a separação dos contextos ao modelo de acesso utilizado pelo artefato, sem atribuir um banco independente a cada workspace.
 
 \subsection{Área pessoal, página de entrada e acesso às páginas}
 
@@ -103,6 +107,8 @@ O acesso a uma página distingue propriedade e colaboração: \texttt{owner\_id}
     \par\vspace{4pt}
     \small Fonte: Elaborado pelo autor com base no artefato de estudo da arquitetura ATOM.
 \end{figure}
+
+O vínculo de participação determina uma página de entrada, enquanto a propriedade e a colaboração descrevem relações específicas com a página acessada. Por isso, a igualdade de identificadores no provisionamento não decide sozinha quais conteúdos podem ser consultados ou alterados. A navegação e o compartilhamento precisam respeitar as verificações de autorização ao longo desse percurso.
 
 \subsection{Caso de uso: organizar e visualizar informações de um projeto}
 \label{sec:caso-uso-pagetree}
@@ -124,7 +130,7 @@ Em seguida, o usuário define as propriedades necessárias ao acompanhamento, co
 
 Com as páginas e propriedades configuradas, o usuário escolhe como consultar e acompanhar as informações. Uma tabela favorece a comparação de atributos; um quadro permite acompanhar a situação das tarefas; e um calendário destaca seus prazos. A Tabela~\ref{tab:visualizacoes-pagetree} sintetiza as formas de apresentação disponíveis nesse recorte do artefato.
 
-\begin{table}[htbp]
+\begin{table}[H]
     \centering
     \caption{Visualizações e formas de uso do conteúdo organizado em páginas.}
     \label{tab:visualizacoes-pagetree}
@@ -163,7 +169,7 @@ Para mitigar o dilema da rigidez relacional e permitir a definição de propried
 
 A Tabela~\ref{tab:comparativo_tecnico} sintetiza as escolhas da ATOM e seus limites. Trata-se de uma análise conceitual da proposta, sem comparação de desempenho ou classificação uniforme de alternativas NoSQL.
 
-\begin{table}[htbp]
+\begin{table}[H]
   \centering
   \caption{Escolhas de persistência da ATOM e limites da análise.}
   \label{tab:comparativo_tecnico}
@@ -182,22 +188,26 @@ A Tabela~\ref{tab:comparativo_tecnico} sintetiza as escolhas da ATOM e seus limi
   {\small Fonte: Elaborado pelo autor (2026).}
 \end{table}
 
-O PageTree constitui um modelo de composição hierárquica baseado em páginas organizadas recursivamente. Cada página representa simultaneamente uma unidade de informação e um elemento estrutural da árvore, podendo reunir conteúdo textual, propriedades e outras páginas, que por sua vez seguem exatamente o mesmo modelo de organização. Essa uniformidade estrutural permite representar projetos, tarefas, documentações e demais conteúdos utilizando um único modelo lógico, diferenciando-os pelo conteúdo, pelas propriedades e pelas relações estabelecidas na hierarquia.
+A comparação explicita que replicação, flexibilidade e transações tratam de problemas distintos. A escolha por rqlite não elimina os custos de consulta nem as restrições de quórum, e a presença do consenso não demonstra escalabilidade quantitativa. Nesse recorte, o PageTree oferece composição hierárquica uniforme: as páginas reúnem conteúdo, propriedades e páginas subordinadas, diferenciando projetos e tarefas pelo uso e pela posição na estrutura.
 
 As propriedades dinâmicas são persistidas pelo modelo Entity-Attribute-Value (EAV), que permite cadastrar atributos como registros sem alterar o esquema físico a cada nova propriedade. A estrutura relacional continua sujeita às restrições configuradas no banco e às validações da aplicação. Consultas complexas podem exigir junções adicionais e estratégias de indexação; seus custos não foram mensurados neste trabalho. A coordenação por Raft ordena as operações replicadas, enquanto atomicidade e isolamento dependem também dos limites transacionais empregados no acesso ao SQLite/rqlite.
 
 Portanto, a natureza recursiva do modelo permite que uma página represente simultaneamente um conteúdo e um agrupador de novos conteúdos, eliminando a necessidade de estruturas específicas para cada tipo de entidade da aplicação. Como consequência, diferentes domínios funcionais podem ser representados por composição, mantendo o mesmo mecanismo de navegação, armazenamento e persistência em toda a árvore hierárquica.
 
+\begin{landscape}
+A Figura~\ref{fig:c4-atom} organiza os contêineres de acesso e persistência por campus e suas relações de comunicação.
+
 \begin{figure}[H]
     \centering
     \caption{Diagrama de contêineres da arquitetura distribuída ATOM.}
     \label{fig:c4-atom}
-    \includegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{../../assets/07-slide-arquitetura-atom-branco.png}
+    \includegraphics[width=\linewidth,height=0.68\textwidth,keepaspectratio]{../../assets/atom-c4-horizontal.png}
     \par\vspace{4pt}
     \small Fonte: Elaborado pelo autor com base no artefato de estudo da arquitetura ATOM.
 \end{figure}
 
-A Figura~\ref{fig:c4-atom} representa a distribuição proposta em nível de contêiner, com frontend, backend e serviço rqlite por campus. O campus A e o campus N ilustram a repetição dessa composição; o recorte experimental de consenso utiliza três votantes, não apenas os dois grupos desenhados. Os papéis de líder e seguidor são transitórios e podem ser assumidos por qualquer participante elegível. A seta de acesso alternativo indica uma possibilidade arquitetural, sem demonstrar redirecionamento automático já validado. A replicação preserva a ordem das entradas confirmadas, mas a aplicação nos seguidores pode ocorrer com atraso.
+Os campi A e N repetem frontend, backend e rqlite; o ensaio empregou três votantes. Os papéis de líder e seguidor são transitórios. O acesso alternativo não representa redirecionamento automático validado. A ligação Raft indica coordenação entre réplicas, sem serviço central adicional; entradas confirmadas podem ser aplicadas com atraso nos seguidores.
+\end{landscape}
 
 \section{AMBIENTE DE EXECUÇÃO E IMPLANTAÇÃO EXPERIMENTAL}
 \label{sec:ambiente-experimental}
@@ -213,6 +223,7 @@ A proposta busca aproveitar computadores ou servidores já disponíveis, sem exi
 Não se fixa aqui uma quantidade mínima de memória ou processador, pois esse limite exigiria medições por carga de trabalho. O requisito mínimo apresentado é funcional e de implantação, não um resultado de dimensionamento de capacidade. Para tolerar uma falha de hospedeiro, são necessários três nós votantes em domínios de falha distintos, conforme a Equação~\ref{eq:nos-minimos}. Três contêineres em um único computador são úteis para testar o protocolo, mas não protegem contra a perda desse computador.
 
 \subsection{Integração da aplicação com o rqlite}
+\label{sec:integracao-rqlite}
 
 A comunicação entre a camada de aplicação e o banco é apoiada pelo pacote autoral \texttt{@cubs/rqlite-client}, publicado no registro npm em \url{https://www.npmjs.com/package/@cubs/rqlite-client}. O pacote oferece cliente tipado para rqlite, definição declarativa de esquemas e migrações \cite{CubsRqliteClient}. Seu papel é organizar o acesso aos dados pela aplicação; o consenso e a replicação continuam sendo responsabilidades dos nós rqlite. Essa separação permite evoluir o código da aplicação sem reimplementar o protocolo Raft no cliente.
 
@@ -260,7 +271,7 @@ Na avaliação dos resultados, devem ser separados três níveis: acesso funcion
 
 Para ampliar a avaliação da ATOM, propõe-se distinguir a origem da interrupção e seu alcance. Uma falha de processo pode afetar um serviço em um hospedeiro preservado; uma falha física pode exigir a substituição da máquina ou do armazenamento; e uma partição pode tornar um nó inacessível apesar de ele continuar em execução. A Tabela~\ref{tab:falhas-recuperacao} organiza situações a considerar nos próximos ensaios. Trata-se de uma classificação para planejamento, e não de um conjunto de falhas já reproduzidas neste trabalho.
 
-\begin{table}[htbp]
+\begin{table}[H]
     \centering
     \caption{Situações de interrupção e encaminhamentos de recuperação propostos.}
     \label{tab:falhas-recuperacao}
@@ -339,23 +350,29 @@ Para avaliar o comportamento das requisições, propõe-se interromper o nó ace
 \section{PROCESSOS DE USO E COORDENAÇÃO ENTRE CAMPI}
 \label{sec:processos-bpm}
 
-A Figura~\ref{fig:bpm-logica-cubs} apresenta o processo de acesso ao workspace, navegação e consulta ou alteração de páginas. A confirmação da escrita é uma etapa distinta da edição na interface, pois depende da decisão do cluster. Os conectores de retomada indicam a continuidade da interação em uma nova execução do fluxo. A Figura~\ref{fig:bpm-raft-campi} detalha as mensagens de replicação, as decisões por maioria, a eleição e a recuperação de participantes.
+A Figura~\ref{fig:bpm-logica-cubs} apresenta o processo de acesso ao workspace, navegação e consulta ou alteração de páginas. A confirmação da escrita é uma etapa distinta da edição na interface, pois depende da decisão do cluster. Os conectores de retomada indicam a continuidade da interação em uma nova execução do fluxo.
 
-\begin{figure}[p]
+\begin{figure}[H]
     \centering
     \caption{Processo de uso da aplicação e confirmação de alterações.}
     \label{fig:bpm-logica-cubs}
-    \includegraphics[width=\textwidth,height=0.87\textheight,keepaspectratio]{../../assets/01-bpm-logica-cubs-branco.png}
+    \includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{../../assets/01-bpm-logica-cubs-branco.png}
     \par\vspace{4pt}
     \small Fonte: Elaborado pelo autor com base no artefato de estudo da arquitetura ATOM.
 \end{figure}
 
-\begin{figure}[p]
+No fluxo de uso, a autorização antecede a manipulação dos dados, e consultar uma página não implica executar uma escrita. A alteração segue um caminho próprio de persistência e confirmação antes de ser comunicada como concluída. Os caminhos de retomada representam novas interações do usuário; não significam que uma requisição interrompida seja automaticamente repetida com segurança.
+
+A Figura~\ref{fig:bpm-raft-campi} detalha as mensagens de replicação, as decisões por maioria, a eleição e a recuperação de participantes.
+
+\begin{figure}[H]
     \centering
     \caption{Processo de comunicação Raft e tratamento de eventos entre campi.}
     \label{fig:bpm-raft-campi}
-    \includegraphics[width=\textwidth,height=0.87\textheight,keepaspectratio]{../../assets/02-bpm-raft-inter-campi-branco.png}
+    \includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{../../assets/02-bpm-raft-inter-campi-branco.png}
     \par\vspace{4pt}
     \small Fonte: Elaborado pelo autor com base no artefato de estudo da arquitetura ATOM.
 \end{figure}
+
+O fluxo distingue a perda de um participante da perda da maioria. Uma maioria comunicante pode eleger nova liderança; sem quórum, suspendem-se confirmações de escrita. O retorno exige reconciliar o estado e o log. Esses mecanismos não substituem os ensaios integrados de API, conexões e hospedeiros propostos neste trabalho.
 \clearpage

@@ -1,0 +1,10 @@
+flowchart TB
+    O["Proprietário"] -->|"1:N"| W["Workspace"]
+    W --> R["Página de entrada"]
+    R --> A["Página"]
+    R --> B["Página"]
+    R --> C["Página"]
+    A --> D["Página filha"]
+    A --> E["Página filha"]
+    E --> F["Página filha"]
+    F -.-> G["…"]

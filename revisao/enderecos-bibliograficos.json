@@ -1,0 +1,121 @@
+[
+  {
+    "key": "RqliteApi",
+    "url": "https://rqlite.io/docs/api/api/",
+    "status": 200,
+    "final_url": "https://rqlite.io/docs/api/api/"
+  },
+  {
+    "key": "RqliteQueuedWrites",
+    "url": "https://rqlite.io/docs/api/queued-writes/",
+    "status": 200,
+    "final_url": "https://rqlite.io/docs/api/queued-writes/"
+  },
+  {
+    "key": "HttpSemantics2022",
+    "url": "https://www.rfc-editor.org/rfc/rfc9110.html",
+    "status": 200,
+    "final_url": "https://www.rfc-editor.org/rfc/rfc9110.html"
+  },
+  {
+    "key": "RqlitePerformance",
+    "url": "https://rqlite.io/docs/guides/performance/",
+    "status": 200,
+    "final_url": "https://rqlite.io/docs/guides/performance/"
+  },
+  {
+    "key": "RqliteStore1033",
+    "url": "https://github.com/rqlite/rqlite/blob/v10.3.3/store/store.go",
+    "status": 503,
+    "note": "A falha de acesso não demonstra inexistência da obra."
+  },
+  {
+    "key": "RqliteGuidelines",
+    "url": "https://rqlite.io/docs/clustering/general-guidelines/",
+    "status": 200,
+    "final_url": "https://rqlite.io/docs/clustering/general-guidelines/"
+  },
+  {
+    "key": "RqliteReadConsistency",
+    "url": "https://rqlite.io/docs/api/read-consistency/",
+    "status": 200,
+    "final_url": "https://rqlite.io/docs/api/read-consistency/"
+  },
+  {
+    "key": "DockerContainers",
+    "url": "https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/",
+    "status": 200,
+    "final_url": "https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/"
+  },
+  {
+    "key": "CloudflareTunnel",
+    "url": "https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/",
+    "status": 200,
+    "final_url": "https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/"
+  },
+  {
+    "key": "CloudflareMesh",
+    "url": "https://developers.cloudflare.com/mesh/concepts/",
+    "status": 200,
+    "final_url": "https://developers.cloudflare.com/mesh/concepts/"
+  },
+  {
+    "key": "CubsRqliteClient",
+    "url": "https://www.npmjs.com/package/@cubs/rqlite-client",
+    "status": 403,
+    "note": "A falha de acesso não demonstra inexistência da obra."
+  },
+  {
+    "key": "Ahlstrom2025",
+    "url": "https://aaltodoc.aalto.fi/bitstreams/e3df40d2-a6e3-4a6a-8341-d10837b2f834/download",
+    "error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1010)>"
+  },
+  {
+    "key": "Ongaro2014",
+    "url": "https://www.usenix.org/conference/atc14/technical-sessions/presentation/ongaro",
+    "status": 200,
+    "final_url": "https://www.usenix.org/conference/atc14/technical-sessions/presentation/ongaro"
+  },
+  {
+    "key": "SternMuindi2024",
+    "url": "https://www.scs.stanford.edu/17au-cs244b/labs/projects/muindi_stern.pdf",
+    "status": 200,
+    "final_url": "https://www.scs.stanford.edu/17au-cs244b/labs/projects/muindi_stern.pdf"
+  },
+  {
+    "key": "GilbertLynch2012",
+    "url": "https://hdl.handle.net/1721.1/79112",
+    "status": 200,
+    "final_url": "https://dspace.mit.edu/entities/publication/dfcb6512-af44-4fc9-8e8b-1a8f28f1b53a"
+  },
+  {
+    "key": "ISO25010",
+    "url": "https://www.iso.org/standard/78176.html",
+    "status": 403,
+    "note": "A falha de acesso não demonstra inexistência da obra."
+  },
+  {
+    "key": "Clarke1973",
+    "url": "https://books.google.com.br/books?id=sMU7AQAAIAAJ",
+    "status": 200,
+    "final_url": "https://books.google.com.br/books?id=sMU7AQAAIAAJ"
+  },
+  {
+    "key": "Thampi2009",
+    "url": "https://arxiv.org/abs/0911.4395",
+    "status": 200,
+    "final_url": "https://arxiv.org/abs/0911.4395"
+  },
+  {
+    "key": "AtomCodigo2026",
+    "url": "https://github.com/fabricaDeSonhos/tcc2026-atom",
+    "status": 200,
+    "final_url": "https://github.com/fabricaDeSonhos/tcc2026-atom"
+  },
+  {
+    "key": "AtomDocs2026",
+    "url": "https://github.com/imheldermartins/atom-docs",
+    "status": 200,
+    "final_url": "https://github.com/imheldermartins/atom-docs"
+  }
+]

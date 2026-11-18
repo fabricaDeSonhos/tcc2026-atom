@@ -91,6 +91,8 @@ style: |
     filter: contrast(0) brightness(2) invert(1);
   }
 
+  .c4-shared { display: block; width: 100%; height: auto; max-height: 450px; object-fit: contain; }
+
   /* Reserva espaço para cabeçalho e numeração */
   section.diagram-full {
     padding: 0 !important;
@@ -355,21 +357,18 @@ style: |
 
 # Objetivo geral
 
-Desenvolver e validar uma <mark>arquitetura distribuída, multi-tenant e tolerante a faltas</mark>, fundamentada no protocolo de consenso **Raft** e implementada sobre o **rqlite**, para preservar a integridade dos dados e apoiar a continuidade operacional em instituições de ensino multicampi. [1, 8]
+Desenvolver e investigar experimentalmente uma **arquitetura distribuída e multi-tenant**, fundamentada em **Raft e rqlite**, para examinar as condições de tolerância a faltas e continuidade no meio acadêmico.
 
-<!-- Fontes: Slides___Cub_s.pdf, slide 4; TCC/document/capitulos/cap_2.tex. -->
+A avaliação abrange **ensaios locais e verificações de acesso documentados**, com o Cub's como prova de conceito. A validação integrada multicampi permanece como etapa futura.
 
 ---
 
 # Objetivos específicos
 
-- Projetar a infraestrutura distribuída da **ATOM** e reduzir pontos únicos de falha.
-- Modelar o isolamento lógico de cada campus por meio de **Espaços de trabalho**.
-- Entregar um artefato, utilizando-o como prova de conceito de alta disponibilidade no acesso à informação.
-- Avaliar a resiliência em cenários controlados de falha de nós e partições de rede.
-- Integrar fluxos de gestão de tarefas e organização do conhecimento fundamentados na **Engenharia de Software**.
-
-<!-- Fontes: Slides___Cub_s.pdf, slide 5; TCC/document/capitulos/cap_2.tex e cap_5.tex. Objetivos e avaliações propostos, sem alegação de validação concluída. -->
+- Projetar a infraestrutura distribuída da **ATOM**, explicitando as condições de acesso e quórum.
+- Modelar o isolamento lógico dos contextos por **workspace** sobre a base replicada.
+- Entregar um **projeto de referência** com o Cub's como prova de conceito para adaptações futuras.
+- Integrar fluxos de **gestão de tarefas e acesso à informação** ao artefato.
 
 ---
 
@@ -521,33 +520,11 @@ $$
 
 # Arquitetura distribuída do ATOM
 
-```mermaid
-%% ATOM_C4
-flowchart TB
-    U["Usuário institucional<br/>Estudante ou professor"]
-
-    subgraph A["Campus A · Líder/seguidor"]
-        direction TB
-        FA["Frontend (Client)<br/>Interface web"] -->|"API · JSON / HTTPS"| BA["Backend (Server)<br/>Negócio e acessos"]
-        BA -->|"SQL via HTTPS"| DA[("Serviço Raft (SQLite)<br/>rqlite")]
-    end
-
-    subgraph N["Campus N · Seguidor"]
-        direction TB
-        FN["Frontend (Client)<br/>Interface web"] -->|"API · JSON / HTTPS"| BN["Backend (Server)<br/>Negócio e acessos"]
-        BN -->|"SQL via HTTPS"| DN[("Serviço Raft (SQLite)<br/>rqlite")]
-    end
-
-    U -->|"HTTPS"| FA
-    U -.->|"HTTPS · acesso alternativo"| FN
-    RAFT["Consenso e replicação Raft"]
-    DA <--> RAFT
-    DN <--> RAFT
-```
+<div class="diagram-projector"><img class="c4-shared" src="../assets/atom-c4-horizontal.png" alt="Arquitetura ATOM: usuário institucional, frontend, backend e rqlite por campus, acesso HTTPS e coordenação Raft entre os nós."></div>
 
 <p class="architecture-caption">Se o nó acessado ficar indisponível, o usuário recorre a outro. Escritas exigem quórum no cluster.</p>
 
-<!-- _footer: Philip O’Toole (2014) · [Replicating SQLite using Raft Consensus](https://philipotoole.com/replicating-sqlite-using-raft-consensus/) -->
+<!-- _footer: Elaborado pelo autor · Referenciais: [rqlite](https://philipotoole.com/replicating-sqlite-using-raft-consensus/) · [Raft](https://raft.github.io/raft.pdf) -->
 
 <!-- Diagrama de contêineres simplificado conforme a referência fornecida. Os dois campi são um recorte do cluster; a ligação Raft indica o protocolo, sem representar um serviço central adicional. O acesso alternativo não pressupõe redirecionamento automático. -->
 
