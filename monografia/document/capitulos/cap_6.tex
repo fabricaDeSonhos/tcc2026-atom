@@ -2,7 +2,7 @@
 \pagestyle{myheadings}
 \markright{}
 
-Este capítulo expõe de maneira sistematizada o artefato desenvolvido como a materialização prática da infraestrutura teórica discutida anteriormente. O artefato combina uma plataforma ágil de gerenciamento de tarefas a um modelo de persistência descentralizado, concebido especificamente para ambientes institucionais com redes intermitentes e suscetíveis a falhas globais.
+Este projeto, combina uma entrega de um modelo de persistência descentralizado junto a uma amostra de uma plataforma ágil de gerenciamento de tarefas. A natureza distribuida, justifica-se especificamente para ambientes institucionais com redes intermitentes e suscetíveis a falhas globais.
 
 A apresentação inicia pela justificativa do artefato e por seu modelo de páginas, contextos e acessos. Em seguida, descreve a arquitetura de persistência, o ambiente de execução e os ensaios de falha. Os diagramas de classes representam um recorte do modelo implementado; os diagramas de processo relacionam as ações do usuário à coordenação distribuída do banco de dados.
 
@@ -110,25 +110,16 @@ O acesso a uma página distingue propriedade e colaboração: \texttt{owner\_id}
 
 O vínculo de participação determina uma página de entrada, enquanto a propriedade e a colaboração descrevem relações específicas com a página acessada. Por isso, a igualdade de identificadores no provisionamento não decide sozinha quais conteúdos podem ser consultados ou alterados. A navegação e o compartilhamento precisam respeitar as verificações de autorização ao longo desse percurso.
 
-\subsection{Caso de uso: organizar e visualizar informações de um projeto}
-\label{sec:caso-uso-pagetree}
+\subsection{Organização hierárquica e visualização das informações}
+\label{sec:organizacao-pagetree}
 
-O caso de uso apresentado na Figura~\ref{fig:caso-uso-pagetree} demonstra como a estrutura de páginas pode apoiar diferentes formas de organização do trabalho. O ator é o usuário, que pode atuar como estudante, professor ou integrante de uma equipe. Seu objetivo é organizar as informações de um projeto e escolher a representação mais adequada à atividade realizada. O cenário pressupõe autenticação e permissão para acessar o contexto e executar as operações descritas.
+A estrutura PageTree permite organizar informações em uma hierarquia recursiva de páginas, na qual cada página pode conter outras páginas subordinadas. Essa composição não estabelece uma finalidade fixa para cada elemento, pois sua utilização decorre do conteúdo armazenado, das propriedades associadas e de sua posição na hierarquia. Dessa forma, uma mesma estrutura pode representar diferentes elementos de uma aplicação, como projetos, tarefas e etapas de trabalho, sem exigir uma estrutura específica para cada finalidade.
 
-\begin{figure}[H]
-    \centering
-    \caption{Casos de uso de organização e visualização de conteúdo pelo usuário.}
-    \label{fig:caso-uso-pagetree}
-    \includegraphics[width=\textwidth,height=0.52\textheight,keepaspectratio]{../../assets/06-caso-uso-pagetree-branco.png}
-    \par\vspace{4pt}
-    \small Fonte: Elaborado pelo autor com base no artefato de estudo da arquitetura ATOM.
-\end{figure}
+Além da organização hierárquica, as propriedades associadas às páginas permitem estruturar os dados e utilizá-los em diferentes formas de visualização. Essa combinação possibilita que informações organizadas como páginas também sejam apresentadas em estruturas tabulares, quadros de acompanhamento e outras representações, conforme as características dos dados e a finalidade da consulta.
 
-Como exemplo de uso, o usuário cria uma página para representar um projeto e organiza suas tarefas como páginas subordinadas. Cada tarefa pode receber conteúdo próprio e conter outras páginas, preservando a composição recursiva da PageTree. A função de projeto ou tarefa decorre do uso atribuído ao conteúdo e de sua posição na hierarquia, sem exigir uma classe de página exclusiva para cada finalidade.
+No modelo de persistência, as propriedades são definidas por meio da tabela \texttt{page\_columns}, que registra cada propriedade, seu tipo e a página à qual essa definição pertence. A tabela \texttt{page\_columns\_values}, por sua vez, associa os valores às páginas e às respectivas propriedades. Assim, as tarefas subordinadas podem ser apresentadas como registros de uma base, com atributos comuns definidos no contexto da página que as organiza. A definição de uma propriedade e seu preenchimento em cada tarefa constituem operações distintas.
 
-Em seguida, o usuário define as propriedades necessárias ao acompanhamento, como situação e prazo. No modelo de persistência, \texttt{page\_columns} registra a definição de cada propriedade, seu tipo e a página à qual essa definição pertence. A tabela \texttt{page\_columns\_values} associa os valores às páginas e às respectivas propriedades. Assim, as tarefas subordinadas podem ser apresentadas como registros de uma base, com atributos comuns definidos no contexto da página que as organiza. A definição da propriedade e seu preenchimento em cada tarefa são operações distintas.
-
-Com as páginas e propriedades configuradas, o usuário escolhe como consultar e acompanhar as informações. Uma tabela favorece a comparação de atributos; um quadro permite acompanhar a situação das tarefas; e um calendário destaca seus prazos. A Tabela~\ref{tab:visualizacoes-pagetree} sintetiza as formas de apresentação disponíveis nesse recorte do artefato.
+A partir dessa organização, as informações podem ser consultadas por diferentes formas de visualização. Uma tabela favorece a comparação de atributos; um quadro permite acompanhar a situação das tarefas; e um calendário destaca seus prazos. A Tabela~\ref{tab:visualizacoes-pagetree} sintetiza as formas de apresentação disponíveis nesse recorte do artefato.
 
 \begin{table}[H]
     \centering
@@ -150,7 +141,7 @@ Com as páginas e propriedades configuradas, o usuário escolhe como consultar e
     \small Fonte: Elaborado pelo autor com base no artefato de estudo da arquitetura ATOM.
 \end{table}
 
-As visualizações representam diferentes perspectivas sobre as páginas e seus valores. Cada uma mantém configurações de apresentação, filtros e propriedades exibidas, podendo mostrar recortes distintos do conjunto de informações. A troca de visualização não exige copiar as tarefas para outra estrutura. Quando o usuário altera a situação de uma tarefa pelo quadro, por exemplo, modifica o valor da propriedade correspondente, que também pode ser apresentado na tabela. O resultado do caso de uso é um conjunto de páginas organizado e consultável por diferentes perspectivas, conforme as permissões do usuário.
+As visualizações representam diferentes perspectivas sobre as páginas e seus valores. Cada uma mantém configurações de apresentação, filtros e propriedades exibidas, podendo mostrar recortes distintos do conjunto de informações. A troca de visualização não exige copiar as tarefas para outra estrutura. Quando o usuário altera a situação de uma tarefa pelo quadro, por exemplo, modifica o valor da propriedade correspondente, que também pode ser apresentado na tabela. Com isso, as páginas permanecem organizadas em uma estrutura compartilhada, enquanto suas informações podem ser consultadas por diferentes perspectivas, respeitando as permissões de acesso.
 
 Essa capacidade caracteriza o artefato como uma plataforma configurável de composição de soluções. O mesmo núcleo de páginas, propriedades, vínculos e visualizações pode apoiar a gestão de tarefas, a documentação de projetos, o planejamento de atividades e a organização de bases de conhecimento. A ideia de reunir diferentes sistemas é explorada, no escopo do artefato, pela composição desses contextos funcionais sobre uma estrutura compartilhada, cuja apresentação pode ser adaptada às necessidades de cada equipe.
 
@@ -163,9 +154,9 @@ A infraestrutura lógica e física do projeto é denominada ATOM, cujo propósit
 
 Os dados e a organização lógica da ATOM são fundamentados no PageTree, um modelo hierárquico recursivo de representação da informação. Nesse modelo, cada unidade de conteúdo manipulada pela aplicação é representada como uma página, capaz de reunir conteúdo do editor de texto, propriedades e outras páginas, formando uma árvore homogênea de composição. Dessa forma, projetos, tarefas, documentações e demais estruturas compartilham o mesmo modelo lógico, diferenciando-se pelo conteúdo, pelas propriedades e pelos relacionamentos estabelecidos na hierarquia.
 
-A escolha de SQLite/rqlite permite combinar persistência relacional, execução de operações SQL e coordenação por Raft. Essa decisão não estabelece superioridade sobre bancos NoSQL, categoria que reúne implementações com diferentes garantias transacionais e modelos de consistência. Flexibilidade de esquema, suporte a transações e comportamento sob partições devem ser avaliados em cada sistema, e não deduzidos apenas de sua classificação como relacional ou NoSQL.
+A representação de dados com estruturas variáveis é uma característica frequentemente associada a bancos NoSQL, especialmente aos orientados a documentos. O MongoDB, por exemplo, permite armazenar documentos com diferentes conjuntos de campos em uma mesma coleção, oferecendo flexibilidade para adaptar a estrutura dos dados às necessidades da aplicação. Em seus conjuntos de réplicas, as alterações são registradas em um log de operações denominado \textit{oplog}, cujas entradas são copiadas e aplicadas pelos nós secundários de forma assíncrona.
 
-Para mitigar o dilema da rigidez relacional e permitir a definição de propriedades dinâmicas sem alterar o esquema físico a cada novo atributo, a ATOM implementa o padrão PageTree em conjunto com o modelo \textit{Entity-Attribute-Value} (EAV).
+Na ATOM, a escolha por SQLite, distribuído pelo rqlite, segue outra abordagem: as alterações são registradas como comandos SQL no log do Raft e aplicadas pelos nós conforme a sequência estabelecida pelo protocolo de consenso \cite{RqliteApi,Ongaro2014}. Essa decisão não pressupõe superioridade do modelo relacional sobre o NoSQL, mas representa uma escolha de persistência e coordenação alinhada aos objetivos da arquitetura. A flexibilidade necessária à aplicação é tratada em outra camada: a PageTree, associada ao modelo \textit{Entity-Attribute-Value} (EAV), permite definir propriedades variáveis para as entidades sem exigir a alteração do esquema relacional a cada novo atributo.
 
 A Tabela~\ref{tab:comparativo_tecnico} sintetiza as escolhas da ATOM e seus limites. Trata-se de uma análise conceitual da proposta, sem comparação de desempenho ou classificação uniforme de alternativas NoSQL.
 
@@ -222,22 +213,18 @@ A proposta busca aproveitar computadores ou servidores já disponíveis, sem exi
 
 Não se fixa aqui uma quantidade mínima de memória ou processador, pois esse limite exigiria medições por carga de trabalho. O requisito mínimo apresentado é funcional e de implantação, não um resultado de dimensionamento de capacidade. Para tolerar uma falha de hospedeiro, são necessários três nós votantes em domínios de falha distintos, conforme a Equação~\ref{eq:nos-minimos}. Três contêineres em um único computador são úteis para testar o protocolo, mas não protegem contra a perda desse computador.
 
-\subsection{Integração da aplicação com o rqlite}
+\subsection{Integração da aplicação com o rqlite em rede local}
 \label{sec:integracao-rqlite}
 
 A comunicação entre a camada de aplicação e o banco é apoiada pelo pacote autoral \texttt{@cubs/rqlite-client}, publicado no registro npm em \url{https://www.npmjs.com/package/@cubs/rqlite-client}. O pacote oferece cliente tipado para rqlite, definição declarativa de esquemas e migrações \cite{CubsRqliteClient}. Seu papel é organizar o acesso aos dados pela aplicação; o consenso e a replicação continuam sendo responsabilidades dos nós rqlite. Essa separação permite evoluir o código da aplicação sem reimplementar o protocolo Raft no cliente.
 
 Na versão 1.1.0 inspecionada, o transporte do cliente utiliza o nível \texttt{strong} por padrão nas chamadas de consulta e ao endpoint unificado, permitindo especificar outro nível na operação em lote. Esse padrão do cliente difere do nível \texttt{weak} adotado pela API rqlite quando a chamada não informa o nível de consistência \cite{CubsRqliteClient,RqliteReadConsistency}. Essa característica de implementação não equivale a uma validação de todos os fluxos da aplicação nem implica leitura local disponível em um campus isolado.
 
-\subsection{Testes em rede local}
-
 Durante o desenvolvimento, foram realizados testes em uma rede local, chamada de LAN, sigla de \textit{Local Area Network}. Nesses testes, outros dispositivos conectados à mesma rede, como um celular, acessavam a interface disponibilizada pelo computador de desenvolvimento. A interface encaminhava as solicitações e as conexões de atualização em tempo real ao backend, sem que esses dispositivos precisassem acessar diretamente o rqlite.
-
-O objetivo era verificar se a aplicação podia ser utilizada por mais de um dispositivo, com navegação, comunicação com a API e atualização dos dados na interface. O procedimento está registrado no roteiro \texttt{docs/TESTE\_LAN.md} do backend.
 
 Para verificar a replicação Raft, foram necessários ensaios específicos com os nós do banco. Neles, a análise considera quais nós participam do cluster, qual exerce a liderança, até onde os dados foram replicados e como o serviço se recupera após uma interrupção controlada. Os testes com três nós são detalhados na seção de cenários de teste e simulação de resiliência.
 
-\subsection{Simulação dos centros de dados dos campi}
+\subsection{Simulação dos nós geolocalizados nos campi}
 \label{sec:simulacao-campi}
 
 Para organizar a evolução do laboratório para um ambiente entre hospedeiros, foram definidos três participantes com as identidades \texttt{ifc-videira}, \texttt{ifc-blumenau} e \texttt{ifc-riodosul}. Esses nomes representam unidades experimentais associadas aos campi, e não comprovam, por si só, instalação nos centros de dados físicos da instituição. Cada participante representa um ponto de execução completo: interface, API e membro local do banco distribuído. O papel de líder é eleito pelo Raft e não fica permanentemente atribuído a Blumenau ou a qualquer outra unidade.
@@ -299,7 +286,7 @@ Na recuperação pelo log, o líder envia as entradas faltantes e o seguidor apl
 
 Para uma interrupção temporária com armazenamento preservado, o encaminhamento inicial é recuperar a execução do mesmo participante e acompanhar sua atualização. A documentação do rqlite prevê o reinício de um processo que falhou e a obtenção das alterações ocorridas durante sua ausência \cite{RqliteGuidelines}. No ambiente proposto, recomenda-se preservar a identidade e o volume do nó, verificar seus endereços e credenciais e observar o estado de sincronização antes de considerar encerrada a recuperação.
 
-O remanejamento é tratado aqui como a transferência planejada da função de um participante para outro hospedeiro, quando a máquina original não pode retornar. Isso não corresponde à migração automática do contêiner nem à simples publicação de outro domínio. A substituição envolve identidade, associação ao cluster, armazenamento e conectividade. A remoção de um membro depende de uma liderança operacional; a perda de quórum não pode ser resolvida como uma remoção ordinária de participantes \cite{RqliteGuidelines}.
+A reconfiguração é tratada aqui como a transferência planejada da função de um participante para outro hospedeiro, quando a máquina original não pode retornar. Isso não corresponde à migração automática do contêiner nem à simples publicação de outro domínio. A substituição envolve identidade, associação ao cluster, armazenamento e conectividade. A remoção de um membro depende de uma liderança operacional; a perda de quórum não pode ser resolvida como uma remoção ordinária de participantes \cite{RqliteGuidelines}.
 
 Como procedimento a avaliar, propõe-se preparar o substituto, verificar sua comunicação privada, sincronizá-lo e somente então concluir a alteração de sua participação. O ingresso inicial sem voto permite separar a transferência do estado da mudança dos participantes que contam para a maioria, conforme discutido por \textcite{Ongaro2014}. As operações específicas devem respeitar a versão instalada e os procedimentos de associação documentados, evitando pressupor que todas as versões ofereçam a mesma operação de alteração de papel.
 
@@ -331,21 +318,13 @@ No perfil de publicação por campus descrito neste trabalho, o proxy encaminha 
 
 Na versão 1.1.0 do cliente \texttt{@cubs/rqlite-client} inspecionada no projeto, o transporte usa um tempo limite padrão de 30 segundos, sem que esse valor represente um compromisso de tempo de resposta do sistema completo. No caminho de envio de operações, a biblioteca pode sinalizar \texttt{COMMIT\_UNKNOWN} quando não consegue determinar o resultado de uma escrita. Nesse caminho, não repete automaticamente a operação; as tentativas de verificação de prontidão existentes na biblioteca têm outra finalidade \cite{CubsRqliteClient}.
 
-O resultado incerto merece atenção: uma operação pode ter sido confirmada antes de a resposta se perder. O encerramento da espera do cliente não demonstra que a escrita foi desfeita. Reenviá-la sem verificar seu efeito pode produzir duplicação ou repetir uma alteração. A orientação de \textcite{HttpSemantics2022} sobre repetição automática distingue operações idempotentes, cuja repetição mantém o efeito pretendido, das demais. Para a evolução do artefato, propõe-se estudar identificadores de operação e verificações transacionais de repetição, além de consultar o estado antes de reenviar uma escrita de resultado incerto.
+O resultado incerto merece atenção: uma operação pode ter sido confirmada antes de a resposta se perder. O encerramento da espera do cliente não demonstra que a escrita foi desfeita. Reenviá-la sem verificar seu efeito pode produzir duplicação ou repetir uma alteração. A orientação de \textcite{HttpSemantics2022} sobre repetição automática distingue operações idempotentes, cuja repetição mantém o efeito pretendido, das demais.
 
-Durante uma interrupção, solicitações podem acumular-se enquanto esperam conexão, processamento ou resposta. Esse acúmulo é tratado aqui como requisições pendentes, sem pressupor uma pilha com ordem de processamento específica. Também não equivale ao log confirmado do Raft. Para os próximos ensaios, propõe-se avaliar limites de concorrência e de espera e uma política explícita de rejeição temporária. O controle de admissão, também chamado de contrapressão, procura evitar que novas solicitações ultrapassem a capacidade de atendimento durante a recuperação.
+Durante uma interrupção, solicitações podem acumular-se enquanto esperam conexão, processamento ou resposta. Esse acúmulo é tratado aqui como requisições pendentes, sem pressupor uma pilha com ordem de processamento específica. Também não equivale ao log confirmado do Raft. Para os próximos ensaios, propõe-se avaliar limites de concorrência e de espera e uma política explícita de rejeição temporária.
 
 O rqlite dispõe de um modo opcional de escritas enfileiradas, denominado \textit{Queued Writes}. Ele requer ativação específica na chamada, e a confirmação de recebimento na fila não equivale à confirmação da operação pelo consenso. A documentação também distingue os riscos de perda antes da persistência e de falha posterior na execução \cite{RqliteQueuedWrites}. O caminho de transporte inspecionado não habilita esse modo; portanto, não se pressupõe que as solicitações da aplicação fiquem automaticamente guardadas para execução após o retorno do nó.
 
 Como estratégia a investigar, propõem-se tentativas limitadas, com intervalos crescentes e variação aleatória, respeitando a segurança de repetição de cada operação. Também poderá ser avaliada a suspensão temporária de novas tentativas a um destino persistentemente indisponível, com verificações controladas de retorno. Essas medidas são propostas para avaliação, sem representar mecanismos já validados no artefato. A resposta ao usuário deverá distinguir espera, indisponibilidade e resultado de escrita ainda não determinado.
-
-\subsection{Ensaios adicionais de recuperação}
-
-Os testes descritos anteriormente não incluem uma medição de transferência de snapshots após isolamento prolongado sob banda controlada. Para complementar essa limitação, propõem-se dois cenários comparáveis: retorno de um seguidor enquanto as entradas necessárias ainda estão retidas e retorno após a compactação dessas entradas. O segundo cenário deverá confirmar pelos registros do serviço se ocorreu instalação de snapshot, em vez de inferi-la apenas pelo tempo de ausência.
-
-Sugere-se variar o tamanho da base, a carga de escrita, a duração do isolamento, a banda e a latência. Os registros devem distinguir detecção da falha, eventual eleição, transmissão do estado, instalação, atualização pelo log e retomada das operações da aplicação. Também se propõe acompanhar o volume transferido, o uso de CPU e disco, o atraso do índice aplicado e a latência percebida pelos usuários dos nós que permaneceram disponíveis. Uma verificação do conteúdo final deverá complementar esses indicadores. Os mesmos cenários poderão integrar o projeto de referência usado pela Fábrica de Software, permitindo comparar a recuperação em diferentes aplicações.
-
-Para avaliar o comportamento das requisições, propõe-se interromper o nó acessado enquanto recebe uma carga controlada e registrar solicitações pendentes, falhas de conexão, tempos de espera e resultados incertos. A verificação dos dados deverá identificar operações confirmadas e eventuais repetições. Os ensaios também deverão observar o efeito de eleições sucessivas e comparar o retorno do mesmo destino com o acesso por uma unidade disponível. Esses resultados ainda precisam ser coletados; não são inferidos dos testes de publicação já documentados.
 
 \section{PROCESSOS DE USO E COORDENAÇÃO ENTRE CAMPI}
 \label{sec:processos-bpm}

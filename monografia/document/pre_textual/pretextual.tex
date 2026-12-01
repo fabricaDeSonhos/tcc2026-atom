@@ -16,9 +16,16 @@
 	\centering
 	\textbf{\MakeTextUppercase{\imprimirautor}}\\%
 	\vspace{36pt}		
-	\textbf{\MakeTextUppercase{\imprimirtitulo}}%
-    \newline%
-	\ifnotempty{\textbf{\MakeTextUppercase{\imprimirsubtitulo}}}{~\textbf{\MakeTextUppercase{\imprimirsubtitulo}}}\\%
+	
+	% Correção de espaçamento de titulo
+	%\textbf{\MakeTextUppercase{\imprimirtitulo}}%
+    % \newline%
+	% \ifnotempty{\textbf{\MakeTextUppercase{\imprimirsubtitulo}}}{~\textbf{\MakeTextUppercase{\imprimirsubtitulo}}}\\%
+	\textbf{%
+		\MakeTextUppercase{\imprimirtitulo}%
+		\ifnotempty{\imprimirsubtitulo}{:~\MakeTextUppercase{\imprimirsubtitulo}}%
+	}\par%
+	
 	%		\vspace*{31.5pt}%3\baselineskip
 	\vspace*{\baselineskip}
 	\vspace*{\baselineskip}
