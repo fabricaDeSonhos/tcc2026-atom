@@ -447,13 +447,49 @@ A avaliação abrange **ensaios locais e verificações de acesso documentados**
 
 <!-- _class: raft-math -->
 
-# Quórum no Raft
+# Definições
 
-Um **cluster** é um grupo de nós que mantêm cópias do banco de dados.
+**Cluster** é o conjunto de máquinas (nós) que executam o rqlite e mantêm réplicas do mesmo banco de dados.
 
-**Quórum** é o mínimo de nós que precisam concordar para salvar dados. No Raft, é mais da metade.
+**Quórum** é a maioria dos nós votantes que precisa estar disponível para o Raft confirmar uma escrita. Um nó sozinho não consegue confirmá-la. [17]
 
-Em um cluster de **3 nós**, bastam **2** para salvar dados. Por isso, o cluster aguenta **1 falha**. [17]
+---
+
+<!-- _class: raft-math -->
+
+# Nós vivos e maioria
+
+<div class="math-columns">
+
+<div>
+
+## Nós que continuam ativos
+
+**N** = total de nós votantes no cluster
+
+**F** = nós que falharam
+
+**N − F** = nós que continuam ativos
+
+</div>
+
+<div>
+
+## Maioria necessária
+
+Quórum exige mais da metade dos nós do cluster:
+
+$$
+N - F > \frac{N}{2}
+$$
+
+Os nós ativos também precisam se comunicar entre si.
+
+</div>
+
+</div>
+
+[17]
 
 ---
 
@@ -461,41 +497,60 @@ Em um cluster de **3 nós**, bastam **2** para salvar dados. Por isso, o cluster
 
 # Dimensionamento do cluster
 
-<div class="math-columns">
-
-<div>
-
-## Número mínimo de nós
-
-$$
-\text{Nós mínimos} = 2 \times \text{Falhas} + 1
-$$
-
-**Simplificando:**
-
 $$
 N = 2F + 1
 $$
 
+<div class="math-columns">
+
+<div>
+
+## Nós necessários (F = 1)
+
+$$
+N = 2F + 1
+$$
+$$
+N = 2(1) + 1
+$$
+$$
+N = 3
+$$
+
+**Resumida:** N = 2(1) + 1 = 3
+
 </div>
 
 <div>
 
-## Limite de falhas
+## Falhas suportadas (N = 3)
 
 $$
-\text{Falhas} = \left\lfloor \frac{\text{Nós} - 1}{2} \right\rfloor
+3 = 2F + 1
+$$
+$$
+3 - 1 = 2F
+$$
+$$
+F = \frac{3 - 1}{2}
+$$
+$$
+F = 1
 $$
 
-**Simplificando:**
-
-$$
-F = \left\lfloor \frac{N - 1}{2} \right\rfloor
-$$
+**Resumida:** F = (3 - 1) / 2 = 1
 
 </div>
 
 </div>
+
+[17]
+
+<!--
+- A condição de maioria é: depois das falhas, os nós vivos precisam ser mais da metade do total do cluster (N - F > N/2). O Raft requer que essa maioria esteja disponível e consiga se comunicar.
+- Para tolerar F falhas, precisam sobreviver F + 1 nós. Somando os F que falham e os F + 1 que ficam, chegamos a N = 2F + 1. O +1 assegura que os sobreviventes formem maioria.
+- Para encontrar F a partir de N, subtraímos 1 e dividimos por 2. Quando N é par, usamos o inteiro abaixo: F = floor((N - 1) / 2).
+-->
 
 ---
 
@@ -583,49 +638,41 @@ flowchart TB
 
 ---
 
-# Extensibilidade do artefato
-## Plano para a Fábrica de Software
+<!-- _class: with-source -->
 
-- **Base reutilizável:** usar o rqlite como persistência SQL replicada para novos módulos e projetos da Fábrica.
-- **EAV (Entidade–Atributo–Valor):** definir campos por metadados, sem criar uma coluna SQL para cada atributo.
-- **Relações complexas:** vincular projetos, tarefas e pessoas com tabelas associativas, chaves e consultas SQL. [16]
-- **Evolução controlada:** validar tipos e contexto multi-tenant no backend, com índices e testes das consultas.
+# Segurança em camadas
 
-<!-- Fontes: proposta EAV e PageTree em TCC/document/capitulos/cap_6.tex; https://sqlite.org/foreignkeys.html; https://rqlite.io/docs/features/. EAV e as regras de domínio pertencem ao modelo da aplicação; rqlite fornece persistência e replicação. Relações N:N usam tabelas associativas, e a imposição de chaves estrangeiras deve ser habilitada em todos os nós. Novos atributos não exigem uma coluna por atributo, mas alterações do modelo base ainda podem exigir migrações. -->
+**O stack atende aos mesmos objetivos de proteção com controles em camadas diferentes.**
 
----
+| Controle | Bancos relacionais comuns | ATOM + rqlite |
+| --- | --- | --- |
+| **Privilégios** | MySQL e PostgreSQL aplicam `GRANT` e `REVOKE` por objeto. [19, 20] | rqlite limita operações da API (`query`, `execute`); o backend autoriza por workspace, página e ação. [15] |
+| **Tráfego** | TLS protege as conexões entre componentes. | rqlite permite HTTPS na API e TLS entre nós; mTLS é opcional e precisa ser habilitado. [15] |
 
-# Proteção de dados
-## TLS e LGPD
+<!-- _footer: LGPD = Lei Geral de Proteção de Dados Pessoais (Lei 13.709/2018), art. 46: medidas de segurança da concepção à execução. [18] -->
 
-O rqlite oferece **criptografia em trânsito** na API (HTTPS) e entre os nós. Com mTLS habilitado, ambos os lados validam os certificados no handshake. [15]
-
-A leitura direta do SQLite passa pelas **permissões do sistema operacional**. A criptografia em repouso fica a cargo da infraestrutura que protege volumes e backups. [21]
-
-O ATOM prevê medidas técnicas e administrativas desde a concepção, conforme o **art. 46 da LGPD**. [18]
-
-<!-- A leitura direta deve usar modo somente leitura. As alterações devem passar pela API. O mTLS pode ser configurado na API e entre os nós. -->
+<!-- Fontes: https://rqlite.io/docs/guides/security/; https://dev.mysql.com/doc/refman/8.4/en/grant.html; https://www.postgresql.org/docs/current/ddl-priv.html; Lei nº 13.709/2018, art. 46. MySQL/PostgreSQL têm privilégios nativos por objeto; rqlite usa permissões por operação da API, complementadas pela autorização contextual do backend ATOM. Não afirmar equivalência de granularidade nem conformidade automática com a LGPD. -->
 
 ---
 
-# Controle de acesso
-## Plano de autorização e menor privilégio
+# Sistemas internos no Cub’s
 
-| Camada | Controle de permissões |
+PageTree e propriedades flexíveis compartilham a base; cada sistema define dados e fluxos próprios.
+
+| Aplicação possível | Composição no Cub’s |
 | --- | --- |
-| **Backend do ATOM** | Perfis e autorizações por workspace, página e ação. |
-| **rqlite** | Permissões por conta na API (`query` e `execute`). [15] |
-| **MySQL / PostgreSQL** | Privilégios SQL por objeto, com `GRANT` e `REVOKE`. [19, 20] |
+| **Reserva de salas e horários com professores** | Páginas de salas, docentes e horários; formulário multiusuário; aprovação com e-mail; calendário de reservas. |
+| **Solicitações e tarefas internas** | Formulários multiusuário; fluxo e e-mail por processo; Kanban por estado e calendário por prazo. |
 
-O rqlite permite contas de <mark>somente leitura</mark>. O backend do ATOM restringe os dados visíveis a cada usuário. [15]
+**Módulos próprios sobre uma base compartilhada: um sistema de sistemas.**
 
-<!-- Fontes: https://rqlite.io/docs/guides/security/; https://dev.mysql.com/doc/refman/8.4/en/grant.html; https://www.postgresql.org/docs/current/ddl-priv.html; https://sqlite.org/omitted.html. O objetivo de controle de acesso é comum, mas os mecanismos são distintos. SQLite não implementa GRANT/REVOKE; as permissões HTTP do rqlite não restringem por workspace ou página. A proposta exige autorização no backend, credenciais técnicas separadas e registro de operações relevantes. -->
+<!-- Cenários de reserva são possibilidades de aplicação, não funcionalidades de reserva já implementadas. A monografia descreve páginas, propriedades, formulários e visualizações como base do artefato. Fluxos com e-mail podem ser configurados conforme cada sistema interno. -->
 
 ---
 
 <!-- _class: conclusions -->
 
-# Considerações até o momento
+# Considerações Finais
 
 - Revisão bibliográfica sistemática consolidada e fundamentação estruturada. [12]
 - Arquitetura **ATOM** definida e **PageTree** formalizado e validado conceitualmente.
