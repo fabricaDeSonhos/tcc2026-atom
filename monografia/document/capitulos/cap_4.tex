@@ -171,6 +171,31 @@ Para mitigar esse risco, o modelo proposto busca facilitar a portabilidade dos n
 
 Na camada de aplicação, a conteinerização empacota código, dependências e ambiente de execução em imagens reproduzíveis \cite{DockerContainers}. Isso reduz divergências entre hospedeiros, mas não garante comportamento idêntico: recursos de hardware, núcleo do sistema operacional, rede, volumes e configuração continuam influenciando a execução. A migração requer verificar essas condições no destino.
 
+\section{Multi-tenancy e contexto institucional}
+\label{sec:sigaa-vinculo-tenant}
+
+Multi-tenancy organiza o acesso de diferentes contextos institucionais dentro de uma aplicação. As telas do SIGAA do IFC oferecem um exemplo familiar dessa dimensão: a interface identifica o campus associado ao vínculo em uso e apresenta os vínculos institucionais encontrados para a conta. Nas imagens, aparece um vínculo discente ativo em Blumenau e outro vínculo discente inativo em Videira.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth,keepaspectratio]{../../assets/sigaa-contexto-campus.png}
+    \par\smallskip
+    \small (a) Cabeçalho que identifica o campus do vínculo em uso.\par
+    \medskip
+    \includegraphics[width=\textwidth,keepaspectratio]{../../assets/sigaa-selecao-vinculo.png}
+    \par\smallskip
+    \small (b) Tela de seleção que apresenta os vínculos e seus estados.\par
+    \caption{Vínculos institucionais e contexto de acesso exibidos pelo SIGAA do IFC.}
+    \label{fig:sigaa-vinculos}
+    \small Fonte: Capturas de tela do autor no SIGAA do IFC (2026).
+\end{figure}
+
+As capturas documentam o que a interface apresenta: identidade, vínculos, campus e estado do vínculo. Elas não mostram como o SIGAA organiza ou armazena os dados internamente. O exemplo é usado aqui para explicar a seleção de um contexto de acesso, sem atribuir à tela evidências sobre a arquitetura de persistência do sistema.
+
+Para a ATOM, essa distinção ajuda a esboçar um contrato de leitura. A identidade informa quem está solicitando a operação; o vínculo selecionado indica o contexto institucional e o papel efetivo para aquela sessão; e o backend deve confirmar que a pessoa pode atuar nesse contexto antes de consultar os dados correspondentes ao tenant. Assim, a identidade do usuário, o vínculo e o escopo dos dados são relacionados, mas não são a mesma coisa. Essa regra é uma proposta para a ATOM, não uma descrição do funcionamento interno do SIGAA.
+
+A autorização e o escopo do tenant também são distintos da consistência da leitura. O backend define quais dados podem ser consultados no contexto autorizado; a política de leitura do rqlite define quão atualizado pode estar o resultado. Uma leitura pode respeitar o escopo do tenant e ainda depender do nível de consistência escolhido.
+
 \section{PADRÕES DE QUALIDADE E MELHORIA CONTÍNUA}
 
 A construção de arquiteturas distribuídas complexas, como a proposta neste trabalho, exige um rigoroso controle de qualidade para evitar a degradação sistêmica ao longo do tempo. Segundo Martinelli \cite{Martinelli2009}, qualidade não deve ser vista como um estágio final de inspeção, mas como uma característica intrínseca a todos os processos de concepção e execução. A padronização e a melhoria contínua são práticas que favorecem a previsibilidade operacional e o atendimento aos requisitos estabelecidos, minimizando retrabalhos e falhas em ambientes onde a consistência do dado é crítica.
@@ -194,4 +219,4 @@ Portanto, a norma oferece um vocabulário comum para relacionar decisões de pro
 
 O desenvolvimento de ferramentas voltadas para a gestão de projetos e equipes exige que a arquitetura caminhe em sincronia com os ciclos de entrega ágeis. A agilidade em sistemas complexos é mantida por meio de ciclos rápidos de inspeção e adaptação, permitindo que a qualidade seja testada de forma incremental \cite{Sutherland2014}. Fluxos de trabalho como Scrum e Kanban materializam esses ciclos ao organizar o trabalho da equipe em quadros de tarefas, nos quais o estado de cada atividade é continuamente inspecionado e ajustado. Para sustentar a colaboração e a atualização desse estado compartilhado, é necessária uma infraestrutura estável.
 
-Essa relação não é, neste trabalho, apenas teórica. Visando entregar também neste trabalho, valor quanto a software de gestão de tarefas e processos atrelados à rotina da Fábrica de Software do IFC, o Cub's, se propõe a oferecer, quadros de organização de tarefas em equipe, com dados que se articulam em diferentes ferramentas da administração de processos, como Kanban e Gráficos de Gantt, apoiados sobre a arquitetura distribuída descrita neste capítulo. Dessa forma, a integração entre a gestão ágil e os padrões da ISO/IEC 25010 orienta o desenvolvimento para conciliar a função organizacional com a análise de manutenibilidade, recuperação e continuidade em ambientes distribuídos.
+Essa relação não é, neste trabalho, apenas teórica. Visando entregar também neste trabalho, valor quanto a software de gestão de tarefas e processos atrelados à rotina da Fábrica de Software do IFC, o Cub's, se propõe a oferecer, quadros de organização de tarefas em equipe, com dados que se articulam em diferentes ferramentas da administração de processos, como Kanban e Gráficos de Gantt, apoiados sobre a arquitetura distribuída descrita neste capítulo.

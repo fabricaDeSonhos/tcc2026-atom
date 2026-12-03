@@ -11,14 +11,11 @@ A apresentação inicia pela justificativa do artefato e por seu modelo de pági
 
 O Cub's foi desenvolvido como prova de conceito para materializar e avaliar a arquitetura ATOM em uma aplicação com uso institucional reconhecível. A organização de projetos, tarefas e documentação produz operações de leitura, escrita, compartilhamento e alteração de contexto que permitem exercitar a persistência distribuída em situações concretas. Assim, o artefato aproxima a discussão sobre consenso e tolerância a falhas das necessidades de colaboração de uma fábrica de software.
 
-É necessário distinguir a organização lógica dos usuários da distribuição física dos serviços. A possibilidade de um aluno ou professor alternar seu vínculo entre unidades, como ocorre na opção de alteração de vínculo do SIGAA, ilustra a mudança de contexto de acesso. Esse comportamento ajuda a compreender a separação lógica dos espaços institucionais, mas a interface de seleção de vínculo, isoladamente, não demonstra que cada campus possua um servidor autônomo ou uma réplica local do banco. Uma aplicação pode oferecer múltiplos contextos de uso e continuar apoiada em uma infraestrutura centralizada.
+É necessário distinguir a organização lógica dos usuários da distribuição física dos serviços. A seleção de contexto por vínculo, ilustrada pelo SIGAA na Seção~\ref{sec:sigaa-vinculo-tenant}, ajuda a compreender essa dimensão lógica, mas não demonstra a existência de servidores ou réplicas locais por campus. Na ATOM, essa distribuição é uma decisão arquitetural própria.
 
 No artefato desenvolvido, organizações, workspaces e permissões tratam dessa dimensão lógica, enquanto os nós rqlite e o consenso Raft tratam da dimensão física de replicação. Um workspace não corresponde a um processo ou banco exclusivo: os dados dos contextos compartilham a base replicada, e a API verifica a autorização de cada operação. A implantação de um nó por campus busca distribuir a execução e a persistência sem confundir essa distribuição com a simples troca de vínculo do usuário.
 
 A área pessoal complementa os contextos organizacionais, permitindo iniciar a organização de conteúdo fora de uma organização. O mesmo modelo de páginas atende tanto ao trabalho pessoal quanto ao compartilhamento institucional. Essa organização torna o artefato adequado à demonstração de composição recursiva, associação de usuários a diferentes escopos e continuidade condicionada ao quórum, sem exigir que o artefato substitua as funções acadêmicas do SIGAA.
-
-% Imagens do SIGAA serão inseridas aqui após o fornecimento pelo autor.
-% Usar figure, caption, label, includegraphics e fonte, como nas demais figuras.
 
 \section{DESCRIÇÃO DA FERRAMENTA}
 

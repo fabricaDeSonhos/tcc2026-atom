@@ -2,6 +2,8 @@
 \pagestyle{myheadings}
 \markright{}
 
+\section{Classificação da pesquisa}
+
 Este capítulo descreve o processo metodológico adotado, classificando a pesquisa quanto à sua natureza, objetivos e procedimentos técnicos, conforme a taxonomia de \textcite{Wazlawick2021}:
 
 \begin{itemize}
@@ -10,7 +12,17 @@ Este capítulo descreve o processo metodológico adotado, classificando a pesqui
     \item \textbf{Quanto aos procedimentos:} Utiliza-se a pesquisa bibliográfica para fundamentação teórica sobre o Teorema CAP e algoritmos de consenso, aliada ao procedimento experimental, no qual se observam qualitativamente comportamentos de liderança, quórum e retomada do serviço em um cluster rqlite local, complementados por verificações funcionais da aplicação.
 \end{itemize}
 
+Quanto ao delineamento, adota-se um estudo de caso para examinar em profundidade a concepção e a avaliação inicial da ATOM no contexto delimitado da Fábrica de Software do IFC Campus Blumenau. Marconi e Lakatos descrevem o estudo de caso como o exame aprofundado de um caso ou grupo específico e delimitam suas conclusões ao caso estudado \parencite[p. 304]{MarconiLakatos2022}. O delineamento articula-se aos procedimentos bibliográfico e experimental descritos acima; não equivale a uma avaliação de impacto institucional ou a uma comparação de desempenho entre arquiteturas.
+
 A avaliação técnica abrangeu acesso funcional em LAN, ensaios de consenso e falha com três nós rqlite em laboratório e verificações de publicação externa. O capítulo de desenvolvimento detalha os procedimentos e os recursos de portabilidade utilizados.
+
+\section{Caracterização do objeto e do local de estudo}
+
+O caso é delimitado ao desenvolvimento e à avaliação inicial da arquitetura ATOM e de sua prova de conceito, o Cub's, tendo como contexto institucional a Fábrica de Software do Instituto Federal Catarinense (IFC), Campus Blumenau. O catálogo de extensão do IFC de 2025 caracteriza a iniciativa como projeto da área de Tecnologia e Produção, voltado a estudantes de informática dos níveis médio e superior e a empresas da região. Naquele ano, o projeto registrava a participação de um docente e seis estudantes e desenvolvia um sistema de reserva de ambientes para o campus \cite{IFCFabricaSoftware2025}. Essa descrição situa o caso no período documentado, sem pressupor que a composição ou o projeto permaneçam iguais em outros anos. O estudo não pretende descrever toda a estrutura administrativa do IFC nem avaliar os resultados institucionais de outras equipes.
+
+A seleção do caso ocorreu por conveniência e acesso ao contexto de desenvolvimento: o projeto foi concebido para responder a demandas relacionadas à Fábrica de Software e o autor participou diretamente da construção do artefato. Essa escolha delimita a análise a um contexto conhecido e não representa amostragem de unidades do IFC nem permite generalizar os resultados para outros campi ou instituições.
+
+Do ponto de vista técnico e operacional, o objeto compreende a arquitetura distribuída ATOM, o Cub's como aplicação de prova de conceito e um ambiente experimental local com três nós votantes rqlite. A aplicação organiza informações em páginas e propriedades, com recursos de gestão e colaboração descritos no capítulo de desenvolvimento. Os ensaios observam o acesso funcional em LAN, a coordenação do cluster diante de falhas e as verificações de publicação externa. A topologia multicampi é documentada como proposta e cenário de configuração; não se apresenta como implantação integrada nos centros de dados físicos dos três campi.
 
 \section{Delimitação do Projeto (Não-Objetivos)}
 
