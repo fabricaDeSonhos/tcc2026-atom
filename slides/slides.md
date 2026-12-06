@@ -154,19 +154,32 @@ style: |
     stroke-width: 1.5px !important;
   }
 
-  section.raft-math {
-    background: #fff;
-    text-align: center;
-  }
-  section.raft-math > p { max-width: 35em; margin-inline: auto; }
+  /* Slides de quórum e dimensionamento: mesmo fundo e alinhamento do restante */
   section.raft-math .math-columns {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px;
-    margin-top: 28px;
+    gap: 32px;
+    margin-top: 20px;
   }
-  section.raft-math .math-columns h2 { font-size: 1rem; margin: 0; }
-  section.raft-math .math-columns p { margin-bottom: 0; }
+  section.raft-math .math-columns > div,
+  section.raft-math .math-main {
+    background: rgba(255, 255, 255, 0.7);
+    border-radius: 16px;
+    padding: 16px 24px;
+    box-shadow: 0 6px 18px rgba(116, 10, 255, 0.10);
+  }
+  section.raft-math .math-main {
+    border-left: 6px solid var(--primary);
+    border-radius: 0 16px 16px 0;
+    padding: 4px 24px;
+  }
+  section.raft-math .math-columns h2 { font-size: 1rem; margin: 0 0 0.4em; }
+  section.raft-math .math-columns p { margin: 0.3em 0 0; }
+  section.raft-math .katex-display { margin: 0.25em 0; }
+  section.raft-math .math-ref {
+    margin: 0.9em 0 0;
+    font-size: 0.75rem;
+  }
 
   section.overview .columns {
     display: grid;
@@ -194,6 +207,18 @@ style: |
 
   section.overview .columns li { margin: 0; }
   section.overview .columns li + li { margin-top: 0.2em; }
+
+  /* Variante para colunas com itens longos (slide Desenvolvimento) */
+  section.overview.dense > h1 { margin-bottom: 0.2em; }
+  section.overview.dense .columns ul {
+    font-size: 0.76rem;
+    line-height: 1.4;
+  }
+  section.overview.dense .columns li {
+    text-align: left;
+    hyphens: none;
+  }
+  section.overview.dense .columns li + li { margin-top: 0.4em; }
 
   section.architecture-c4 > h1 {
     position: absolute;
@@ -264,6 +289,31 @@ style: |
     bottom: 51px;
   }
 
+  /* Figura do protocolo Raft em destaque (mesma da monografia) */
+  section.raft-protocol > h1 {
+    position: absolute;
+    top: 36px;
+    left: 80px;
+    right: 80px;
+    margin: 0;
+    font-size: 1.45rem;
+  }
+
+  section.raft-protocol .diagram-projector { inset: 104px 80px 70px; }
+
+  section.raft-protocol .raft-protocol-img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    background: #fff;
+    padding: 14px;
+    border: 3px solid var(--primary);
+    border-radius: 16px;
+    box-shadow: 0 10px 28px rgba(116, 10, 255, 0.22);
+    box-sizing: border-box;
+  }
+
   section.raft-consensus > h1 {
     position: absolute;
     top: 64px;
@@ -310,6 +360,94 @@ style: |
     font-size: 0.9rem;
   }
 
+  /* Um workspace por campus: mesmo diagrama em três colunas */
+  section.workspace-campi > h1 {
+    position: absolute;
+    top: 48px;
+    left: 80px;
+    margin: 0;
+  }
+
+  section.workspace-campi .campi-columns {
+    position: absolute;
+    inset: 136px 48px 112px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px;
+  }
+
+  section.workspace-campi .campi-columns > div { min-height: 0; }
+
+  section.workspace-campi .diagram-projector {
+    position: static;
+    height: 100% !important;
+  }
+
+  section.workspace-campi .diagram-caption {
+    position: absolute;
+    bottom: 48px;
+    left: 80px;
+    right: 80px;
+    margin: 0;
+    text-align: center;
+    font-size: 0.9rem;
+  }
+
+  /* Tabela de sistemas internos: título e texto compactos */
+  section.systems-table > h1 { font-size: 1.55rem; margin-bottom: 0.5em; }
+  section.systems-table table { font-size: 0.72rem; }
+  section.systems-table th,
+  section.systems-table td { padding: 0.45em 0.8em; }
+
+  /* Citação em destaque na Justificativa */
+  section.justificativa blockquote {
+    margin: 1em 0 0;
+    padding: 0.7em 1em;
+    border-left: 6px solid var(--primary);
+    border-radius: 0 12px 12px 0;
+    background: rgba(255, 255, 255, 0.7);
+    font-size: 0.95em;
+    font-style: italic;
+  }
+
+  /* Paralelo com os vínculos do SIGAA */
+  section.sigaa-parallel > h1 {
+    position: absolute;
+    top: 40px;
+    left: 80px;
+    right: 80px;
+    margin: 0;
+  }
+  section.sigaa-parallel .sigaa-grid {
+    position: absolute;
+    inset: 130px 80px 80px;
+    display: grid;
+    grid-template-columns: 1.6fr 1fr;
+    gap: 32px;
+    align-items: center;
+  }
+  section.sigaa-parallel .shot { margin: 0; }
+  section.sigaa-parallel .shot img {
+    display: block;
+    width: 100%;
+    border: 3px solid var(--primary);
+    border-radius: 12px;
+    box-shadow: 0 10px 28px rgba(116, 10, 255, 0.22);
+    background: #fff;
+  }
+  section.sigaa-parallel .shot figcaption {
+    margin-top: 0.5em;
+    font-size: 0.6rem;
+    text-align: center;
+  }
+  section.sigaa-parallel .sigaa-side ul {
+    margin: 1.2em 0 0;
+    padding-left: 1.1em;
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+  section.sigaa-parallel .sigaa-side li + li { margin-top: 0.5em; }
+
   section.references { font-size: 20px; }
   section.references h1 { font-size: 58px; }
   section.references header { font-size: 23.2px; }
@@ -346,10 +484,10 @@ style: |
 
 # Introdução
 
-- **Contexto:** instituições de ensino dependem de sistemas digitais e serviços em nuvem. [6]
+- **Contexto:** com a digitalização, os campi organizam e gerem suas informações em sistemas digitais, e a infraestrutura digital tornou-se essencial às atividades da instituição.
 - **Problema:** a centralização cria pontos únicos de falha e dependência de conectividade. [2]
 - **Desafio:** manter a integridade dos dados e a continuidade dos serviços em ambientes multicampi.
-- **Proposta:** a arquitetura **ATOM**, com Raft e rqlite, aplicada ao **Cub's** como prova de conceito. [1, 8]
+- **Proposta:** a arquitetura **ATOM**, com Raft e rqlite, aplicada ao **Cub's** como prova de conceito. [1, 5]
 
 <!-- Fontes: Slides___Cub_s.pdf, slide 3; TCC/document/capitulos/cap_1.tex. A sigla da arquitetura foi padronizada para ATOM conforme solicitado. -->
 
@@ -372,17 +510,21 @@ A avaliação abrange **ensaios locais e verificações de acesso documentados**
 
 ---
 
+<!-- _class: justificativa -->
+
 # Justificativa
 
 - A dependência de um servidor central pode interromper as atividades de vários campi.
-- A instituição precisa de <mark>controle sobre seus dados e autonomia de infraestrutura</mark>. [9]
-- A fragmentação das ferramentas de gestão dificulta a organização do trabalho na **Fábrica de Software**. [11]
+- Instituição ter poder de <mark>controle e autonomia de seus dados e infraestrutura</mark>. [6]
+- A fragmentação das ferramentas de gestão dificulta a organização do trabalho na **Fábrica de Software**. [7]
+
+> Para **Zhao et al. (2009)**, replicar os serviços é o caminho para que eles <mark>continuem disponíveis mesmo quando parte da infraestrutura falha</mark>. [9]
 
 <!-- Fontes: Slides___Cub_s.pdf, slide 6; TCC/document/capitulos/cap_3.tex. -->
 
 ---
 
-<!-- _class: overview -->
+<!-- _class: overview dense -->
 
 # Desenvolvimento
 
@@ -392,10 +534,10 @@ A avaliação abrange **ensaios locais e verificações de acesso documentados**
 ## Fundamentação
 
 <ul>
-  <li>Sis&shy;te&shy;mas dis&shy;tri&shy;bu&shy;í&shy;dos [5]</li>
+  <li>Sis&shy;te&shy;mas dis&shy;tri&shy;bu&shy;í&shy;dos [4]</li>
   <li>Te&shy;o&shy;re&shy;ma CAP [2]</li>
-  <li>Con&shy;sen&shy;so Raft [8]</li>
-  <li>Per&shy;sis&shy;tên&shy;cia na bor&shy;da [1]</li>
+  <li>Con&shy;sen&shy;so Raft [5]</li>
+  <li>Edge Com&shy;pu&shy;ting [1]</li>
   <li>Qua&shy;li&shy;da&shy;de de software [3]</li>
 </ul>
 
@@ -405,11 +547,10 @@ A avaliação abrange **ensaios locais e verificações de acesso documentados**
 ## Arquitetura ATOM
 
 <ul>
-  <li>Iso&shy;la&shy;men&shy;to por work&shy;space</li>
+  <li>Iso&shy;la&shy;men&shy;to de con&shy;tex&shy;tos por cam&shy;pi</li>
   <li>Re&shy;pli&shy;ca&shy;ção com rqlite</li>
-  <li>Mo&shy;de&shy;lo PageTree</li>
-  <li>Atri&shy;bu&shy;tos di&shy;nâ&shy;mi&shy;cos (EAV)</li>
-  <li>Por&shy;ta&shy;bi&shy;li&shy;da&shy;de [9]</li>
+  <li>PageTree (Ár&shy;vo&shy;re de Pá&shy;gi&shy;nas para múl&shy;ti&shy;plos pro&shy;je&shy;tos)</li>
+  <li>Por&shy;ta&shy;bi&shy;li&shy;da&shy;de [6]</li>
 </ul>
 
 </div>
@@ -418,11 +559,10 @@ A avaliação abrange **ensaios locais e verificações de acesso documentados**
 ## Implementação
 
 <ul>
-  <li>Pro&shy;va de con&shy;cei&shy;to: Cub's</li>
-  <li>Pá&shy;gi&shy;nas re&shy;cur&shy;si&shy;vas</li>
-  <li>Blo&shy;cos ti&shy;pa&shy;dos</li>
-  <li>Ges&shy;tão de ta&shy;re&shy;fas</li>
-  <li>Ex&shy;pe&shy;ri&shy;men&shy;tos de fa&shy;lha</li>
+  <li>Ex&shy;pe&shy;ri&shy;men&shy;tos e tes&shy;tes de fa&shy;lhas com va&shy;li&shy;da&shy;ção de quó&shy;rum</li>
+  <li>Uso de VPSs Azure e Cloud&shy;flare Tun&shy;nel para va&shy;li&shy;da&shy;ção de dis&shy;tri&shy;bui&shy;ção ge&shy;o&shy;grá&shy;fi&shy;ca</li>
+  <li>Pro&shy;va de con&shy;cei&shy;to/pro&shy;je&shy;to tem&shy;pla&shy;te da ar&shy;qui&shy;te&shy;tu&shy;ra dis&shy;tri&shy;bu&shy;í&shy;da</li>
+  <li>Fer&shy;ra&shy;men&shy;ta de ges&shy;tão de pro&shy;je&shy;tos/ta&shy;re&shy;fas para a Fá&shy;bri&shy;ca de Soft&shy;ware</li>
 </ul>
 
 </div>
@@ -449,9 +589,8 @@ A avaliação abrange **ensaios locais e verificações de acesso documentados**
 
 # Definições
 
-**Cluster** é o conjunto de máquinas (nós) que executam o rqlite e mantêm réplicas do mesmo banco de dados.
-
-**Quórum** é a maioria dos nós votantes que precisa estar disponível para o Raft confirmar uma escrita. Um nó sozinho não consegue confirmá-la. [17]
+- **Cluster** é um conjunto de máquinas ligadas. No contexto da ATOM, são os nós que executam o rqlite e mantêm as réplicas do mesmo banco de dados.
+- **Quórum** é a maioria dos nós votantes que precisa estar disponível para o Raft confirmar uma escrita. Um nó sozinho não consegue confirmá-la. [11]
 
 ---
 
@@ -489,7 +628,7 @@ Os nós ativos também precisam se comunicar entre si.
 
 </div>
 
-[17]
+<p class="math-ref">Fonte: [11]</p>
 
 ---
 
@@ -497,9 +636,13 @@ Os nós ativos também precisam se comunicar entre si.
 
 # Dimensionamento do cluster
 
+<div class="math-main">
+
 $$
 N = 2F + 1
 $$
+
+</div>
 
 <div class="math-columns">
 
@@ -544,30 +687,13 @@ $$
 
 </div>
 
-[17]
+<p class="math-ref">Fonte: [11]</p>
 
 <!--
 - A condição de maioria é: depois das falhas, os nós vivos precisam ser mais da metade do total do cluster (N - F > N/2). O Raft requer que essa maioria esteja disponível e consiga se comunicar.
 - Para tolerar F falhas, precisam sobreviver F + 1 nós. Somando os F que falham e os F + 1 que ficam, chegamos a N = 2F + 1. O +1 assegura que os sobreviventes formem maioria.
 - Para encontrar F a partir de N, subtraímos 1 e dividimos por 2. Quando N é par, usamos o inteiro abaixo: F = floor((N - 1) / 2).
 -->
-
----
-
-<!-- _class: with-source -->
-
-# Arquitetura ATOM
-## Conceitos
-
-- **Workspaces:** delimita o contexto de acesso e o isolamento lógico de cada campus.
-- **Página de entrada:** ponto de acesso à hierarquia de páginas do workspace.
-- **PageTree:** organiza páginas em uma estrutura recursiva e homogênea.
-- **Persistência:** o rqlite replica os dados por meio do consenso Raft. [1, 8]
-- **Continuidade:** as escritas dependem de <mark>quórum entre os nós do cluster</mark>; um nó isolado não confirma novas escritas.
-
-<!-- _footer: Philip O’Toole (2014) · [rqlite](https://philipotoole.com/replicating-sqlite-using-raft-consensus/) · Diego Ongaro e John Ousterhout (2014) · [Raft](https://raft.github.io/raft.pdf) -->
-
-<!-- Fontes: Slides___Cub_s.pdf, slide 8; TCC/document/capitulos/cap_1.tex, cap_4.tex e cap_6.tex. A condição de quórum substitui a afirmação de autonomia irrestrita do PDF. -->
 
 ---
 
@@ -590,20 +716,13 @@ $$
 
 ---
 
-<!-- _class: diagram-full -->
+<!-- _class: diagram-full raft-protocol with-source -->
 
-```mermaid
-flowchart TB
-    O["Proprietário"] -->|"1:N"| W["Workspace"]
-    W --> R["Página de entrada"]
-    R --> A["Página"]
-    R --> B["Página"]
-    R --> C["Página"]
-    A --> D["Página filha"]
-    A --> E["Página filha"]
-    E --> F["Página filha"]
-    F -.-> G["…"]
-```
+# Protocolo Raft
+
+<div class="diagram-projector"><img class="raft-protocol-img" src="../monografia/document/figuras/raft-protocol.png" alt="Diagrama de sequência do Raft com três nós: no mandato 1 o líder envia AppendEntries (pulsação) aos seguidores; o nó 2 detecta a falha do líder por timeout, inicia o mandato 2 com RequestVote, recebe a maioria dos votos, torna-se líder e envia nova pulsação."></div>
+
+<!-- _footer: Elaborado pelo autor (mesma figura da monografia) · Referencial: Diego Ongaro e John Ousterhout (2014) · [Raft](https://raft.github.io/raft.pdf) -->
 
 ---
 
@@ -638,6 +757,111 @@ flowchart TB
 
 ---
 
+<!-- _class: diagram-full -->
+
+```mermaid
+flowchart TB
+    O["Proprietário"] -->|"1:N"| W["Workspace"]
+    W --> R["Página de entrada"]
+    R --> A["Página"]
+    R --> B["Página"]
+    R --> C["Página"]
+    A --> D["Página filha"]
+    A --> E["Página filha"]
+    E --> F["Página filha"]
+    F -.-> G["…"]
+```
+
+---
+
+<!-- _class: diagram-full workspace-campi -->
+
+# Um workspace por campus
+
+<div class="campi-columns">
+<div>
+
+```mermaid
+flowchart TB
+    O["Proprietário"] -->|"1:N"| W["Workspace<br>Campus A"]
+    W --> R["Página de entrada"]
+    R --> A["Página"]
+    R --> B["Página"]
+    R --> C["Página"]
+    A --> D["Página filha"]
+    A --> E["Página filha"]
+    E --> F["Página filha"]
+    F -.-> G["…"]
+```
+
+</div>
+<div>
+
+```mermaid
+flowchart TB
+    O["Proprietário"] -->|"1:N"| W["Workspace<br>Campus B"]
+    W --> R["Página de entrada"]
+    R --> A["Página"]
+    R --> B["Página"]
+    R --> C["Página"]
+    A --> D["Página filha"]
+    A --> E["Página filha"]
+    E --> F["Página filha"]
+    F -.-> G["…"]
+```
+
+</div>
+<div>
+
+```mermaid
+flowchart TB
+    O["Proprietário"] -->|"1:N"| W["Workspace<br>Campus N"]
+    W --> R["Página de entrada"]
+    R --> A["Página"]
+    R --> B["Página"]
+    R --> C["Página"]
+    A --> D["Página filha"]
+    A --> E["Página filha"]
+    E --> F["Página filha"]
+    F -.-> G["…"]
+```
+
+</div>
+</div>
+
+<p class="diagram-caption">Cada campus é um <mark>workspace isolado</mark> na mesma base replicada.</p>
+
+<!-- Exemplo: replica o diagrama multi-tenant do slide anterior, com um workspace por campus (Campus N representa os demais). -->
+
+---
+
+<!-- _class: sigaa-parallel with-source -->
+
+# Paralelo: vínculos no SIGAA
+
+<div class="sigaa-grid">
+<figure class="shot">
+  <img src="../assets/sigaa-selecao-vinculo.png" alt="Tela do SIGAA do IFC para escolher o vínculo: um vínculo discente ativo em Blumenau e outro inativo em Videira.">
+  <figcaption>Seleção do vínculo para operar o sistema</figcaption>
+</figure>
+<div class="sigaa-side">
+<figure class="shot">
+  <img src="../assets/sigaa-contexto-campus.png" alt="Cabeçalho do SIGAA com o campus do vínculo em uso e o link Alterar vínculo.">
+  <figcaption>Cabeçalho com o campus do vínculo em uso</figcaption>
+</figure>
+<ul>
+  <li><strong>Vínculo</strong> &harr; <strong>workspace</strong> do campus</li>
+  <li><strong>Alterar vínculo</strong> &harr; trocar o contexto de acesso</li>
+</ul>
+</div>
+</div>
+
+<!-- _footer: Fonte: capturas de tela do autor no SIGAA do IFC (2026) · Mesma figura da monografia -->
+
+<!-- As capturas mostram o que a interface apresenta (identidade, vínculos, campus e estado). Não indicam como o SIGAA organiza ou armazena os dados internamente; o paralelo é apenas com a seleção de um contexto de acesso. -->
+
+---
+
 <!-- _class: with-source -->
 
 # Segurança em camadas
@@ -646,25 +870,24 @@ flowchart TB
 
 | Controle | Bancos relacionais comuns | ATOM + rqlite |
 | --- | --- | --- |
-| **Privilégios** | MySQL e PostgreSQL aplicam `GRANT` e `REVOKE` por objeto. [19, 20] | rqlite limita operações da API (`query`, `execute`); o backend autoriza por workspace, página e ação. [15] |
-| **Tráfego** | TLS protege as conexões entre componentes. | rqlite permite HTTPS na API e TLS entre nós; mTLS é opcional e precisa ser habilitado. [15] |
+| **Privilégios** | MySQL e PostgreSQL aplicam `GRANT` e `REVOKE` por objeto. [13, 14] | rqlite limita operações da API (`query`, `execute`); o backend autoriza por workspace, página e ação. [10] |
+| **Tráfego** | TLS protege as conexões entre componentes. | rqlite permite HTTPS na API e TLS entre nós; mTLS é opcional e precisa ser habilitado. [10] |
 
-<!-- _footer: LGPD = Lei Geral de Proteção de Dados Pessoais (Lei 13.709/2018), art. 46: medidas de segurança da concepção à execução. [18] -->
+<!-- _footer: LGPD = Lei Geral de Proteção de Dados Pessoais (Lei 13.709/2018), art. 46: medidas de segurança da concepção à execução. [12] -->
 
 <!-- Fontes: https://rqlite.io/docs/guides/security/; https://dev.mysql.com/doc/refman/8.4/en/grant.html; https://www.postgresql.org/docs/current/ddl-priv.html; Lei nº 13.709/2018, art. 46. MySQL/PostgreSQL têm privilégios nativos por objeto; rqlite usa permissões por operação da API, complementadas pela autorização contextual do backend ATOM. Não afirmar equivalência de granularidade nem conformidade automática com a LGPD. -->
 
 ---
 
-# Sistemas internos no Cub’s
+<!-- _class: systems-table -->
 
-PageTree e propriedades flexíveis compartilham a base; cada sistema define dados e fluxos próprios.
+# Exemplos de sistemas para adoção da ATOM (Dentro do Cub’s)
 
 | Aplicação possível | Composição no Cub’s |
 | --- | --- |
 | **Reserva de salas e horários com professores** | Páginas de salas, docentes e horários; formulário multiusuário; aprovação com e-mail; calendário de reservas. |
 | **Solicitações e tarefas internas** | Formulários multiusuário; fluxo e e-mail por processo; Kanban por estado e calendário por prazo. |
-
-**Módulos próprios sobre uma base compartilhada: um sistema de sistemas.**
+| **Kanban de Gestão de Desenvolvimento de Software** | Páginas de projetos e tarefas; quadro Kanban por estado; responsáveis e prazos; Gantt para o cronograma. |
 
 <!-- Cenários de reserva são possibilidades de aplicação, não funcionalidades de reserva já implementadas. A monografia descreve páginas, propriedades, formulários e visualizações como base do artefato. Fluxos com e-mail podem ser configurados conforme cada sistema interno. -->
 
@@ -674,19 +897,16 @@ PageTree e propriedades flexíveis compartilham a base; cada sistema define dado
 
 # Considerações Finais
 
-- Revisão bibliográfica sistemática consolidada e fundamentação estruturada. [12]
 - Arquitetura **ATOM** definida e **PageTree** formalizado e validado conceitualmente.
-- Protótipo funcional do **Cub's** construído com práticas ágeis. [11]
-- Cenários de teste e métricas de injeção de falhas mapeados. [13, 14]
+- Prova de conceito como modelo para futuros softwares pensados sob perspectiva multicampi.
+- Cenários de teste e métricas de injeção de falhas mapeados. [8, 9]
 
 ## Próximas etapas
 
-- Concluir o desenvolvimento e a integração.
-- Executar experimentos controlados de isolamento de rede.
-- Coletar, tabular e comparar os resultados. [12]
-- Estudar a viabilidade da **ATOM** em sistemas dos campi, como **SIGAA** e **Moodle**.
+- Coletar, tabular e comparar os resultados em ambiente de produção cluster de Datacenters do IFC.
+- Mitigar a viabilidade da **ATOM** em sistemas dos campi, como **SIRA**, **SIGAA** e **Moodle**.
 
-<!-- Fonte: referência visual fornecida pelo autor para as considerações até o momento. SIGAA e Moodle foram acrescentados por solicitação como estudo futuro de viabilidade; não se afirma integração já realizada nem substituição direta de seus bancos de dados. A validação conceitual do PageTree não equivale à conclusão dos experimentos de resiliência multicampi. -->
+<!-- Fonte: referência visual fornecida pelo autor para as considerações até o momento. SIRA, SIGAA e Moodle foram acrescentados por solicitação como estudo futuro de viabilidade; não se afirma integração já realizada nem substituição direta de seus bancos de dados. A validação conceitual do PageTree não equivale à conclusão dos experimentos de resiliência multicampi. -->
 
 ---
 
@@ -700,15 +920,7 @@ PageTree e propriedades flexíveis compartilham a base; cada sistema define dado
 
 [3] ISO25000. *ISO/IEC 25010*. Disponível em: https://iso25000.com/index.php/en/iso-25000-standards/iso-25010. Acesso registrado no TCC: 25 maio 2026.
 
-[4] MARTINELLI, F. B. *Gestão da Qualidade Total*. Curitiba: IESDE, 2009.
-
-[5] MAZIERO, C. A. *Sistemas Operacionais: Conceitos e Mecanismos*. Curitiba: DINF/UFPR, 2019.
-
-[6] MEZNI, H.; ARIDHI, S.; HADJALI, A. *The uncertain cloud: State of the art and research challenges*. International Journal of Approximate Reasoning, v. 103, p. 139–151, 2018.
-
-[7] SILVEIRA NETO, M. V.; MALUCELLI, A.; REINEHR, S. *Agile Software Architecture: Perceptions on Quality and Architectural Technical Debt Management*. SBCARS, 2025.
-
-<!-- Fonte: TCC/document/pos_textual/referencias.bib; numeração mantida conforme Slides___Cub_s.pdf. -->
+[4] MAZIERO, C. A. *Sistemas Operacionais: Conceitos e Mecanismos*. Curitiba: DINF/UFPR, 2019.
 
 ---
 
@@ -716,21 +928,15 @@ PageTree e propriedades flexíveis compartilham a base; cada sistema define dado
 
 # Referências II
 
-[8] ONGARO, D.; OUSTERHOUT, J. *In search of an understandable consensus algorithm*. USENIX ATC, p. 305–320, 2014. https://raft.github.io/raft.pdf.
+[5] ONGARO, D.; OUSTERHOUT, J. *In search of an understandable consensus algorithm*. USENIX ATC, p. 305–320, 2014. https://raft.github.io/raft.pdf.
 
-[9] RÓŻAŃSKA, M.; KRITIKOS, K. *Good Bye Vendor Lock-in: Getting your Cloud Applications Multi-Cloud Ready!*. UCC Companion, 2019. DOI: 10.1145/3368235.3370267.
+[6] RÓŻAŃSKA, M.; KRITIKOS, K. *Good Bye Vendor Lock-in: Getting your Cloud Applications Multi-Cloud Ready!*. UCC Companion, 2019. DOI: 10.1145/3368235.3370267.
 
-[10] STERN, J.; MUINDI, M. *ReSQLite: Replicating SQLite using Raft*. Stanford University, 2024. https://github.com/jervisfm/resqlite.
+[7] SUTHERLAND, J. *Scrum: a arte de fazer o dobro do trabalho na metade do tempo*. São Paulo: LeYa, 2014.
 
-[11] SUTHERLAND, J. *Scrum: a arte de fazer o dobro do trabalho na metade do tempo*. São Paulo: LeYa, 2014.
+[8] WILCOX, J. R. et al. *Verdi: A framework for implementing and verifying distributed systems*. PLDI, 2015.
 
-[12] WAZLAWICK, R. S. *Metodologia de pesquisa para ciência da computação*. 3. ed. Rio de Janeiro: LTC, 2021.
-
-[13] WILCOX, J. R. et al. *Verdi: A framework for implementing and verifying distributed systems*. PLDI, 2015.
-
-[14] ZHAO, W. et al. *A lightweight fault tolerance framework for Web services*. ARES, 2009.
-
-<!-- Fonte: TCC/document/pos_textual/referencias.bib; numeração mantida conforme Slides___Cub_s.pdf. -->
+[9] ZHAO, W. et al. *A lightweight fault tolerance framework for Web services*. ARES, 2009.
 
 ---
 
@@ -738,23 +944,19 @@ PageTree e propriedades flexíveis compartilham a base; cada sistema define dado
 
 # Referências III
 
-[15] RQLITE. [*Security*](https://rqlite.io/docs/guides/security/). Documentação de TLS, autenticação e autorização.
+[10] RQLITE. [*Security*](https://rqlite.io/docs/guides/security/). Documentação de TLS, autenticação e autorização.
 
-[16] SQLITE. [*SQLite Foreign Key Support*](https://sqlite.org/foreignkeys.html). Restrições de integridade e relações entre tabelas.
+[11] RQLITE. [*General guidelines*](https://rqlite.io/docs/clustering/general-guidelines/). Quórum e tolerância a falhas.
 
-[17] RQLITE. [*General guidelines*](https://rqlite.io/docs/clustering/general-guidelines/). Quórum e tolerância a falhas.
+[12] BRASIL. [*Lei nº 13.709/2018 — Lei Geral de Proteção de Dados Pessoais*](https://www2.camara.leg.br/legin/fed/lei/2018/lei-13709-14-agosto-2018-787077-normaatualizada-pl.html). Art. 46. Texto atualizado, Câmara dos Deputados.
 
-[18] BRASIL. [*Lei nº 13.709/2018 — Lei Geral de Proteção de Dados Pessoais*](https://www2.camara.leg.br/legin/fed/lei/2018/lei-13709-14-agosto-2018-787077-normaatualizada-pl.html). Art. 46. Texto atualizado, Câmara dos Deputados.
+[13] MYSQL. [*GRANT Statement*](https://dev.mysql.com/doc/refman/8.4/en/grant.html). MySQL 8.4 Reference Manual.
 
-[19] MYSQL. [*GRANT Statement*](https://dev.mysql.com/doc/refman/8.4/en/grant.html). MySQL 8.4 Reference Manual.
+[14] POSTGRESQL. [*Privileges*](https://www.postgresql.org/docs/current/ddl-priv.html). Documentação oficial.
 
-[20] POSTGRESQL. [*Privileges*](https://www.postgresql.org/docs/current/ddl-priv.html). Documentação oficial.
+[15] O’TOOLE, Philip. [*Replicating SQLite using Raft Consensus*](https://philipotoole.com/replicating-sqlite-using-raft-consensus/). 2014.
 
-[21] RQLITE. [*Directly accessing SQLite*](https://rqlite.io/docs/guides/direct-access/). Acesso local ao arquivo e permissões do sistema operacional.
-
-[22] O’TOOLE, Philip. [*Replicating SQLite using Raft Consensus*](https://philipotoole.com/replicating-sqlite-using-raft-consensus/). 2014.
-
-<!-- Documentação consultada em 6 de novembro de 2026. -->
+<!-- Fonte: TCC/document/pos_textual/referencias.bib e documentação consultada em 6 de novembro de 2026. Referências sem citação nos slides foram removidas e a numeração foi refeita. -->
 
 ---
 

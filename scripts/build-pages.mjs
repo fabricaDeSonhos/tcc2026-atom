@@ -13,6 +13,9 @@ const entries = [
   ['slides/NotoSans-VariableFont_wdth,wght.ttf', 'slides/NotoSans-VariableFont_wdth,wght.ttf'],
   ['slides/OFL.txt', 'slides/OFL.txt'],
   ['assets/atom-c4-horizontal.png', 'assets/atom-c4-horizontal.png'],
+  ['assets/sigaa-selecao-vinculo.png', 'assets/sigaa-selecao-vinculo.png'],
+  ['assets/sigaa-contexto-campus.png', 'assets/sigaa-contexto-campus.png'],
+  ['monografia/document/figuras/raft-protocol.png', 'monografia/document/figuras/raft-protocol.png'],
   ['monografia/monografia.pdf', 'monografia/monografia.pdf'],
 ];
 
