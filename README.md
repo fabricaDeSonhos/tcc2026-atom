@@ -118,12 +118,18 @@ de pdfLaTeX. Copie o PDF resultante para `monografia/monografia.pdf` e execute
 `npm run build:pages`. Arquivos auxiliares da compilação ficam em `build/`
 ou `out/`, fora do versionamento.
 
-Com pdfLaTeX e Biber no PATH, o processo completo pode ser executado por:
+A forma recomendada usa Docker, com a imagem fixa `texlive/texlive:TL2025-historic`,
+para que Linux, Windows e macOS compilem com a mesma versão do TeX Live
+(o primeiro uso baixa cerca de 2,6 GB):
 
 ```sh
-npm run build:monografia
+npm run build:monografia:docker
 npm run build:pages
 ```
+
+Com pdfLaTeX e Biber instalados localmente no PATH, também é possível usar
+`npm run build:monografia`. A variável `TEXLIVE_IMAGE` permite trocar a imagem
+do modo Docker; altere-a apenas de propósito e confira o PDF gerado.
 
 O C4 usa a mesma imagem em `assets/atom-c4-horizontal.png` nos slides e na
 monografia. Para alterar seu fonte SVG e regenerar a imagem, execute `npm ci`
