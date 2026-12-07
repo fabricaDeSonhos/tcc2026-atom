@@ -269,12 +269,16 @@ O comando completo do Compose é longo. Crie duas funções:
 cat >> ~/.bashrc <<'EOF'
 
 # Cub's produção — nó ifc-blumenau (guia backend-atom/docs/NO_LINUX_CLOUDFLARE.md)
+# Desde 2026-12-07 o rqlite anuncia o IP da Mesh (100.96.0.1): o overlay
+# cluster-origin-mesh e seu env entram em TODO comando, inclusive deploys só de app.
 cubsprod() {
   (cd ~/tcc2026-atom/backend-atom && docker compose -p docker \
     --env-file docker/rqlite.prod.env --env-file docker/campus.prod.env \
+    --env-file docker/.generated/cluster.origin-mesh.env \
     -f docker/docker-compose.prod.yml \
     -f docker/docker-compose.campus-transition.yml \
     -f docker/docker-compose.local.yml \
+    -f docker/docker-compose.cluster-origin-mesh.yml \
     --profile edge "$@")
 }
 # CLI de migrations do rqlite, rodando na imagem do backend (não sobe o servidor).
