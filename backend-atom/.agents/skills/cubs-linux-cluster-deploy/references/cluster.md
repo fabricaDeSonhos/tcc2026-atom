@@ -66,6 +66,42 @@ Do not treat a singleton Raft address migration as an ordinary restart. If the
 old address cannot be retained/routed, stop for an explicit migration/recovery
 plan rather than resetting state or choosing another node ID.
 
+## Origin recorded under its Compose name (Blumenau since 2026-12)
+
+On 2026-12-07 Blumenau recorded `rqlite:4002` / `http://rqlite:4001` (single
+voter, ID `1`, network `docker_default`, container IP `172.19.0.2`). A Compose
+service name is not routable from another host, and on a peer stack the same
+name resolves to the peer itself, so neither the pinned-IP overlay nor a /32
+route preserves it. Restarting with another advertised address alone keeps
+`rqlite:4002` in membership. Use the single-member address migration instead;
+`scripts/test_cluster.py --integration` (`address_migration`) rehearses it.
+
+1. `/nodes?nonvoters&timeout=5s` must list only ID `1`. Never write peers.json
+   with more than one member: it replaces the whole membership.
+2. The Mesh IPv4 must be assigned on this host (`ip -4 addr show CloudflareWARP`).
+   Docker binds published ports to it at container start; verify the boot order
+   (or a non-local bind policy) before relying on it after a reboot.
+3. Prepare the auth superset (existing app/health users plus `cubs_cluster_join`
+   with `join` and `join-read-only`) at `CLUSTER_AUTH_FILE`, readable by the
+   container UID (1000) without world readability. Peers use the same file.
+4. Stop backend and rqlite and take the cold backup from NO_LINUX_CLOUDFLARE.md.
+5. While rqlite is stopped, write peers.json with the image's own UID:
+
+   ```bash
+   docker run --rm --user 1000:1000 --entrypoint sh \
+     --mount type=volume,src=docker_rqlite_data,dst=/data docker-rqlite -c \
+     'test -d /data/raft && test ! -e /data/raft/peers.json &&
+      printf "[{\"id\":\"1\",\"address\":\"%s:4002\",\"non_voter\":false}]\n" "$0" > /data/raft/peers.json' \
+     100.96.0.1
+   ```
+
+6. Start only rqlite with `docker-compose.cluster-origin-mesh.yml` and an env
+   based on `docker/cluster.origin-mesh.env.example`, then confirm `/nodes`
+   shows `100.96.0.1:4002` as leader, `raft/peers.json` was consumed and data is
+   intact before starting the backend.
+7. Keep the overlay and its env in every later command for this project,
+   including app-only rollouts; without it rqlite advertises `rqlite` again.
+
 ## Join the candidates
 
 Clone/pull the published backend on each Linux host. Codex can discover this

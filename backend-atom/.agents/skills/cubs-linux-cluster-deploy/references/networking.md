@@ -63,6 +63,9 @@ alone does not make the old advertised container IP reachable.
 
 If that /32 cannot be routed reliably, prepare an explicit backed-up address
 migration; do not erase Raft state, edit peers.json or bootstrap an empty origin.
+The only peers.json use is the single-member migration in `cluster.md`, which
+applies since the 2026-12-07 recheck found Blumenau recorded as `rqlite:4002`
+(a Compose name, not the audited container IP) with warp-cli present.
 For new peers use nonoverlapping local Docker networks and their Mesh IPs as
 advertised addresses. Future JOIN lists should contain surviving peers, not only
 Blumenau. Once three voters exist, do not restart/remove two together.

@@ -1,0 +1,18 @@
+# Overlay for the EXISTING production project when the origin's recorded Raft
+# address is not routable (Blumenau records the Compose name `rqlite:4002`).
+# The origin then advertises its host's Mesh IPv4 instead of a pinned container
+# IP. Apply only after the one-time single-member address migration described
+# in .agents/skills/cubs-linux-cluster-deploy/references/cluster.md: verified
+# single member, cold backup, peers.json written while rqlite is stopped.
+# Keeps the existing project, Docker network, volume and node ID.
+services:
+  rqlite:
+    environment:
+      RQLITE_ADVERTISE_IP: ${CLUSTER_MESH_IP:?Set the origin host's assigned Mesh IPv4}
+    ports:
+      - "${CLUSTER_MESH_IP:?}:4001:4001"
+      - "${CLUSTER_MESH_IP:?}:4002:4002"
+
+secrets:
+  rqlite_auth:
+    file: ${CLUSTER_AUTH_FILE:?Use a protected superset of the existing auth entries}

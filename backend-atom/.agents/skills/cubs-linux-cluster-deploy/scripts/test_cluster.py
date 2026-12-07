@@ -142,6 +142,15 @@ class ClusterTests(unittest.TestCase):
         self.assertEqual(rqlite["networks"]["default"]["ipv4_address"], "172.19.0.2")
         self.assertIn("rqlite_data", origin["volumes"])
         self.assertEqual(rqlite["environment"]["RQLITE_ADVERTISE_IP"], "172.19.0.2")
+        # Origin whose recorded address is not routable: advertise the Mesh IP on the same project/volume.
+        mesh = config(["docker/docker-compose.prod.yml", "docker/docker-compose.cluster-origin-mesh.yml"])
+        mesh_rqlite = mesh["services"]["rqlite"]
+        self.assertEqual(mesh_rqlite["environment"]["RQLITE_ADVERTISE_IP"], "100.96.0.2")
+        self.assertEqual({p["host_ip"] for p in mesh_rqlite["ports"]}, {"100.96.0.2"})
+        self.assertEqual({p["target"] for p in mesh_rqlite["ports"]}, {4001, 4002})
+        self.assertFalse(mesh["networks"]["default"].get("external", False))
+        self.assertIn("rqlite_data", mesh["volumes"])
+        self.assertEqual(mesh["secrets"]["rqlite_auth"]["file"], str(self.auth))
         for files in (["docker/docker-compose.cluster-peer.yml"],
                       ["docker/docker-compose.prod.yml", "docker/docker-compose.cluster-origin.yml"]):
             app = config(files + ["docker/docker-compose.campus-coordination.yml", "docker/docker-compose.campus-app.yml"])
@@ -250,6 +259,104 @@ def integration():
             run("down", "--remove-orphans")
 
 
+def address_migration():
+    """Single-member origin recorded under a Compose name, as in Blumenau (`rqlite:4002`).
+
+    peers.json is written while the origin is stopped, then a candidate joins as a
+    non-voter and an application write through it is forwarded to the leader.
+    No production volumes, networks, credentials or published host ports.
+    """
+    with tempfile.TemporaryDirectory(prefix="cubs-cluster-address-") as directory:
+        folder = Path(directory)
+        password = uuid.uuid4().hex
+        auth = folder / "auth.json"
+        auth.write_text(json.dumps([
+            {"username": "operator", "password": password, "perms": ["query", "execute", "status", "ready"]},
+            {"username": "cubs_cluster_join", "password": password, "perms": ["join", "join-read-only"]}]))
+        auth.chmod(0o400)
+        curl_config = folder / "curl.conf"
+        curl_config.write_text(f'user = "operator:{password}"\n')
+        curl_config.chmod(0o400)
+        project = f"cubs-cluster-address-{uuid.uuid4().hex[:8]}"
+        image = "cubs-rqlite-cluster-validation:10.3.3"
+        command(["docker", "build", "-t", image, str(ROOT / "docker/rqlite")])
+        data = {}
+        def service(site, **environment):
+            data[site] = folder / f"data-{site}"
+            data[site].mkdir(mode=0o700)
+            return {"image": image,
+                    "volumes": [f"{auth}:/run/secrets/auth:ro", f"{curl_config}:/run/secrets/curl:ro",
+                                f"{data[site]}:/rqlite/file"],
+                    "environment": {"RQLITE_AUTH_FILE": "/run/secrets/auth", **environment}}
+        origin = service("origin", NODE_ID="1", RQLITE_ADVERTISE_IP="rqlite")
+        origin["networks"] = {"default": {"aliases": ["rqlite", "origin-mesh"]}}
+        spec = {"services": {"origin": origin}}
+        fixture = folder / "compose.json"
+        fixture.write_text(json.dumps(spec))
+        compose = ["docker", "compose", "-p", project, "-f", str(fixture)]
+        def run(*args):
+            return command(compose + list(args))
+        def request(node, path, data=None):
+            args = ["exec", "-T", node, "curl", "--fail", "--silent", "--show-error", "--max-time", "4",
+                    "--config", "/run/secrets/curl", "http://127.0.0.1:4001" + path]
+            if data is not None:
+                args += ["--header", "Content-Type: application/json", "--data", json.dumps(data)]
+            return run(*args)
+        def wait(check):
+            for _ in range(60):
+                try:
+                    if check():
+                        return
+                except (AssertionError, ValueError, KeyError):
+                    pass
+                time.sleep(0.5)
+            raise AssertionError("Disposable cluster did not reach the expected state")
+        def members(node="origin"):
+            return json.loads(request(node, "/nodes?nonvoters&timeout=2s"))
+        def values(node):
+            query = json.loads(request(node, "/db/query?level=none", [["SELECT value FROM fixture ORDER BY id"]]))
+            return [row[0] for row in query["results"][0].get("values", [])]
+        try:
+            run("up", "-d", "origin")
+            wait(lambda: "ok" in request("origin", "/readyz"))
+            assert members()["1"]["addr"] == "rqlite:4002"
+            request("origin", "/db/execute?transaction", [
+                "CREATE TABLE fixture(id INTEGER PRIMARY KEY, value TEXT)",
+                ["INSERT INTO fixture VALUES(1, ?)", "before-migration"]])
+
+            # A restart with a new advertised address alone keeps the old address in membership.
+            run("stop", "origin")
+            peers = data["origin"] / "raft" / "peers.json"
+            assert peers.parent.is_dir() and not peers.exists()
+            peers.write_text(json.dumps([{"id": "1", "address": "origin-mesh:4002", "non_voter": False}]))
+            origin["environment"]["RQLITE_ADVERTISE_IP"] = "origin-mesh"
+            fixture.write_text(json.dumps(spec))
+            run("up", "-d", "--no-deps", "origin")
+            wait(lambda: members()["1"]["addr"] == "origin-mesh:4002" and members()["1"]["leader"])
+            assert not peers.exists(), "rqlite must consume peers.json after recovery"
+            assert values("origin") == ["before-migration"]
+
+            origin_ip = run("exec", "-T", "origin", "hostname", "-i").split()[0]
+            peer = service("aws", NODE_ID="cubs-aws", JOIN_NODE=f"{origin_ip}:4002",
+                           RQLITE_JOIN_AS="cubs_cluster_join", RQLITE_NON_VOTER="true")
+            peer["volumes"].append(f"{ENTRYPOINT}:/cluster-entrypoint.sh:ro")
+            peer["entrypoint"] = ["/bin/sh", "-c", 'export RQLITE_ADVERTISE_IP=$(hostname -i | awk \'{print $1}\'); exec /bin/sh /cluster-entrypoint.sh']
+            spec["services"]["aws"] = peer
+            fixture.write_text(json.dumps(spec))
+            run("up", "-d", "--no-deps", "aws")
+            wait(lambda: len(members()) == 2 and all(n["reachable"] for n in members().values()))
+            nodes = members()
+            assert nodes["1"]["voter"] and nodes["1"]["leader"] and not nodes["cubs-aws"]["voter"]
+            assert not any(n["addr"].startswith("rqlite:") for n in nodes.values())
+            wait(lambda: values("aws") == ["before-migration"])
+            request("aws", "/db/execute", [["INSERT INTO fixture VALUES(2, ?)", "written-through-non-voter"]])
+            wait(lambda: values("origin") == ["before-migration", "written-through-non-voter"])
+            print("Address migration passed: peers.json moved the single member off its Compose name, "
+                  "a non-voter joined and forwarded an authenticated write to the leader.")
+        finally:
+            run("down", "--remove-orphans")
+
+
 if __name__ == "__main__":
     run_integration = "--integration" in sys.argv
     if run_integration:
@@ -259,3 +366,4 @@ if __name__ == "__main__":
         raise SystemExit(1)
     if run_integration:
         integration()
+        address_migration()
