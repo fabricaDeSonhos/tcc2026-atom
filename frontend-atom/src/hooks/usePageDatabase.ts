@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { replaceEqualDeep, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   cellErrorKey,
   type BoardViewConfig,
@@ -36,6 +36,7 @@ import {
   applyLocalColumnType,
   applyLocalRowDeleted,
   applyRealtimeEvent,
+  rowOrderCellEvent,
   restoreLocalColumnDeleted,
   restoreLocalRowDeleted,
   type RealtimeClock,
@@ -49,12 +50,16 @@ import type {
   PageStructureEvent,
 } from '@/services/PageRealtimeChannel'
 import { pageWriteService } from '@/services/PageWriteService'
+import { columnLockService, lockedColumnKeysFor } from '@/services/ColumnLockService'
+import { PageTemplateUnavailableError, pageTemplateDefaults, readPageTemplate, renewTemplateTitle } from '@/services/PageTemplateService'
 import { flowService } from '@/services/FlowService'
 import { formService } from '@/services/FormService'
 import type { DatabaseProjectionBridge, LocalDatabaseMutation } from '@/hooks/useDatabasePagination'
 import type { DatabaseRowMove } from 'cubs-database'
 import { patchRowCells } from '@/lib/databaseLocalState'
+import { notificationQueryRoot } from '@/hooks/useNotifications'
 import { flowLocalChanges } from '@/lib/flowLocalChanges'
+import type { GridTrashAllRequest } from '@/shared/cubs-database/pageViewQueryContract'
 
 const COLUMN_RESIZE_PREVIEW_TTL_MS = 2_000
 const hasCalculatedColumns = (database: ParsedDatabase | null) => database?.headerCols.some((column) => column.type === 'formula' || column.type === 'extract_as')
@@ -93,6 +98,8 @@ function pageTitleClockKey(pageId: string): string {
 
 export interface UsePageDatabaseResult {
   replaceLoadedRows: (rows: RowData[]) => void
+  /** Relê metadados da base (tipo/filtros/colunas) em background. */
+  reloadMetadata: () => void
   database: ParsedDatabase | null
   loading: boolean
   failed: boolean
@@ -114,7 +121,7 @@ export interface UsePageDatabaseResult {
     onBoardConfigChange: (viewId: string, patch: BoardViewConfig) => void
     onBoardMove: (viewId: string, input: BoardMoveInput) => Promise<void>
     onBoardCreateRow: (input: BoardCreateInput) => Promise<RowData | undefined>
-    onAddRow: () => void
+    onAddRow: (templatePageId?: string) => void
     onFormulaSaved: (column: ApiPageColumn) => void
     onConfiguredColumnSave: (type: ColumnDataType, config: ColumnConfigPatch, columnId?: string) => Promise<void>
     onAddColumn: (type?: ColumnDataType, config?: ColumnConfigPatch) => void
@@ -130,23 +137,29 @@ export interface UsePageDatabaseResult {
     onFlowExecute: (input: { columnId: string; rowId: string }) => Promise<FlowExecutionResult>
     onDeleteRow: (rowId: string) => void
     onDeleteRows: (rowIds: string[]) => void
+    onDeleteAllRows: (viewId: string, selection: GridTrashAllRequest) => Promise<boolean>
     onColumnDelete: (columnId: string) => void
     onRowOrderChange: (viewId: string, orderedRows: string[]) => void
     onRowMove: (viewId: string, input: DatabaseRowMove) => Promise<void>
     onColumnOrderChange: (viewId: string, orderedHeaderCols: string[]) => void
     onColumnWidthChange: (viewId: string, columnWidths: Record<string, number>) => void
     onCalendarConfigChange: (viewId: string, patch: Pick<DataViewType, 'dateColumnId' | 'colorColumnId' | 'calendarPropertyIds'>) => void
-    onGridConfigChange: (viewId: string, patch: Pick<DataViewType, 'tileSize' | 'gridPropertyIds'>) => void
+    onGridConfigChange: (viewId: string, patch: Pick<DataViewType, 'tileSize' | 'gridPropertyIds' | 'gridShowPropertyLabels'>) => void
+    onCreatePageButtonLabelChange: (viewId: string, createPageButtonLabel: string) => void
+    onDefaultPageTemplateChange: (viewId: string, templatePageId: string | null) => Promise<boolean>
     onFormConfigChange: (viewId: string, form: FormViewConfig) => void
     onHeatmapConfigChange: (viewId: string, heatmap: HeatmapConfig) => void
+    onDashboardChange: (viewId: string, config: NonNullable<DataViewType['dashboard']>) => Promise<boolean>
     onFormSubmit: (viewId: string, input: FormSubmissionInput) => Promise<unknown>
     onColumnWidthPreview: (viewId: string, columnId: string, width: number) => void
     onViewKindChange: (viewId: string, view: DataViewKind) => void
     onAddView: (view: DataViewKind, sourceViewId: string) => Promise<string>
-    onRenameView: (viewId: string, name: string) => void
+    onRenameView: (viewId: string, name: string) => Promise<boolean>
     onDuplicateView: (viewId: string) => Promise<string>
     onDeleteView: (viewId: string) => Promise<void>
     onViewOrderChange: (viewIds: string[]) => void
+    /** "Quem pode ver?": allowlist de listagem da view; `[]` libera para todos. */
+    onViewViewersChange: (viewId: string, userIds: string[]) => void
     onViewFiltersChange: (viewId: string, filters: ViewFiltersV2) => Promise<ViewFiltersV2>
   }
 }
@@ -167,8 +180,9 @@ export interface UsePageDatabaseResult {
  * Escritas locais entram explicitamente na bridge; ela publica as linhas em
  * uma única direção, sem espelhar snapshots de volta por effects.
  */
-export function usePageDatabase(pageId: string | undefined, paginationBridge?: RefObject<DatabaseProjectionBridge | null>): UsePageDatabaseResult {
+export function usePageDatabase(pageId: string | undefined, paginationBridge?: RefObject<DatabaseProjectionBridge | null>, userId?: string): UsePageDatabaseResult {
   const feedback = useFeedback()
+  const queryClient = useQueryClient()
   const [database, setDatabase] = useState<ParsedDatabase | null>(null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
@@ -185,6 +199,14 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
   // callbacks assíncronos, mas não desenha nada.
   const cellMutationRevisionsRef = useRef<Map<string, number>>(new Map())
   const pendingLocalCellsRef = useRef(new Map<string, { revision: number; change: CellChange }>())
+  const pendingColumnOptionsRef = useRef(new Map<string, ColumnOption[]>())
+  const withPendingColumnOptions = useCallback((database: ParsedDatabase) => {
+    for (const [columnId, options] of pendingColumnOptionsRef.current) {
+      const type = database.headerCols.find((column) => column.id === columnId)?.type
+      if (type === 'select' || type === 'multi-select') database = applyLocalColumnOptions(database, columnId, options)
+    }
+    return database
+  }, [])
   // A revisão continua protegendo troca de página/unmount e qualquer resposta
   // obsoleta. O coalescer abaixo impede sobreposição normal: há no máximo
   // uma carga em voo e uma nova passagem pendente.
@@ -262,6 +284,7 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
     settingsRef.current = {}
     materializedFallbackRef.current = { pageId }
     pendingLocalCellsRef.current.clear()
+    pendingColumnOptionsRef.current.clear()
     cellMutationRevisionsRef.current.clear()
     viewWriteQueueRef.current = Promise.resolve()
     if (!pageId) {
@@ -297,16 +320,16 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
       setFailed(false)
     }
     try {
-      const loaded = await databaseService.loadPage(pageId)
+      const loaded = withPendingColumnOptions(await databaseService.loadPage(pageId))
       if (!isCurrent() || clockRef.current !== clockAtStart) return
       clockRef.current = {}
       loadedPageIdRef.current = pageId
-      settingsRef.current = loaded.settings
       setFailed(false)
       const current = databaseRef.current
       const next = paginationBridge && !exposesLoading && current
-        ? { ...loaded, rows: current.rows }
+        ? replaceEqualDeep(current, { ...loaded, rows: current.rows })
         : loaded
+      settingsRef.current = next.settings
       // O receiver pode entrar no mesmo lote que a resolução da leitura. O
       // espelho síncrono precisa publicar o snapshot antes do setState.
       databaseRef.current = next
@@ -335,12 +358,12 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
                   ? reconciled.settings
                   : current.settings
               settingsRef.current = settings
-              return {
+              return withPendingColumnOptions({
                 ...current,
                 settings,
                 headerCols: reconciled.headerCols,
                 needsFilterKeyReconcile: false,
-              }
+              })
             })
           })
           .catch(() => undefined)
@@ -354,7 +377,7 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
     } finally {
       if (isCurrent() && exposesLoading) setLoading(false)
     }
-  }, [pageId, paginationBridge, updateDatabase])
+  }, [pageId, paginationBridge, updateDatabase, withPendingColumnOptions])
 
   /**
    * Coalescência autoritativa: eventos estruturais/ACKs durante uma leitura
@@ -397,9 +420,8 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
     reload()
   }, [pageId, reload])
 
-  const handleRealtimeEvent = useCallback<NonNullable<UsePageRealtimeOptions['onEvent']>>(
+  const applyDatabaseEvent = useCallback<NonNullable<UsePageRealtimeOptions['onEvent']>>(
     (event) => {
-      paginationBridge?.current?.onEvent(event)
       const pendingKey = event.type === 'cell-updated' ? cellErrorKey(event.payload.rowId, event.payload.columnId)
         : event.type === 'row-updated' ? cellErrorKey(event.payload.rowId, TITLE_COLUMN_ID) : undefined
       if (pendingKey && pendingLocalCellsRef.current.has(pendingKey)) return
@@ -411,13 +433,30 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
       const result = applyRealtimeEvent(current, clockRef.current, event, i18n('pages.app.cubs-database.coluna-titulo'))
       if (!result.applied) return
       clockRef.current = result.clock
-      settingsRef.current = result.database.settings
+      if (result.database === current) return
+      const next = event.type === 'column-updated' ? withPendingColumnOptions(result.database) : result.database
+      settingsRef.current = next.settings
       // The next local action in this same React batch must see the remote fact.
-      databaseRef.current = result.database
-      setDatabase(result.database)
+      databaseRef.current = next
+      setDatabase(next)
     },
-    [clearColumnWidthPreviews, paginationBridge],
+    [clearColumnWidthPreviews, withPendingColumnOptions],
   )
+
+  const handleRealtimeEvent = useCallback<NonNullable<UsePageRealtimeOptions['onEvent']>>((event) => {
+    paginationBridge?.current?.onEvent(event)
+    applyDatabaseEvent(event)
+  }, [paginationBridge, applyDatabaseEvent])
+
+  const handleRowOrder = useCallback<NonNullable<UsePageRealtimeOptions['onRowOrder']>>((payload) => {
+    if (currentPageIdRef.current !== payload.pageId) return
+    const projection = paginationBridge?.current
+    projection?.onRowOrder(payload)
+    const cellEvent = rowOrderCellEvent(payload)
+    if (!cellEvent) return
+    applyDatabaseEvent(cellEvent)
+    if (!projection && hasCalculatedColumns(databaseRef.current)) reload()
+  }, [paginationBridge, applyDatabaseEvent, reload])
 
   const handlePageUpdated = useCallback<
     NonNullable<UsePageRealtimeOptions['onPageUpdated']>
@@ -548,7 +587,7 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
     (error: unknown) => {
       feedback({
         title: i18n('feedback.escrita.titulo'),
-        description: i18n(`feedback.escrita.${classifyWriteError(error)}`),
+        description: error instanceof PageTemplateUnavailableError ? error.message : i18n(`feedback.escrita.${classifyWriteError(error)}`),
         variant: 'error',
       })
     },
@@ -580,7 +619,8 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
     updateDatabase((current) => (current ? { ...current, settings } : current))
   }, [pageId, updateDatabase])
 
-  const materializeFallbackView = useCallback(async (): Promise<string | null> => {
+  /** Cria a view real do fallback sem publicá-la na UI (ver saveViewPatch). */
+  const createFallbackView = useCallback(async () => {
     if (!pageId) return null
     const fallback = settingsRef.current[FALLBACK_VIEW_ID]
     if (!fallback) return null
@@ -591,27 +631,49 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
       fallback.title,
     )
     materializedFallbackRef.current = { pageId, viewId: created.viewId }
+    return created
+  }, [pageId])
+
+  const materializeFallbackView = useCallback(async (): Promise<string | null> => {
+    const created = await createFallbackView()
+    if (!created) return null
     rememberView(created.viewId, created.view, true)
     return created.viewId
-  }, [pageId, rememberView])
+  }, [createFallbackView, rememberView])
 
   /** Views existentes usam PATCH; o fallback nasce pelo POST atômico. */
   const saveViewPatch = useCallback(
-    (viewId: string, patch: Partial<DataViewType>) => {
-      if (!pageId) return
+    async (viewId: string, patch: Partial<DataViewType>): Promise<boolean> => {
+      if (!pageId) return false
+      const reportFailure = (error: unknown) => {
+        handleWriteError(error)
+        return false
+      }
       if (viewId === FALLBACK_VIEW_ID) {
-        void enqueueViewWrite(async () => {
-          const targetId = await materializeFallbackView() ?? materializedFallbackRef.current.viewId
+        return enqueueViewWrite(async () => {
+          // Publicar a view recém-criada ANTES do patch fazia a UI consultar
+          // por um instante com o tipo antigo (tabela) enquanto o PATCH gravava
+          // o novo: o backend respondia 409 VIEW_CHANGED. Só a versão final
+          // (já com o patch) entra na UI.
+          const created = await createFallbackView()
+          const targetId = created?.viewId ?? materializedFallbackRef.current.viewId
           if (!targetId) throw new Error('View ausente')
-          const response = await pageWriteService.patchView(pageId, targetId, patch)
-          rememberView(targetId, response.view)
-        }).catch(handleWriteError)
-        return
+          try {
+            const response = await pageWriteService.patchView(pageId, targetId, patch)
+            rememberView(targetId, response.view, true)
+          } catch (error) {
+            if (created) rememberView(created.viewId, created.view, true)
+            throw error
+          }
+          return true
+        }).catch(reportFailure)
       }
       const current = settingsRef.current[viewId]
-      if (!current) return
-      const changesProjection = patch.view !== undefined && patch.view !== current.view
-      if (!changesProjection) {
+      if (!current) return false
+      const changesProjection = (patch.view !== undefined && patch.view !== current.view)
+        || (current.view === 'timeline' && patch.dateColumnId !== undefined && patch.dateColumnId !== current.dateColumnId)
+      const waitForConfirmation = changesProjection || patch.defaultPageTemplateId !== undefined || patch.dashboard !== undefined
+      if (!waitForConfirmation) {
         const settings = {
           ...settingsRef.current,
           [viewId]: { ...current, ...patch, ...(patch.board && { board: { ...current.board, ...patch.board } }) },
@@ -620,14 +682,13 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
         updateDatabase((database) => (database ? { ...database, settings } : database))
       }
 
-      void enqueueViewWrite(async () => {
+      return enqueueViewWrite(async () => {
         const response = await pageWriteService.patchView(pageId, viewId, patch)
-        // Alterar o tipo antes do ACK desmontaria a projeção atual e consultaria
-        // o backend com um tipo que ele ainda não persistiu, produzindo 409.
-        if (changesProjection) rememberView(viewId, response.view)
-      }).catch(handleWriteError)
+        if (waitForConfirmation) rememberView(viewId, response.view)
+        return true
+      }).catch(reportFailure)
     },
-    [enqueueViewWrite, handleWriteError, materializeFallbackView, pageId, rememberView, updateDatabase],
+    [createFallbackView, enqueueViewWrite, handleWriteError, pageId, rememberView, updateDatabase],
   )
 
   const saveViewFilters = useCallback(
@@ -810,7 +871,7 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
       // dizia "ausente", mas alguém a criou. Sem reler, toda tentativa seguinte
       // repete o mesmo PUT/POST errado e fica presa no mesmo impasse.
       const kind = classifyWriteError(_error)
-      if (kind === 'nao-encontrado' || kind === 'conflito') reload()
+      if (kind === 'nao-encontrado' || kind === 'conflito' || Array.isArray(_change.value)) reload()
     },
   })
 
@@ -834,6 +895,9 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
         clockValue: clockRef.current[clockKey],
       }
     },
+    onSuccess: (_result, rowId, context) => {
+      if (context?.pageId === currentPageIdRef.current) paginationBridge?.current?.onDeletedRows([rowId])
+    },
     onError: (error, rowId, context) => {
       notifyWriteError(error)
       if (
@@ -852,15 +916,18 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
   })
 
   const rowBatchDeleteMutation = useMutation({
-    mutationFn: ({ rowIds }: { pageId: string; rowIds: string[] }) => pageWriteService.deleteRows(rowIds),
+    mutationFn: (scope: { pageId: string; rowIds: string[] } | { pageId: string; viewId: string; selection: GridTrashAllRequest }) =>
+      'selection' in scope ? pageWriteService.deleteAllGridRows(scope.pageId, scope.viewId, scope.selection) : pageWriteService.deleteRows(scope.rowIds),
     onSuccess: (result, scope) => {
       if (!mountedRef.current || currentPageIdRef.current !== scope.pageId) return
       // Só retira o que a API confirmou. Falhas preservam linha, edição e seleção.
+      const deleted = new Set(result.deletedRowIds)
       updateDatabase((current) => {
         if (!current) return current
-        return result.deletedRowIds.reduce(applyLocalRowDeleted, current)
+        const rows = current.rows.filter((row) => !deleted.has(row.id))
+        return rows.length === current.rows.length ? current : { ...current, rows }
       })
-      const deleted = new Set(result.deletedRowIds)
+      if (deleted.size > 0) paginationBridge?.current?.onDeletedRows(result.deletedRowIds)
       setCellErrors((current) => new Set([...current].filter((key) => !deleted.has(key.split(':')[0]))))
       const succeeded = result.deletedRowIds.length
       const failed = result.failures.length
@@ -873,7 +940,10 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
         variant: failed ? (succeeded ? 'warning' : 'error') : 'success',
       })
     },
-    onError: notifyWriteError,
+    onError: (error, scope) => {
+      if ('selection' in scope && currentPageIdRef.current === scope.pageId) paginationBridge?.current?.onResync()
+      notifyWriteError(error)
+    },
     onSettled: () => { rowBatchDeleteInFlightRef.current = false },
   })
 
@@ -885,6 +955,13 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
     rowBatchDeleteInFlightRef.current = true
     rowBatchDeleteMutation.mutate({ pageId, rowIds: selected })
   }, [pageId, rowBatchDeleteMutation.mutate])
+
+  const deleteAllGridRows = useCallback(async (viewId: string, selection: GridTrashAllRequest) => {
+    if (!pageId || rowBatchDeleteInFlightRef.current) return false
+    rowBatchDeleteInFlightRef.current = true
+    await rowBatchDeleteMutation.mutateAsync({ pageId, viewId, selection })
+    return true
+  }, [pageId, rowBatchDeleteMutation.mutateAsync])
 
   const columnDeleteMutation = useMutation({
     mutationFn: (columnId: string) => {
@@ -961,20 +1038,22 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
     setDatabase(next)
   }, [])
   const handlers = {
-    onBoardConfigChange: useCallback((viewId: string, board: BoardViewConfig) => saveViewPatch(viewId, { board }), [saveViewPatch]),
+    onBoardConfigChange: useCallback((viewId: string, board: BoardViewConfig) => { void saveViewPatch(viewId, { board }) }, [saveViewPatch]),
+    onDashboardChange: useCallback((viewId: string, dashboard: NonNullable<DataViewType['dashboard']>) => saveViewPatch(viewId, { dashboard }), [saveViewPatch]),
     onBoardMove: useCallback(async (viewId: string, input: BoardMoveInput) => {
       if (!pageId) return
       const row = databaseRef.current?.rows.find((entry) => entry.id === input.rowId)
       if (!row) throw new Error('Página não encontrada')
       const previousValue = row.cells[input.selectColumnId]?.value
       if (paginationBridge) {
-        const changes = [{ rowId: input.rowId, columnId: input.selectColumnId, value: input.optionId, previousValue }]
+        const changesStatus = (previousValue ?? null) !== input.optionId
+        const changes = changesStatus ? [{ rowId: input.rowId, columnId: input.selectColumnId, value: input.optionId, previousValue }] : []
         const local = beginLocalMutation(changes, input)
         try {
           const result = await pageWriteService.moveRow(pageId, viewId, {
             rowId: input.rowId, beforeId: input.beforeId, afterId: input.afterId, boundary: input.boundary,
             expectedOrderRevision: paginationBridge.current?.orderRevision ?? 0,
-            ...((previousValue ?? null) !== input.optionId ? { targetOptionId: input.optionId, previousOptionId: typeof previousValue === 'string' ? previousValue : null } : {}),
+            ...(changesStatus ? { targetOptionId: input.optionId, previousOptionId: typeof previousValue === 'string' ? previousValue : null } : {}),
           })
           local.commit(changes, result.orderRevision)
         } catch (error) { local.rollback(); handleWriteError(error); throw error }
@@ -1019,35 +1098,44 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
       updateDatabase(current => current ? ({...current, rows: [...current.rows.filter(candidate => candidate.id !== row.id), row]}) : current)
       if (databaseRef.current && hasCalculatedColumns(databaseRef.current)) reload()
     }, [pageId, paginationBridge, updateDatabase, reload]),
-    onAddRow: useCallback(() => {
+    onAddRow: useCallback((templatePageId?: string) => {
       if (!pageId) return
-
-      // A API cria somente `pages` + `page_edges`; nenhuma célula EAV nasce
-      // aqui, mas Formula/Resumo precisam de uma projeção calculada do servidor.
-      // HTTP e socket continuam compartilhando o mesmo merge idempotente.
-      pageWriteService
-        .createRow(pageId)
-        .then((created) => {
+      void (async () => {
+        let input: Parameters<typeof pageWriteService.createRow>[1]
+        if (templatePageId) {
+          if (!userId) throw new PageTemplateUnavailableError()
+          const [template, columns, lockConfig] = await Promise.all([
+            readPageTemplate(pageId, templatePageId),
+            databaseService.getColumns(pageId),
+            columnLockService.get(pageId),
+          ])
+          const {title, values} = pageTemplateDefaults(template.row, parseHeaderCols(columns, ''), lockedColumnKeysFor(lockConfig.locks, userId))
           if (currentPageIdRef.current !== pageId) return
-          const row: RowData = { id: created.id, cells: {} }
-          if (paginationBridge?.current) {
-            // A paginação é a única fonte das linhas quando está ativa. Inserir
-            // também em `database.rows` faria o cache antigo sobrescrever a
-            // página no render seguinte, produzindo o cresce/encolhe da Table.
-            paginationBridge.current.onCreatedRow(row)
-            return
-          }
-          const current = databaseRef.current
-          if (!current) return
-          if (!current.rows.some((candidate) => candidate.id === created.id)) {
-            const next = { ...current, rows: [...current.rows, row] }
-            databaseRef.current = next
-            setDatabase(next)
-          }
-          if (hasCalculatedColumns(current)) reload()
-        })
-        .catch(handleWriteError)
-    }, [handleWriteError, pageId, paginationBridge, reload]),
+          input = {title: title && renewTemplateTitle(title, new Date().toISOString()), values, templatePageId}
+        }
+        const created = input ? await pageWriteService.createRow(pageId, input) : await pageWriteService.createRow(pageId)
+        if (currentPageIdRef.current !== pageId) return
+        const row: RowData = { id: created.id, cells: {
+          ...Object.fromEntries(Object.entries(input?.values ?? {}).map(([id, value]) => [id, {value}])),
+          ...(created.title != null && {[TITLE_COLUMN_ID]: {value: created.title}}),
+        } }
+        if (paginationBridge?.current) {
+          // O cache paginado concentra o merge de criações locais e remotas.
+          paginationBridge.current.onCreatedRow(row)
+          return
+        }
+        const current = databaseRef.current
+        if (!current) return
+        const previous = current.rows.find(candidate => candidate.id === created.id)
+        if (!previous || input) updateDatabase(database => database && ({
+          ...database,
+          rows: previous
+            ? database.rows.map(candidate => candidate.id === row.id ? {...candidate, cells: {...row.cells, ...candidate.cells}} : candidate)
+            : [...database.rows, row],
+        }))
+        if (hasCalculatedColumns(current)) reload()
+      })().catch(handleWriteError)
+    }, [handleWriteError, pageId, paginationBridge, reload, updateDatabase, userId]),
     onAddColumn: useCallback((type: ColumnDataType = 'text', config?: ColumnConfigPatch) => {
       if (!pageId || columnCreationsInFlightRef.current.has(pageId)) return
       // A guarda é síncrona: duas ativações antes do próximo render precisam
@@ -1116,6 +1204,7 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
     onCellChange: cellMutation.mutate,
     onDeleteRow: rowDeleteMutation.mutate,
     onDeleteRows: deleteSelectedRows,
+    onDeleteAllRows: deleteAllGridRows,
     onColumnDelete: columnDeleteMutation.mutate,
     onCellEditConflict: handleCellEditConflict,
     onColumnOptionsChange: useCallback(
@@ -1124,10 +1213,23 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
         // Otimista: o editor de options do menu lê `column.options`, então o
         // read-modify-write dele precisa ver a mudança na hora (senão a próxima
         // edição parte de estado velho). O eco confirma; erro → reload desfaz.
+        pendingColumnOptionsRef.current.set(columnId, options)
         updateDatabase((current) =>
           current ? applyLocalColumnOptions(current, columnId, options) : current,
         )
-        pageWriteService.saveColumnOptions(pageId, columnId, options).catch(handleWriteError)
+        const settle = () => {
+          if (pendingColumnOptionsRef.current.get(columnId) !== options) return false
+          pendingColumnOptionsRef.current.delete(columnId)
+          return mountedRef.current && currentPageIdRef.current === pageId
+        }
+        void pageWriteService.saveColumnOptions(pageId, columnId, options).then((saved) => {
+          if (!settle()) return
+          const confirmed = parseHeaderCols([saved], '').find((column) => column.id === columnId)?.options
+          if (confirmed) {
+            clockRef.current = { ...clockRef.current }
+            updateDatabase((current) => current ? applyLocalColumnOptions(current, columnId, confirmed) : current)
+          }
+        }, (error) => { if (settle()) handleWriteError(error) })
       },
       [pageId, handleWriteError, updateDatabase],
     ),
@@ -1207,18 +1309,28 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
         const source = databaseRef.current
         const row = source?.rows.find((entry) => entry.id === input.rowId)
         const flow = source?.headerCols.find((entry) => entry.id === input.columnId)?.flow
-        const local = beginLocalMutation(row && source ? flowLocalChanges(flow, row, source.headerCols) : [])
+        const preview = row && source ? flowLocalChanges(flow, row, source.headerCols) : []
+        const local = beginLocalMutation(preview)
         try {
           const result = await flowService.execute(input.rowId, input.columnId)
-          if (result.status === 'failed') local.rollback()
-          else local.commit([
-            ...(result.updatedValues ?? []).map((entry) => ({ ...entry, rowId: input.rowId, previousValue: row?.cells[entry.columnId]?.value })),
+          if (result.status === 'failed') {
+            local.rollback()
+            return result
+          }
+
+          const updatedValues = result.updatedValues ?? []
+          const confirmed = new Set(updatedValues.map((entry) => entry.columnId))
+          local.commit([
+            ...preview.filter((change) => !confirmed.has(change.columnId))
+              .map((change) => ({ ...change, value: change.previousValue })),
+            ...updatedValues.map((entry) => ({ ...entry, rowId: input.rowId, previousValue: row?.cells[entry.columnId]?.value })),
             { rowId: input.rowId, columnId: input.columnId, value: result, previousValue: row?.cells[input.columnId]?.value },
           ])
+          if (result.effects.alertsCreated) void queryClient.invalidateQueries({ queryKey: notificationQueryRoot })
           return result
         } catch (error) { local.rollback(); handleWriteError(error); throw error }
       },
-      [beginLocalMutation, handleWriteError],
+      [beginLocalMutation, handleWriteError, queryClient],
     ),
     onRowOrderChange: useCallback(
       (viewId: string, orderedRows: string[]) => {
@@ -1257,7 +1369,15 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
       [saveViewPatch],
     ),
     onGridConfigChange: useCallback(
-      (viewId: string, patch: Pick<DataViewType, 'tileSize' | 'gridPropertyIds'>) => saveViewPatch(viewId, patch),
+      (viewId: string, patch: Pick<DataViewType, 'tileSize' | 'gridPropertyIds' | 'gridShowPropertyLabels'>) => { void saveViewPatch(viewId, patch) },
+      [saveViewPatch],
+    ),
+    onCreatePageButtonLabelChange: useCallback(
+      (viewId: string, createPageButtonLabel: string) => { void saveViewPatch(viewId, { createPageButtonLabel }) },
+      [saveViewPatch],
+    ),
+    onDefaultPageTemplateChange: useCallback(
+      (viewId: string, defaultPageTemplateId: string | null) => saveViewPatch(viewId, { defaultPageTemplateId }),
       [saveViewPatch],
     ),
     onFormConfigChange: useCallback(
@@ -1267,7 +1387,7 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
       [saveViewPatch],
     ),
     onHeatmapConfigChange: useCallback(
-      (viewId: string, heatmap: HeatmapConfig) => saveViewPatch(viewId, { heatmap }),
+      (viewId: string, heatmap: HeatmapConfig) => { void saveViewPatch(viewId, { heatmap }) },
       [saveViewPatch],
     ),
     onFormSubmit: useCallback(
@@ -1319,9 +1439,7 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
       [saveViewPatch],
     ),
     onAddView: addView,
-    onRenameView: useCallback((viewId: string, name: string) => {
-      saveViewPatch(viewId, { name })
-    }, [saveViewPatch]),
+    onRenameView: useCallback((viewId: string, name: string) => saveViewPatch(viewId, { name }), [saveViewPatch]),
     onDuplicateView: duplicateView,
     onDeleteView: deleteView,
     onViewOrderChange: useCallback((viewIds: string[]) => {
@@ -1337,6 +1455,16 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
       updateDatabase((current) => (current ? { ...current, settings } : current))
       void enqueueViewWrite(() => pageWriteService.reorderViews(pageId, viewIds)).catch(handleWriteError)
     }, [enqueueViewWrite, handleWriteError, pageId, updateDatabase]),
+    onViewViewersChange: useCallback((viewId: string, userIds: string[]) => {
+      const current = settingsRef.current[viewId]
+      if (!pageId || !current) return
+      const { viewers: _previous, ...rest } = current
+      const settings = { ...settingsRef.current, [viewId]: userIds.length ? { ...rest, viewers: { userIds } } : rest }
+      settingsRef.current = settings
+      updateDatabase((database) => (database ? { ...database, settings } : database))
+      // O servidor publica `view-updated` para os demais; aqui basta confirmar.
+      void enqueueViewWrite(() => columnLockService.saveViewers(pageId, viewId, userIds)).catch(handleWriteError)
+    }, [enqueueViewWrite, handleWriteError, pageId, updateDatabase]),
     onViewFiltersChange: useCallback(
       (viewId: string, filters: ViewFiltersV2) => saveViewFilters(viewId, filters),
       [saveViewFilters],
@@ -1345,6 +1473,8 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
 
   return {
     replaceLoadedRows,
+    /** Releitura coalescida dos metadados (tipo/filtros/colunas), sem skeleton. */
+    reloadMetadata: reload,
     database,
     loading,
     failed,
@@ -1362,7 +1492,7 @@ export function usePageDatabase(pageId: string | undefined, paginationBridge?: R
         if (paginationBridge?.current) paginationBridge.current.onResync()
         else reload()
       },
-      onRowOrder: (payload) => paginationBridge?.current?.onRowOrder(payload),
+      onRowOrder: handleRowOrder,
       onAccessDenied: () => { paginationBridge?.current?.onAccessDenied(); updateDatabase(() => null); setFailed(true); setLoading(false) },
       onChannelChange: handleRealtimeChannelChange,
     },

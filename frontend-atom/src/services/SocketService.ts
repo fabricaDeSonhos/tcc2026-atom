@@ -32,16 +32,24 @@ export type CubsSocket = Socket<ServerToClientEvents, ClientToServerEvents>
  *
  * Ciclo de vida por contagem de consumidores: `acquire()` no mount,
  * `release()` no unmount (o hook useSocket faz isso) — desconecta sozinho
- * quando o último consumidor sai.
+ * quando o último consumidor sai, após RELEASE_GRACE_MS. A carência evita
+ * derrubar a conexão quando um consumidor sai e outro entra no mesmo fluxo
+ * (entrar na workspace, trocar de página, StrictMode em dev): antes, o socket
+ * caía ainda no handshake ("closed before the connection is established") e
+ * reconectava, perdendo eventos emitidos nesse intervalo.
  */
+const RELEASE_GRACE_MS = 2000
+
 export class SocketService {
   private socket: CubsSocket | null = null
   private consumers = 0
   private lastErrorMessage: string | null = null
   private triedAuthRefresh = false
+  private releaseTimer: ReturnType<typeof setTimeout> | null = null
 
   acquire(): CubsSocket {
     this.consumers += 1
+    this.cancelPendingRelease()
 
     if (!this.socket) {
       const options = {
@@ -62,9 +70,17 @@ export class SocketService {
 
   release(): void {
     this.consumers = Math.max(0, this.consumers - 1)
-    if (this.consumers === 0) {
-      this.socket?.disconnect()
-    }
+    if (this.consumers > 0 || this.releaseTimer) return
+    this.releaseTimer = setTimeout(() => {
+      this.releaseTimer = null
+      if (this.consumers === 0) this.socket?.disconnect()
+    }, RELEASE_GRACE_MS)
+  }
+
+  private cancelPendingRelease(): void {
+    if (!this.releaseTimer) return
+    clearTimeout(this.releaseTimer)
+    this.releaseTimer = null
   }
 
   /**
@@ -79,6 +95,7 @@ export class SocketService {
    */
   disconnect(): void {
     this.consumers = 0
+    this.cancelPendingRelease()
     this.socket?.disconnect()
   }
 

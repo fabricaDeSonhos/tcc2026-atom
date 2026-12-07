@@ -1,0 +1,161 @@
+/* Semantic colors for the interface. The p-* palette still describes explicit content colors. */
+:root {
+  --p-monochrome: var(--color-dark-900);
+  --on-p-monochrome: var(--color-light-100);
+}
+
+:root.dark {
+  --p-monochrome: var(--color-light-100);
+  --on-p-monochrome: var(--color-dark-900);
+}
+
+:root,
+[data-brand-preview] {
+  --primary: var(--brand-700);
+  --primary-hover: var(--brand-800);
+  --primary-ink: var(--brand-800);
+  --primary-ring: var(--brand-700);
+  --on-primary: #fff;
+}
+
+:root.dark,
+[data-brand-preview="dark"] {
+  --primary: var(--brand-300);
+  --primary-hover: var(--brand-200);
+  --primary-ink: var(--brand-300);
+  --primary-ring: var(--brand-400);
+  --on-primary: var(--color-dark-900);
+}
+
+:root,
+[data-brand-preset="p-purple"] {
+  --brand-200: var(--color-p-purple-200);
+  --brand-300: var(--color-p-purple-300);
+  --brand-400: var(--color-p-purple-400);
+  --brand-500: var(--color-p-purple-500);
+  --brand-600: var(--color-p-purple-600);
+  --brand-700: var(--color-p-purple-700);
+  --brand-800: var(--color-p-purple-800);
+}
+
+[data-brand-preset="p-red"] {
+  --brand-200: var(--color-p-red-200);
+  --brand-300: var(--color-p-red-300);
+  --brand-400: var(--color-p-red-400);
+  --brand-500: var(--color-p-red-500);
+  --brand-600: var(--color-p-red-600);
+  --brand-700: var(--color-p-red-700);
+  --brand-800: var(--color-p-red-800);
+}
+
+[data-brand-preset="p-green"] {
+  --brand-200: var(--color-p-green-200);
+  --brand-300: var(--color-p-green-300);
+  --brand-400: var(--color-p-green-400);
+  --brand-500: var(--color-p-green-500);
+  --brand-600: var(--color-p-green-600);
+  --brand-700: var(--color-p-green-700);
+  --brand-800: var(--color-p-green-800);
+}
+
+[data-brand-preset="p-blue"] {
+  --brand-200: var(--color-p-blue-200);
+  --brand-300: var(--color-p-blue-300);
+  --brand-400: var(--color-p-blue-400);
+  --brand-500: var(--color-p-blue-500);
+  --brand-600: var(--color-p-blue-600);
+  --brand-700: var(--color-p-blue-700);
+  --brand-800: var(--color-p-blue-800);
+}
+
+[data-brand-preset="p-pink"] {
+  --brand-200: var(--color-p-pink-200);
+  --brand-300: var(--color-p-pink-300);
+  --brand-400: var(--color-p-pink-400);
+  --brand-500: var(--color-p-pink-500);
+  --brand-600: var(--color-p-pink-600);
+  --brand-700: var(--color-p-pink-700);
+  --brand-800: var(--color-p-pink-800);
+}
+
+[data-brand-preset="p-orange"] {
+  --brand-200: var(--color-p-orange-200);
+  --brand-300: var(--color-p-orange-300);
+  --brand-400: var(--color-p-orange-400);
+  --brand-500: var(--color-p-orange-500);
+  --brand-600: var(--color-p-orange-600);
+  --brand-700: var(--color-p-orange-700);
+  --brand-800: var(--color-p-orange-800);
+}
+
+[data-brand-preset="p-yellow"] {
+  --brand-200: var(--color-p-yellow-200);
+  --brand-300: var(--color-p-yellow-300);
+  --brand-400: var(--color-p-yellow-400);
+  --brand-500: var(--color-p-yellow-500);
+  --brand-600: var(--color-p-yellow-600);
+  --brand-700: var(--color-p-yellow-700);
+  --brand-800: var(--color-p-yellow-800);
+}
+
+[data-brand-preset="p-grey"] {
+  --brand-200: var(--color-p-grey-200);
+  --brand-300: var(--color-p-grey-300);
+  --brand-400: var(--color-p-grey-400);
+  --brand-500: var(--color-p-grey-500);
+  --brand-600: var(--color-p-grey-600);
+  --brand-700: var(--color-p-grey-700);
+  --brand-800: var(--color-p-grey-800);
+}
+
+[data-brand-preset="p-monochrome"] {
+  --brand-200: var(--color-light-200);
+  --brand-300: var(--color-light-100);
+  --brand-400: var(--color-light-300);
+  --brand-500: var(--color-light-900);
+  --brand-600: var(--color-dark-300);
+  --brand-700: var(--color-dark-900);
+  --brand-800: var(--color-dark-800);
+}
+
+/* Preview surfaces are local so both modes can be compared without changing preferences. */
+[data-brand-preview="light"] {
+  --background: var(--color-light-100);
+  --foreground: var(--color-dark-700);
+  --contrast: var(--color-light-200);
+  --divider: var(--color-light-300);
+}
+
+[data-brand-preview="dark"] {
+  --background: var(--color-dark-900);
+  --foreground: var(--color-light-300);
+  --contrast: var(--color-dark-800);
+  --divider: var(--color-dark-700);
+}
+
+@theme inline {
+  --color-p-monochrome: var(--p-monochrome);
+  --color-on-p-monochrome: var(--on-p-monochrome);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-ink: var(--primary-ink);
+  --color-primary-ring: var(--primary-ring);
+  --color-on-primary: var(--on-primary);
+  --color-primary-200: var(--brand-200);
+  --color-primary-300: var(--brand-300);
+  --color-primary-400: var(--brand-400);
+  --color-primary-500: var(--brand-500);
+  --color-primary-600: var(--brand-600);
+  --color-primary-700: var(--brand-700);
+  --color-primary-800: var(--brand-800);
+}
+
+@layer utilities {
+  .glow-primary-hover:hover,
+  .glow-primary-hover:focus-visible,
+  .glow-primary-hover[data-highlighted] {
+    background-color: var(--primary-hover);
+    color: var(--on-primary);
+    box-shadow: 0 4px 16px color-mix(in srgb, var(--primary) 40%, transparent);
+  }
+}

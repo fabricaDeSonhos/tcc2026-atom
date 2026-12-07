@@ -39,6 +39,7 @@ export interface ColumnHeaderMenuLabels extends ColumnOptionsEditorLabels {
   masks?: Partial<Record<ColumnMask, string>>
   moveToTrash?: string
   confirmMoveToTrash?: string
+  lockColumn?: string
 }
 
 export interface ColumnHeaderMenuContext {
@@ -52,6 +53,7 @@ export interface ColumnHeaderMenuContext {
   onColumnConfigChange?: (patch: ColumnConfigPatch) => void
   onFlowConfigure?: () => void
   onColumnDelete?: () => void
+  onLockRequest?: () => void
   labels?: ColumnHeaderMenuLabels
 }
 
@@ -92,37 +94,43 @@ class RenameNodeHandler extends ColumnMenuNodeHandler {
 class ChangeTypeNodeHandler extends ColumnMenuNodeHandler {
   protected createNode(context: ColumnHeaderMenuContext): MenuNode | undefined {
     if (!context.onColumnTypeChange) return undefined
-
-    const typeNode = (type: ColumnDataType): MenuNode => ({
-      id: `change-type-${type}`,
-      name: context.labels?.columnTypes?.[type] ?? type,
-      icon: type === context.columnType ? 'lucide:check' : TYPE_ICON[type],
-      onSelect: () => {
-        context.onColumnTypeChange?.(type)
-        context.onClose()
-      },
-    })
-
     return {
       id: 'change-type',
       name: context.labels?.changeType ?? 'Tipo',
       icon: TYPE_ICON[context.columnType],
-      children: (Object.entries(COLUMN_TYPE_SECTIONS) as Array<[
-        ColumnTypeSectionKey,
-        readonly ColumnDataType[],
-      ]>).map(([section, types], index) => ({
-        id: `change-type-section-${section}`,
-        name: context.labels?.columnTypeSections?.[section] ?? section,
-        separatorBefore: index > 0,
-        content: <NestedMenu nodes={types.map(typeNode)} />,
-      })),
+      children: buildColumnTypeMenuNodes(context.columnType, (type) => {
+        context.onColumnTypeChange?.(type)
+        context.onClose()
+      }, context.labels),
     }
   }
 }
 
+export function buildColumnTypeMenuNodes(
+  currentType: ColumnDataType,
+  onSelect: (type: ColumnDataType) => void,
+  labels?: ColumnHeaderMenuLabels,
+  allowedTypes?: readonly ColumnDataType[],
+): MenuNode[] {
+  const sections = Object.entries(COLUMN_TYPE_SECTIONS) as Array<[ColumnTypeSectionKey, readonly ColumnDataType[]]>
+  return sections.flatMap(([section, types]) => {
+    const options = types.filter((type) => !allowedTypes || allowedTypes.includes(type))
+    return options.length ? [{
+      id: `change-type-section-${section}`,
+      name: labels?.columnTypeSections?.[section] ?? section,
+      content: <NestedMenu nodes={options.map((type) => ({
+        id: `change-type-${type}`,
+        name: labels?.columnTypes?.[type] ?? type,
+        icon: type === currentType ? 'lucide:check' : TYPE_ICON[type],
+        onSelect: () => onSelect(type),
+      }))} />,
+    }] : []
+  }).map((node, index) => ({ ...node, separatorBefore: index > 0 }))
+}
+
 class SelectOptionsNodeHandler extends ColumnMenuNodeHandler {
   protected createNode(context: ColumnHeaderMenuContext): MenuNode | undefined {
-    if (context.columnType !== 'select' || !context.onColumnOptionsChange) return undefined
+    if ((context.columnType !== 'select' && context.columnType !== 'multi-select') || !context.onColumnOptionsChange) return undefined
 
     return {
       id: 'select-options',
@@ -244,6 +252,23 @@ class FlowConfigurationNodeHandler extends ColumnMenuNodeHandler {
   }
 }
 
+class LockColumnNodeHandler extends ColumnMenuNodeHandler {
+  protected createNode(context: ColumnHeaderMenuContext): MenuNode | undefined {
+    if (!context.onLockRequest) return undefined
+
+    return {
+      id: 'lock-column',
+      name: context.labels?.lockColumn ?? 'Bloquear edição',
+      icon: 'lucide:lock-keyhole',
+      separatorBefore: true,
+      onSelect: () => {
+        context.onClose()
+        context.onLockRequest?.()
+      },
+    }
+  }
+}
+
 class DeleteColumnNodeHandler extends ColumnMenuNodeHandler {
   protected createNode(context: ColumnHeaderMenuContext): MenuNode | undefined {
     if (!context.onColumnDelete) return undefined
@@ -276,6 +301,7 @@ function createColumnMenuChain(): ColumnMenuNodeHandler {
     .setNext(new FlowConfigurationNodeHandler())
     .setNext(new FormulaConfigurationNodeHandler())
     .setNext(new RelationConfigurationNodeHandler())
+    .setNext(new LockColumnNodeHandler())
     .setNext(new DeleteColumnNodeHandler())
   return first
 }

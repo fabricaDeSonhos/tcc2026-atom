@@ -36,4 +36,5 @@ export const mappedForm: Record<DataViewKind, FormField[]> = {
   graph: [{ key: 'loadSubItems', control: 'switch', label: 'Carregar subitens' }],
   form: [],
   heatmap: [],
+  dashboard: [],
 }

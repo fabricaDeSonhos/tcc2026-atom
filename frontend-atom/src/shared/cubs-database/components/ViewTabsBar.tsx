@@ -13,11 +13,12 @@ import { SortableContext, horizontalListSortingStrategy, useSortable } from '@dn
 import { CSS } from '@dnd-kit/utilities'
 import { Icon } from '@iconify/react'
 import { ContextMenu, DragPlaceholder, dragPlaceholderStyle, cn, type ContextMenuItem } from 'cubs-components'
+import { TextInput } from 'cubs-components/forms'
 
 import type { DataViewKind, DataViewSettings, DataViewType } from '../types'
 import { DATA_VIEW_KINDS, VIEW_KIND_ICON } from '../viewKinds'
 import { useSortableSensors } from './dndSensors'
-import { reorderViewIds } from './viewOrder'
+import { orderedViewIds, reorderViewIds } from './viewOrder'
 
 export interface ViewTabsBarProps {
   settings: DataViewSettings
@@ -32,7 +33,7 @@ export interface ViewTabsBarProps {
   onViewOrderChange?: (viewIds: string[]) => void
   /** Itens do ContextMenu da tab (aberto SOMENTE com botão direito). */
   viewMenuItems?: (viewId: string, actions: { startRename: () => void }) => ContextMenuItem[]
-  onRenameView?: (viewId: string, name: string) => void | Promise<void>
+  onRenameView?: (viewId: string, name: string) => boolean | void | Promise<boolean | void>
 }
 
 interface SortableViewTabProps {
@@ -75,8 +76,9 @@ function SortableViewTab({
     zIndex: isDragging ? 20 : undefined,
   }
   const tabClass = cn(
-    'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-1 text-sm',
+    'flex shrink-0 items-center gap-1.5 whitespace-nowrap border text-sm',
     'transition-[transform,color,background-color,border-color,box-shadow,opacity] duration-200 ease-out',
+    editing ? 'rounded-full px-2.5 py-1.5' : 'rounded px-2 py-1',
     sortable && !editing && 'cursor-grab touch-none active:cursor-grabbing',
     active
       ? 'border-divider-contrast bg-active text-foreground shadow-sm'
@@ -89,10 +91,16 @@ function SortableViewTab({
       {isDragging && <DragPlaceholder />}
       {editing ? (
         <div className={tabClass}>
-          <Icon icon={VIEW_KIND_ICON[view.view]} fontSize={15} className="shrink-0" />
-          <input
+          <Icon
+            icon={VIEW_KIND_ICON[view.view]}
+            fontSize={15}
+            className={cn('shrink-0', active && 'text-primary-ink')}
+          />
+          <TextInput
             aria-label={view.name}
             ref={(node) => { if (node && document.activeElement !== node) { node.focus(); node.select() } }}
+            size="sm"
+            surface="plain"
             value={renaming.name}
             maxLength={120}
             onChange={(event) => onRenameChange(event.target.value)}
@@ -102,7 +110,7 @@ function SortableViewTab({
               if (event.key === 'Enter') onRenameCommit()
               if (event.key === 'Escape') onRenameCancel()
             }}
-            className="min-w-20 max-w-48 bg-transparent outline-none"
+            inputClassName="h-auto w-fit min-w-[1ch] field-sizing-content rounded-none border-0 p-0"
           />
         </div>
       ) : (
@@ -119,7 +127,7 @@ function SortableViewTab({
           <Icon
             icon={VIEW_KIND_ICON[view.view]}
             fontSize={15}
-            className={cn('shrink-0', active && 'text-p-purple')}
+            className={cn('shrink-0', active && 'text-primary-ink')}
           />
           {view.name}
         </button>
@@ -134,7 +142,7 @@ function ViewTabDragOverlay({ view, active }: { view: DataViewType; active: bool
       data-view-drag-overlay
       aria-hidden="true"
       className={cn(
-        'pointer-events-none flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-1 text-sm shadow-lg ring-1 ring-p-purple-500/15',
+        'pointer-events-none flex items-center gap-1.5 whitespace-nowrap rounded border px-2 py-1 text-sm shadow-lg ring-1 ring-primary-ring/15',
         active
           ? 'border-divider-contrast bg-active text-foreground'
           : 'border-divider-contrast bg-background text-foreground',
@@ -143,7 +151,7 @@ function ViewTabDragOverlay({ view, active }: { view: DataViewType; active: bool
       <Icon
         icon={VIEW_KIND_ICON[view.view]}
         fontSize={15}
-        className={cn('shrink-0', active && 'text-p-purple')}
+        className={cn('shrink-0', active && 'text-primary-ink')}
       />
       {view.name}
     </div>
@@ -165,14 +173,7 @@ export function ViewTabsBar({
 }: ViewTabsBarProps) {
   const barRef = useRef<HTMLDivElement>(null)
   const sensors = useSortableSensors()
-  const sourceIds = useMemo(
-    () => Object.entries(settings)
-      .sort((left, right) =>
-        (left[1].order ?? Number.MAX_SAFE_INTEGER) - (right[1].order ?? Number.MAX_SAFE_INTEGER),
-      )
-      .map(([viewId]) => viewId),
-    [settings],
-  )
+  const sourceIds = useMemo(() => orderedViewIds(settings), [settings])
   const [orderedIds, setOrderedIds] = useState(sourceIds)
   const dragStartOrderRef = useRef(sourceIds)
   const [draggingViewId, setDraggingViewId] = useState<string | null>(null)
@@ -289,7 +290,7 @@ export function ViewTabsBar({
                 const left = barRect ? buttonRect.left - barRect.left : 0
                 setMenu((current) => current && current.viewId === undefined ? null : { left })
               }}
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg text-foreground opacity-60 transition-colors hover:bg-contrast hover:opacity-100 focus-visible:outline-2 focus-visible:outline-p-purple disabled:opacity-40"
+              className="flex size-8 shrink-0 items-center justify-center rounded text-foreground opacity-60 transition-colors hover:bg-contrast hover:opacity-100 focus-visible:outline-2 focus-visible:outline-primary-ring disabled:opacity-40"
             >
               <Icon aria-hidden="true" icon="lucide:circle-plus" fontSize={19} />
             </button>

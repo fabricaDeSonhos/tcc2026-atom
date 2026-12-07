@@ -3,7 +3,8 @@ import { FormProvider, useForm } from 'react-hook-form'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { Icon } from '@iconify/react'
-import { Button, TextField } from 'cubs-components'
+import { Button } from 'cubs-components'
+import { TextInput } from 'cubs-components/forms'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useQueryParams } from '@/hooks/useQueryParams'
@@ -55,16 +56,16 @@ export function VerifyEmailPage({ token }: { token: string }) {
               {i18n('pages.verify-email.invite', { author: preview.data.invite.authorName, scope: preview.data.invite.scopeName, role: preview.data.invite.roleName })}
             </p>}
             <FormProvider {...form}><form className="flex flex-col gap-4" onSubmit={form.handleSubmit((values) => complete.mutate(values))} noValidate>
-              {!preview.data.name && <TextField name="name" label={i18n('pages.sign-up.campo-nome')} autoComplete="name" rules={validators.required()}
+              {!preview.data.name && <TextInput name="name" label={i18n('pages.sign-up.campo-nome')} autoComplete="name" rules={validators.required()}
                 startAdornment={<Icon icon="lucide:user-round" className="size-4 text-p-purple-300" />}
                 className="gap-1.5 text-light-100" inputClassName="h-11 !bg-purple-800 rounded-xl border-light-500 placeholder:text-p-purple-300 focus-visible:border-p-purple-300 focus-visible:ring-p-purple-200/60"
                 errorClassName="text-p-red-300" errorInputClassName="border-p-red-300 focus-visible:border-p-red-300 focus-visible:ring-p-red-300/30" />}
-              <TextField name="password" label={i18n('pages.sign-up.campo-senha')} type="password" autoComplete="new-password"
+              <TextInput name="password" label={i18n('pages.sign-up.campo-senha')} type="password" autoComplete="new-password"
                 placeholder={i18n('pages.sign-up.campo-senha-placeholder')} rules={combineRules(validators.required(), validators.minLength(6))}
                 startAdornment={<Icon icon="lucide:lock-keyhole" className="size-4 text-p-purple-300" />}
                 className="gap-1.5 text-light-100" inputClassName="h-11 !bg-purple-800 rounded-xl border-light-500 placeholder:text-p-purple-300 focus-visible:border-p-purple-300 focus-visible:ring-p-purple-200/60"
                 errorClassName="text-p-red-300" errorInputClassName="border-p-red-300 focus-visible:border-p-red-300 focus-visible:ring-p-red-300/30" />
-              <TextField name="confirmPassword" label={i18n('pages.sign-up.campo-confirmar-senha')} type="password" autoComplete="new-password"
+              <TextInput name="confirmPassword" label={i18n('pages.sign-up.campo-confirmar-senha')} type="password" autoComplete="new-password"
                 placeholder={i18n('pages.sign-up.campo-confirmar-senha-placeholder')}
                 rules={combineRules(validators.required(), { deps: ['password'], validate: { passwordMatch: (value) => value === form.getValues('password') || i18n('validation.senhas-nao-coincidem') } })}
                 startAdornment={<Icon icon="lucide:lock-keyhole" className="size-4 text-p-purple-300" />}

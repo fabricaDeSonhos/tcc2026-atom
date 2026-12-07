@@ -44,6 +44,7 @@ export interface AuthState {
   signIn: (input: SignInInput) => Promise<AuthUser>
   signUp: (input: SignUpInput) => Promise<SignUpResult>
   completeVerification: (token: string, input: { name?: string; password: string }) => Promise<ActivationResult>
+  updateProfileName: (name: string) => Promise<AuthUser>
   signOut: () => Promise<void>
 }
 
@@ -137,6 +138,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return result
   }, [setAuthenticatedUser])
 
+  const updateProfileName = useCallback(async (name: string) => {
+    const current = userRef.current
+    if (!current) throw new Error('Sessão indisponível')
+
+    const updated = await authService.updateProfileName(current.id, name)
+    if (userRef.current === current) setAuthenticatedUser(updated)
+    return updated
+  }, [setAuthenticatedUser])
+
   const signOut = useCallback(async () => {
     // Limpa a UI ANTES da ida ao servidor: deslogar não pode ficar refém da
     // rede. O `signOut` do service nunca lança, e revoga do lado de lá.
@@ -158,9 +168,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn,
       signUp,
       completeVerification,
+      updateProfileName,
       signOut,
     }),
-    [user, restoring, ensureSession, signIn, signUp, completeVerification, signOut],
+    [user, restoring, ensureSession, signIn, signUp, completeVerification, updateProfileName, signOut],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

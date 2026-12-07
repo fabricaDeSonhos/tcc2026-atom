@@ -12,7 +12,9 @@ import type {
 
 import { TITLE_COLUMN_ID, type ApiPage, type ApiPageColumn } from '@/lib/databaseParser'
 import { apiService } from '@/services/ApiService'
-import type { PageViewRowMoveInput, PageViewRowMoveResult } from '@/shared/cubs-database/pageViewQueryContract'
+import { AppError } from '@/lib/errors'
+import { PageTemplateUnavailableError } from './PageTemplateService'
+import type { GridTrashAllRequest, GridTrashAllResult, PageViewRowMoveInput, PageViewRowMoveResult } from '@/shared/cubs-database/pageViewQueryContract'
 
 export interface DeleteRowsResult {
   deletedRowIds: string[]
@@ -34,6 +36,9 @@ export interface DeleteRowsResult {
  * somente exclusões confirmadas e exibir um aviso agregado.
  */
 export class PageWriteService {
+  private readonly pendingCellWrites = new Map<string, Promise<unknown>>()
+  private readonly pendingOptionWrites = new Map<string, Promise<void>>()
+
   /** Only Agenda establishes a default event property; database views keep dateColumnId. */
   ensureScheduleDateColumn(parentId: string): Promise<ApiPageColumn> {
     return apiService.post(`/pages/parent/${parentId}/calendar-date-column`, {})
@@ -78,9 +83,14 @@ export class PageWriteService {
     return apiService.put(`/pages/${pageId}/views/order`, { viewIds })
   }
 
-  /** Cria somente a página-filha e sua aresta com a parent; células nascem ausentes. */
-  createRow(parentId: string, input?: {title?: string | null; values?: Record<string, unknown>}): Promise<ApiPage> {
-    return apiService.post<ApiPage>(`/pages/${parentId}/page`, input ?? {})
+  /** Cria uma página-filha, com propriedades iniciais quando fornecidas. */
+  createRow(parentId: string, input?: {title?: string | null; values?: Record<string, unknown>; templatePageId?: string}): Promise<ApiPage> {
+    return apiService.post<ApiPage>(`/pages/${parentId}/page`, input ?? {}).catch(error => {
+      if (input?.templatePageId && error instanceof AppError && error.status === 404) {
+        throw new PageTemplateUnavailableError()
+      }
+      throw error
+    })
   }
 
   /** Cria apenas a definição da coluna; células EAV continuam ausentes. */
@@ -126,6 +136,11 @@ export class PageWriteService {
     }
   }
 
+  async deleteAllGridRows(pageId: string, viewId: string, input: GridTrashAllRequest): Promise<DeleteRowsResult> {
+    const { deletedRowIds } = await apiService.post<GridTrashAllResult>(`/pages/${pageId}/views/${viewId}/rows/trash`, input)
+    return { deletedRowIds, failures: [] }
+  }
+
   /** Soft delete da coluna; valores permanecem preservados sob o tombstone. */
   deleteColumn(parentId: string, columnId: string): Promise<unknown> {
     return apiService.delete(`/pages/parent/${parentId}/columns/${columnId}`)
@@ -152,13 +167,27 @@ export class PageWriteService {
     }
 
     const url = `/pages/${rowId}/column/${columnId}/value`
-    const cellExiste = previousValue !== undefined
-
-    if (value == null) {
-      return cellExiste ? apiService.delete(url) : Promise.resolve(null)
+    const write = (confirmedValue: unknown): Promise<unknown> => {
+      if (value == null) return confirmedValue !== undefined ? apiService.delete(url) : Promise.resolve(null)
+      return confirmedValue !== undefined ? apiService.put(url, { value }) : apiService.post(url, { value })
     }
+    const previous = this.pendingCellWrites.get(url)
+    const options = this.pendingOptionWrites.get(columnId)
+    if (!previous && !options && !Array.isArray(value) && !Array.isArray(previousValue)) return write(previousValue)
 
-    return cellExiste ? apiService.put(url, { value }) : apiService.post(url, { value })
+    // Cliques seguidos podem editar uma célula antes de o primeiro POST acabar.
+    // Escolha o próximo método HTTP a partir do último valor confirmado.
+    const confirmed = previous ?? Promise.resolve(previousValue)
+    const result = previous || options
+      ? confirmed.then(async (lastValue) => { await options; return write(lastValue) })
+      : write(previousValue)
+    const settled = result.then(() => value ?? undefined, () => confirmed)
+    this.pendingCellWrites.set(url, settled)
+    void settled.then(() => {
+      if (this.pendingCellWrites.get(url) === settled) this.pendingCellWrites.delete(url)
+    })
+
+    return result
   }
 
   /** Options de uma coluna select — o array COMPLETO, na ordem exibida. */
@@ -166,8 +195,8 @@ export class PageWriteService {
     parentId: string,
     columnId: string,
     options: ColumnOption[],
-  ): Promise<unknown> {
-    return apiService.put(`/pages/parent/${parentId}/columns/${columnId}`, {
+  ): Promise<ApiPageColumn> {
+    const write = () => apiService.put<ApiPageColumn>(`/pages/parent/${parentId}/columns/${columnId}`, {
       // A API fala `value` onde a lib fala `label` (ver `databaseParser`), e a
       // tradução de volta mora aqui — do mesmo jeito que a de ida mora lá.
       options: options.map((option) => ({
@@ -176,9 +205,17 @@ export class PageWriteService {
         ...(option.color && { color: option.color }),
       })),
     })
+    const previous = this.pendingOptionWrites.get(columnId)
+    const result = previous ? previous.then(write) : write()
+    const settled = result.then(() => {}, () => {})
+    this.pendingOptionWrites.set(columnId, settled)
+    void settled.then(() => {
+      if (this.pendingOptionWrites.get(columnId) === settled) this.pendingOptionWrites.delete(columnId)
+    })
+    return result
   }
 
-  renameColumn(parentId: string, columnId: string, name: string): Promise<unknown> {
+  renameColumn(parentId: string, columnId: string, name: string): Promise<ApiPageColumn> {
     return apiService.put(`/pages/parent/${parentId}/columns/${columnId}`, { name })
   }
 
@@ -198,7 +235,7 @@ export class PageWriteService {
     parentId: string,
     columnId: string,
     patch: ColumnConfigPatch,
-  ): Promise<unknown> {
+  ): Promise<ApiPageColumn> {
     return apiService.put(`/pages/parent/${parentId}/columns/${columnId}`, patch)
   }
 
@@ -215,6 +252,8 @@ export class PageWriteService {
     const body: Record<string, unknown> = {}
     if (patch.view !== undefined) body.view = patch.view
     if (patch.name !== undefined) body.name = patch.name
+    if (patch.createPageButtonLabel !== undefined) body.createPageButtonLabel = patch.createPageButtonLabel
+    if (patch.defaultPageTemplateId !== undefined) body.defaultPageTemplateId = patch.defaultPageTemplateId
     if (patch.orderedHeaderCols !== undefined) {
       body.orderedHeaderCols = patch.orderedHeaderCols
     }
@@ -222,12 +261,14 @@ export class PageWriteService {
     if (patch.columnWidths !== undefined) body.columnWidths = patch.columnWidths
     if (patch.tileSize !== undefined) body.tileSize = patch.tileSize
     if (patch.gridPropertyIds !== undefined) body.gridPropertyIds = patch.gridPropertyIds
+    if (patch.gridShowPropertyLabels !== undefined) body.gridShowPropertyLabels = patch.gridShowPropertyLabels
     if (patch.dateColumnId !== undefined) body.dateColumnId = patch.dateColumnId
     if (patch.colorColumnId !== undefined) body.colorColumnId = patch.colorColumnId
     if (patch.calendarPropertyIds !== undefined) body.calendarPropertyIds = patch.calendarPropertyIds
     if (patch.calendarShowPropertyLabels !== undefined) body.calendarShowPropertyLabels = patch.calendarShowPropertyLabels
     if (patch.form !== undefined) body.form = patch.form
     if (patch.heatmap !== undefined) body.heatmap = patch.heatmap
+    if (patch.dashboard !== undefined) body.dashboard = patch.dashboard
     if (patch.board !== undefined) body.board = patch.board
     if (patch.title !== undefined) {
       body.title = {

@@ -1,19 +1,19 @@
 import type { GlobalSettingsFragment } from "@/components/GlobalSettingsModal"
-import { NotificationCenter } from '@/components/NotificationCenter'
 import { Typography } from "@/components/Typography"
-import { SearchBar } from '@/components/SearchBar'
 import { useAuth } from "@/contexts/AuthContext"
 import { useLanguage } from "@/contexts/LanguageContext"
 import { useWorkspace } from "@/contexts/WorkspaceContext"
 import { useTheme } from "@/hooks/useTheme"
-import { useNotifications } from '@/hooks/useNotifications'
-import { useModal } from '@/hooks/useModal'
+import { useNotificationCounts } from '@/hooks/useNotifications'
+import { useWorkspaceToolbar } from '@/hooks/useWorkspaceToolbar'
 import { i18n } from "@/lib/i18n"
 import { Button, cn, Popover, SOFT_SELECTION_CLASSES, Switch } from "@/shared/cubs-components"
 import { Icon } from "@iconify/react"
 import { useLocation, useNavigate } from "@tanstack/react-router"
-import React from "react"
+import React, { useEffect, useRef, useState } from "react"
 import { WorkspaceButton } from './WorkspaceButton'
+import { SidebarToolbarLink } from './SidebarToolbarLink'
+import './sidebar.css'
 
 export interface SidebarProps {
     collapsed: boolean
@@ -24,6 +24,38 @@ export interface SidebarProps {
     mobile?: boolean
     onNavigate?: () => void
 };
+
+function SidebarScrollArea({ children }: { children: React.ReactNode }) {
+    const scrollRef = useRef<HTMLDivElement>(null)
+    const contentRef = useRef<HTMLDivElement>(null)
+    const [moreBelow, setMoreBelow] = useState(false)
+
+    useEffect(() => {
+        const scroll = scrollRef.current
+        const content = contentRef.current
+        if (!scroll || !content) return
+        const update = () => setMoreBelow(scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop > 1)
+        const observer = new ResizeObserver(update)
+        observer.observe(scroll)
+        observer.observe(content)
+        scroll.addEventListener('scroll', update, { passive: true })
+        update()
+        return () => {
+            observer.disconnect()
+            scroll.removeEventListener('scroll', update)
+        }
+    }, [])
+
+    return <div className="sidebar-scroll-body relative min-h-0 w-full flex-1">
+        <div className="sidebar-scroll" ref={scrollRef}>
+            <div ref={contentRef} className="sidebar-scroll-content pb-2">{children}</div>
+        </div>
+        <div aria-hidden="true" className={cn(
+            'pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-background to-transparent transition-opacity',
+            moreBelow ? 'opacity-100' : 'opacity-0',
+        )} />
+    </div>
+}
 
 export default ({ 
     collapsed, 
@@ -41,12 +73,13 @@ export default ({
     const location = useLocation()
 
     const workspaceState = useWorkspace()
-    const { openModal } = useModal()
 
     const currentWorkspaceId = workspaceState.workspaceId
     const currentPageRootId = workspaceState.workspace?.pageRootId
     const userLabel = auth.user?.name ?? auth.user?.email ?? i18n('pages.app.account-menu.user')
-    const notifications = useNotifications(currentWorkspaceId)
+    const { data: counts } = useNotificationCounts(currentWorkspaceId)
+    const toolbar = useWorkspaceToolbar(currentWorkspaceId)
+    const shortcuts = toolbar.data?.shortcuts ?? []
 
     const workspacePath = currentPageRootId
         ? `/${currentLang}/page/${currentPageRootId}`
@@ -127,15 +160,14 @@ export default ({
                 mobile
                     ? 'h-full w-full gap-3 p-3'
                     : cn(
-                        'm-3 rounded-2xl border border-divider-contrast p-2 shadow-2xl shadow-dark-900/15 backdrop-blur-xl',
+                        'm-3 items-start rounded-2xl border border-divider-contrast px-2.25 py-2 shadow-2xl shadow-dark-900/15 backdrop-blur-xl',
                         'transition-[width] duration-300 ease-in-out',
-                        collapsed ? 'w-14 items-center' : 'w-48 items-start',
+                        collapsed ? 'w-14' : 'w-48',
                     ),
             )}
         >
-            <div className={cn('min-h-0 flex-1 overflow-y-auto', collapsed ? 'w-9 transition-[width] delay-300 duration-150' : 'w-full')}>
+            <SidebarScrollArea key={currentWorkspaceId}>
                 {mobile && <div className="mb-3"><WorkspaceButton mobile onNavigate={onNavigate} /></div>}
-                {mobile && <SearchBar className="mb-3 w-full" />}
                 <nav>
                     <ul className={cn('flex flex-col gap-1')}>
                         {navItems.map((item, index) => (
@@ -147,8 +179,7 @@ export default ({
                                     aria-label={item.name}
                                     aria-current={item.active ? 'page' : undefined}
                                     className={cn(
-                                        collapsed ? 'w-9' : 'w-full',
-                                        'h-9 px-2 flex flex-nowrap justify-start items-center rounded text-sm ease-in-out duration-300 transition-[width,color,background-color,box-shadow] overflow-clip',
+                                        'flex h-9 w-full items-center justify-start gap-1 overflow-clip rounded px-2 text-left text-sm transition-colors',
                                         mobile && 'h-11 rounded-lg',
                                         item.active
                                             ? SOFT_SELECTION_CLASSES
@@ -157,7 +188,7 @@ export default ({
                                     )}
                                 >
                                     <Icon icon={item.icon} fontSize={20} className={cn('shrink-0')} />
-                                    <Typography variant="body" as="span" className={cn('truncate whitespace-nowrap transition-[margin]', collapsed ? 'ml-2' : 'ml-1')}>
+                                    <Typography variant="body" as="span" className="min-w-0 truncate">
                                         {item.name}
                                     </Typography>
                                 </button>
@@ -165,8 +196,51 @@ export default ({
                         ))}
                     </ul>
                 </nav>
-            </div>
-            <div className={cn('w-full flex flex-col gap-2')}>
+                {shortcuts.length > 0 && <>
+                    <hr className="mx-1 my-2 border-divider" />
+                    <nav aria-label={i18n('pages.app.cubs-database.form.toolbar.title')}>
+                        <ul className="flex flex-col gap-1">
+                            {shortcuts.map(shortcut => (
+                                <li key={shortcut.revision}>
+                                    <SidebarToolbarLink shortcut={shortcut} lang={currentLang} mobile={mobile} onNavigate={onNavigate} />
+                                </li>
+                            ))}
+                        </ul>
+                    </nav>
+                </>}
+            </SidebarScrollArea>
+            <div className="flex w-full shrink-0 flex-col gap-2">
+                <nav aria-label={i18n('pages.app.notifications.navigation')} className="flex flex-col gap-1">
+                    {(['inbox', 'alerts'] as const).map((category) => {
+                        const label = i18n('common.navigation.' + category)
+                        const to = category === 'inbox' ? '/$lang/inbox' : '/$lang/alerts'
+                        const active = location.pathname === '/' + currentLang + '/' + category
+                        const count = counts?.[category] ?? 0
+                        return <button key={category} type="button" disabled={!currentWorkspaceId}
+                            title={collapsed ? label : undefined}
+                            aria-label={label}
+                            aria-describedby={count > 0 ? 'sidebar-unread-' + category : undefined}
+                            aria-current={active ? 'page' : undefined}
+                            onClick={() => {
+                                onNavigate?.()
+                                if (!active) void navigate({ to, params: { lang: currentLang }, search: {} })
+                            }}
+                            className={cn('relative flex h-9 w-full items-center gap-1.5 rounded px-2 text-left text-sm disabled:opacity-45',
+                                mobile && 'h-11 rounded-lg',
+                                active ? SOFT_SELECTION_CLASSES : 'hover:bg-active')}>
+                            <Icon icon={category === 'inbox' ? 'lucide:inbox' : 'lucide:bell'} fontSize={20} className="shrink-0" aria-hidden="true" />
+                            <span className="min-w-0 flex-1 truncate">{label}</span>
+                            {count > 0 && <span
+                                className={cn('flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-4 font-semibold text-on-primary',
+                                    collapsed && 'absolute right-0 top-0')}>
+                                <span aria-hidden="true">{count > 99 ? '99+' : count}</span>
+                                <span className="sr-only" id={'sidebar-unread-' + category}>
+                                    {i18n('pages.app.notifications.unread-count', { count })}
+                                </span>
+                            </span>}
+                        </button>
+                    })}
+                </nav>
                 <Popover
                     open={accountMenuOpen}
                     onOpenChange={setAccountMenuOpen}
@@ -178,17 +252,16 @@ export default ({
                             variant="text"
                             color="from-theme"
                             className={cn(
-                                collapsed ? 'w-9' : 'w-full',
-                                'h-9 px-2 flex flex-nowrap justify-start items-center rounded text-sm ease-in-out duration-300 transition-[width,color,background-color,box-shadow] overflow-clip',
+                                'flex h-9 w-full items-center justify-start gap-1 overflow-clip rounded px-2 text-left text-sm',
                                 mobile && 'h-11 rounded-lg',
                             )}
                             aria-label={i18n('pages.app.account-menu.open')}
                         >
-                            <Icon icon="lucide:circle-user-round" fontSize={20} className="shrink-0" />
+                            <Icon icon="lucide:circle-user-round" fontSize={20} className="shrink-0" aria-hidden="true" />
                             <Typography
                                 variant="body"
                                 as="span"
-                                className={cn('truncate whitespace-nowrap transition-[margin]', collapsed ? 'ml-2' : 'ml-1')}
+                                className="min-w-0 truncate"
                             >
                                 {userLabel}
                             </Typography>
@@ -223,14 +296,14 @@ export default ({
                                     onClick: () => {
                                         setAccountMenuOpen(false)
                                         onNavigate?.()
-                                        openModal({
-                                            size: 'sm',
-                                            content: ({ closeModal }) => <NotificationCenter onClose={closeModal} />,
+                                        void navigate({
+                                            to: '/$lang/workspaces',
+                                            params: { lang: currentLang },
+                                            search: { choose: true, tab: 'workspaces' },
                                         })
                                     },
-                                    icon: 'lucide:bell',
-                                    label: i18n('pages.app.account-menu.notifications'),
-                                    badge: notifications.unreadCount,
+                                    icon: 'lucide:layout-grid',
+                                    label: i18n('common.navigation.workspace-overview'),
                                 },
                                 { divider: true },
                                 {
@@ -239,7 +312,7 @@ export default ({
                                     label: i18n('pages.app.account-menu.logout'),
                                     classNames: 'text-p-red hover:bg-p-red/10 focus-visible:bg-p-red/10 focus-visible:ring-p-red/25'
                                 }
-                            ] as { divider?: boolean; disabled?: boolean; render?: () => React.ReactNode; onClick?: () => void; icon?: string; label?: string; classNames?: string; badge?: number }[]).map((item, index) => {
+                            ] as { divider?: boolean; disabled?: boolean; render?: () => React.ReactNode; onClick?: () => void; icon?: string; label?: string; classNames?: string }[]).map((item, index) => {
                                 if (item.divider) 
                                     return <hr key={index} className="border-divider-contrast my-1 z-0" />
 
@@ -255,14 +328,13 @@ export default ({
                                         role="menuitem"
                                         className={cn(
                                             "cursor-pointer flex w-full justify-start items-center gap-2 h-6 rounded-lg px-2 py-4 text-left text-sm transition-[color,background-color] bg-transparent focus-visible:outline-none",
-                                            item.classNames ?? 'hover:bg-p-purple/10 hover:text-p-purple focus-visible:bg-p-purple/10 focus-visible:text-p-purple',
+                                            item.classNames ?? 'hover:bg-primary/10 hover:text-primary-ink focus-visible:bg-primary/10 focus-visible:text-primary-ink',
                                         )}
                                         onClick={item?.onClick}
                                         disabled={item?.disabled}
                                     >
                                         {item.icon && <Icon icon={item.icon} className="sizes-5 shrink-0" />}
                                         <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                                        {Boolean(item.badge) && <span className="flex min-w-5 items-center justify-center rounded-full bg-p-purple px-1.5 py-0.5 text-[10px] font-semibold text-white">{item.badge}</span>}
                                     </Button>
                                 )
                             })

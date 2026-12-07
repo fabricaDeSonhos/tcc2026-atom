@@ -1,16 +1,17 @@
-import type { Editor } from '@tiptap/core'
+import { isActive, type Editor } from '@tiptap/core'
+import type { EditorState } from '@tiptap/pm/state'
 import { useEditorState } from '@tiptap/react'
 import { BubbleMenu } from '@tiptap/react/menus'
 import { Icon } from '@iconify/react'
-import { Button, FilePicker, Popover, TextField, cn } from 'cubs-components'
-import { useCallback, useRef, useState, type ReactNode } from 'react'
+import { Button, OPTION_COLORS, OPTION_COLOR_SWATCH, Popover, cn } from 'cubs-components'
+import { useState, type ReactNode } from 'react'
 
 import { Typography } from '@components/Typography'
 import { i18n } from '@/lib/i18n'
 
 import { adjustCurrentBlockIndent } from './editorExtensions'
 import { insertBlockFromCatalog } from './blockCatalog'
-import { EDITOR_IMAGE_ACCEPT, insertImageFile } from './imageBlock'
+import { LinkFields } from './LinkFields'
 
 interface EditorMenusProps {
   editor: Editor
@@ -48,24 +49,6 @@ function ToolbarButton({ label, icon, text, active, onSelect }: ToolbarButtonPro
         </Typography>
       )}
     </Button>
-  )
-}
-
-function ImageUploadButton({ editor, onSelect }: EditorMenusProps & { onSelect?: () => void }) {
-  return (
-    <FilePicker
-      accept={EDITOR_IMAGE_ACCEPT}
-      label={i18n('pages.block-editor.toolbar.image-upload')}
-      icon="lucide:image-up"
-      variant="text"
-      color="from-theme"
-      className="size-9 p-0"
-      onMouseDown={(event) => event.preventDefault()}
-      onFileSelect={(file) => {
-        onSelect?.()
-        void insertImageFile(editor, file).catch(console.error)
-      }}
-    />
   )
 }
 
@@ -120,30 +103,16 @@ function EmphasisGroup({ editor }: EditorMenusProps) {
   )
 }
 
-type InsertMode = 'actions' | 'link'
+type InsertMode = 'actions' | 'link' | 'link-card'
 
 function InsertGroup({ editor }: EditorMenusProps) {
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState<InsertMode>('actions')
-  const [value, setValue] = useState('')
+  const [href, setHref] = useState('')
 
   const close = () => {
     setOpen(false)
     setMode('actions')
-    setValue('')
-  }
-
-  const startLink = () => {
-    const href = editor.getAttributes('link').href
-    setValue(typeof href === 'string' ? href : 'https://')
-    setMode('link')
-  }
-
-  const applyLink = () => {
-    const href = value.trim()
-    if (!href) editor.chain().focus().extendMarkRange('link').unsetLink().run()
-    else editor.chain().focus().extendMarkRange('link').setLink({ href }).run()
-    close()
   }
 
   return (
@@ -157,6 +126,7 @@ function InsertGroup({ editor }: EditorMenusProps) {
       align="center"
       sideOffset={8}
       className="p-2"
+      onCloseAutoFocus={(event) => event.preventDefault()}
       trigger={
         <Button
           variant="text"
@@ -172,10 +142,19 @@ function InsertGroup({ editor }: EditorMenusProps) {
       {mode === 'actions' ? (
         <div className="flex items-center gap-1">
           <ToolbarButton
-            label={i18n('pages.block-editor.toolbar.link')}
+            label={i18n('pages.block-editor.toolbar.inline-link')}
             icon="lucide:link"
             active={editor.isActive('link')}
-            onSelect={startLink}
+            onSelect={() => {
+              const currentHref = editor.getAttributes('link').href
+              setHref(typeof currentHref === 'string' ? currentHref : '')
+              setMode('link')
+            }}
+          />
+          <ToolbarButton
+            label={i18n('pages.block-editor.blocks.link-card')}
+            icon="lucide:panel-top"
+            onSelect={() => setMode('link-card')}
           />
           <ToolbarButton
             label={i18n('pages.block-editor.toolbar.code')}
@@ -199,65 +178,30 @@ function InsertGroup({ editor }: EditorMenusProps) {
             onSelect={() => { close(); insertBlockFromCatalog(editor, 'math-block') }} />
           <ToolbarButton label={i18n('pages.block-editor.blocks.code-block')} icon="lucide:square-code"
             onSelect={() => { close(); insertBlockFromCatalog(editor, 'code-block') }} />
-          <ImageUploadButton editor={editor} onSelect={close} />
         </div>
       ) : (
-        <div className="flex w-72 items-end gap-2">
-          <TextField
-            size="sm"
-            surface="background"
-            className="min-w-0 flex-1"
-            label={i18n('pages.block-editor.toolbar.link-value')}
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter') return
-              event.preventDefault()
-              applyLink()
+        <div className="w-[min(18rem,calc(100vw-3rem))] p-1">
+          <LinkFields
+            card={mode === 'link-card'}
+            initialHref={mode === 'link' ? href : undefined}
+            initialTitle={mode === 'link-card' ? editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, ' ') : undefined}
+            onApply={(address, title) => {
+              const applied = mode === 'link-card'
+                ? insertBlockFromCatalog(editor, 'link-card', { href: address, title })
+                : editor.chain().focus().extendMarkRange('link').setLink({ href: address }).run()
+              if (applied) close()
+              return applied
             }}
+            onRemove={mode === 'link' && href ? () => {
+              editor.chain().focus().extendMarkRange('link').unsetLink().run()
+              close()
+            } : undefined}
           />
-          <Button className="h-9 px-3" onClick={applyLink}>
-            <Icon icon="lucide:check" fontSize={16} />
-            <Typography variant="caption" as="span" className="sr-only">
-              {i18n('pages.block-editor.toolbar.apply')}
-            </Typography>
-          </Button>
         </div>
       )}
     </Popover>
   )
 }
-
-const COLORS = [
-  {
-    id: 'purple',
-    labelKey: 'pages.block-editor.colors.purple',
-    value: 'var(--p-purple)',
-    highlight: 'color-mix(in oklab, var(--p-purple) 28%, transparent)',
-    className: 'bg-p-purple',
-  },
-  {
-    id: 'blue',
-    labelKey: 'pages.block-editor.colors.blue',
-    value: 'var(--p-blue)',
-    highlight: 'color-mix(in oklab, var(--p-blue) 28%, transparent)',
-    className: 'bg-p-blue',
-  },
-  {
-    id: 'green',
-    labelKey: 'pages.block-editor.colors.green',
-    value: 'var(--p-green)',
-    highlight: 'color-mix(in oklab, var(--p-green) 28%, transparent)',
-    className: 'bg-p-green',
-  },
-  {
-    id: 'red',
-    labelKey: 'pages.block-editor.colors.red',
-    value: 'var(--p-red)',
-    highlight: 'color-mix(in oklab, var(--p-red) 28%, transparent)',
-    className: 'bg-p-red',
-  },
-] as const
 
 interface ColorSwatchProps {
   label: string
@@ -286,51 +230,42 @@ function ColorSwatch({ label, className, active, onSelect }: ColorSwatchProps) {
 function ColorGroup({ editor }: EditorMenusProps) {
   return (
     <MenuGroup label={i18n('pages.block-editor.toolbar.colors')} icon="lucide:palette">
-      <div className="flex w-56 flex-col gap-3 p-1">
-        <div className="flex items-center justify-between gap-3">
-          <Typography variant="caption" as="span">
-            {i18n('pages.block-editor.toolbar.text-color')}
-          </Typography>
-          <div className="flex items-center gap-1.5">
-            {COLORS.map((color) => (
-              <ColorSwatch
-                key={color.id}
-                label={i18n(color.labelKey)}
-                className={color.className}
-                active={editor.isActive('textStyle', { color: color.value })}
-                onSelect={() => editor.chain().focus().setColor(color.value).run()}
+      <div className="grid gap-2 p-1">
+        {(['text-color', 'markup-color'] as const).map((mode) => {
+          const markup = mode === 'markup-color'
+          const label = i18n(`pages.block-editor.toolbar.${mode}`)
+          return <div key={mode} role="group" aria-label={label}>
+            <div className="flex items-center justify-between gap-3">
+              <Typography variant="caption" as="span">{label}</Typography>
+              <ToolbarButton
+                label={i18n(`pages.block-editor.toolbar.${markup ? 'clear-markup' : 'clear-color'}`)}
+                icon="lucide:rotate-ccw"
+                onSelect={() => {
+                  const chain = editor.chain().focus()
+                  if (markup) chain.unsetHighlight().run()
+                  else chain.unsetColor().run()
+                }}
               />
-            ))}
-            <ToolbarButton
-              label={i18n('pages.block-editor.toolbar.clear-color')}
-              icon="lucide:rotate-ccw"
-              onSelect={() => editor.chain().focus().unsetColor().run()}
-            />
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {OPTION_COLORS.map((color) => {
+                const token = `var(--p-${color})`
+                const value = markup ? `color-mix(in oklab, ${token} 28%, transparent)` : token
+                return <ColorSwatch
+                  key={color}
+                  label={i18n(`pages.block-editor.colors.${color}`)}
+                  className={OPTION_COLOR_SWATCH[color]}
+                  active={editor.isActive(markup ? 'highlight' : 'textStyle', { color: value })}
+                  onSelect={() => {
+                    const chain = editor.chain().focus()
+                    if (markup) chain.setHighlight({ color: value }).run()
+                    else chain.setColor(value).run()
+                  }}
+                />
+              })}
+            </div>
           </div>
-        </div>
-        <div className="flex items-center justify-between gap-3">
-          <Typography variant="caption" as="span">
-            {i18n('pages.block-editor.toolbar.markup-color')}
-          </Typography>
-          <div className="flex items-center gap-1.5">
-            {COLORS.map((color) => (
-              <ColorSwatch
-                key={color.id}
-                label={i18n(color.labelKey)}
-                className={color.className}
-                active={editor.isActive('highlight', { color: color.highlight })}
-                onSelect={() =>
-                  editor.chain().focus().setHighlight({ color: color.highlight }).run()
-                }
-              />
-            ))}
-            <ToolbarButton
-              label={i18n('pages.block-editor.toolbar.clear-markup')}
-              icon="lucide:rotate-ccw"
-              onSelect={() => editor.chain().focus().unsetHighlight().run()}
-            />
-          </div>
-        </div>
+        })}
       </div>
     </MenuGroup>
   )
@@ -347,6 +282,26 @@ function HeadingGroup({ editor }: EditorMenusProps) {
             text={`H${level}`}
             active={editor.isActive('heading', { level })}
             onSelect={() => editor.chain().focus().toggleHeading({ level }).run()}
+          />
+        ))}
+      </div>
+    </MenuGroup>
+  )
+}
+
+const TEXT_ALIGNMENTS = ['left', 'center', 'right', 'justify'] as const
+
+function TextAlignmentGroup({ editor }: EditorMenusProps) {
+  return (
+    <MenuGroup label={i18n('pages.block-editor.toolbar.alignment')} icon="lucide:align-left">
+      <div className="flex items-center gap-1">
+        {TEXT_ALIGNMENTS.map((alignment) => (
+          <ToolbarButton
+            key={alignment}
+            label={i18n(`pages.block-editor.toolbar.align-${alignment}`)}
+            icon={`lucide:align-${alignment}`}
+            active={editor.isActive({ textAlign: alignment }) || (alignment === 'left' && editor.isActive({ textAlign: null }))}
+            onSelect={() => editor.chain().focus().setTextAlign(alignment).run()}
           />
         ))}
       </div>
@@ -386,13 +341,17 @@ function ListIndentControls({ editor }: EditorMenusProps) {
   )
 }
 
+function shouldShowBubbleMenu({ state, from, to }: { state: EditorState; from: number; to: number }) {
+  return !state.selection.empty && from !== to &&
+    !isActive(state, 'inlineMath') && !isActive(state, 'blockMath') && !isActive(state, 'codeBlock') &&
+    !isActive(state, 'linkCard')
+}
+
 export function EditorMenus({ editor }: EditorMenusProps) {
-  const selectionRef = useRef(editor.state.selection)
   const menuState = useEditorState({
     editor,
     selector: ({ editor: currentEditor }) => {
       const currentSelection = currentEditor.state.selection
-      selectionRef.current = currentSelection
       return {
         from: currentSelection.from,
         to: currentSelection.to,
@@ -407,22 +366,11 @@ export function EditorMenus({ editor }: EditorMenusProps) {
           currentEditor.getAttributes('textStyle').color ?? '',
           currentEditor.getAttributes('highlight').color ?? '',
           currentEditor.getAttributes('heading').level ?? '',
+          ...TEXT_ALIGNMENTS.map((alignment) => currentEditor.isActive({ textAlign: alignment })),
         ].join('|'),
       }
     },
   })
-  const shouldShowBubbleMenu = useCallback(({
-    state,
-    from,
-    to,
-  }: {
-    state: typeof editor.state
-    from: number
-    to: number
-  }) => {
-    selectionRef.current = state.selection
-    return !selectionRef.current.empty && from !== to && !editor.isActive('inlineMath') && !editor.isActive('blockMath') && !editor.isActive('codeBlock')
-  }, [])
 
   return (
     <>
@@ -442,13 +390,15 @@ export function EditorMenus({ editor }: EditorMenusProps) {
         <span className="mx-0.5 h-6 w-px bg-divider" aria-hidden="true" />
         <ColorGroup editor={editor} />
         <span className="mx-0.5 h-6 w-px bg-divider" aria-hidden="true" />
-        <HeadingGroup editor={editor} />
         {menuState.listSelected && (
           <>
-            <span className="mx-0.5 h-6 w-px bg-divider" aria-hidden="true" />
             <ListIndentControls editor={editor} />
+            <span className="mx-0.5 h-6 w-px bg-divider" aria-hidden="true" />
           </>
         )}
+        <HeadingGroup editor={editor} />
+        <span className="mx-0.5 h-6 w-px bg-divider" aria-hidden="true" />
+        <TextAlignmentGroup editor={editor} />
       </BubbleMenu>
 
     </>

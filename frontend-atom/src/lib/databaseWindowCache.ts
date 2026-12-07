@@ -96,9 +96,17 @@ export function trimDatabaseWindows(windows: CachedDatabaseWindow[], viewports: 
 }
 
 export function mergeDatabaseWindow(windows: CachedDatabaseWindow[], incoming: CachedDatabaseWindow, direction: 'next' | 'previous', replaceId?: number): CachedDatabaseWindow[] {
-  if (replaceId !== undefined) return windows.map((window) => window.id === replaceId ? incoming : window)
+  if (replaceId !== undefined && !windows.some((window) => window.id === replaceId)) return windows
   const ids = new Set(incoming.rows.map((row) => row.id))
-  const cleaned = windows.map((window) => window.key !== incoming.key || !window.rows.some((row) => ids.has(row.id)) ? window : { ...window, rows: window.rows.filter((row) => !ids.has(row.id)) })
+  // Board lanes are mutually exclusive. An authoritative slice can claim a
+  // moved card before the old lane (or an overlapping slice) is refreshed.
+  const cleaned = windows.map((window) => {
+    if (window.id === replaceId) return incoming
+    const sharesRows = window.key === incoming.key || (window.scope.type === 'board' && incoming.scope.type === 'board')
+    if (!sharesRows || !window.rows.some((row) => ids.has(row.id))) return window
+    return { ...window, rows: window.rows.filter((row) => !ids.has(row.id)) }
+  })
+  if (replaceId !== undefined) return cleaned
   const indices = cleaned.flatMap((window, index) => window.key === incoming.key ? [index] : [])
   const insertion = direction === 'previous' ? indices[0] ?? cleaned.length : (indices.at(-1) ?? cleaned.length - 1) + 1
   cleaned.splice(insertion, 0, incoming)

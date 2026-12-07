@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type FocusEvent } from 'react'
-import { Checkbox, IconPicker, Select, Switch, TextField, type IconPickerLabels } from 'cubs-components'
+import { useCallback, useEffect, useId, useRef, useState, type FocusEvent } from 'react'
+import { Checkbox, IconPicker, Switch, type IconPickerLabels } from 'cubs-components'
+import { SelectInput, TextInput } from 'cubs-components/forms'
 
-import type { BoardViewConfig, CatalogIcon, DataViewKind, DataViewType, FormViewConfig, HeatmapConfig, HeaderCol } from '../types'
+import type { BoardViewConfig, DataViewKind, DataViewType, FormViewConfig, HeatmapConfig, HeaderCol } from '../types'
 import { createDefaultFormViewConfig } from '../formView'
 import { mappedForm, type ViewMockSettings } from '../viewSettings'
 import { heatmapRuleDescription } from '../heatmap'
@@ -91,7 +92,7 @@ function FormButtonLabelField({
     else if (!next) setDraft(value)
   }
   return (
-    <TextField
+    <TextInput
       label={label}
       value={draft}
       maxLength={80}
@@ -101,6 +102,11 @@ function FormButtonLabelField({
       onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur() }}
     />
   )
+}
+
+const iconPickerLabels: IconPickerLabels = {
+  choose: 'Escolher ícone', search: 'Buscar ícone', empty: 'Nenhum ícone encontrado',
+  loading: 'Carregando ícones…', loadMore: 'Carregar mais',
 }
 
 export function ViewSettingsForm({
@@ -115,6 +121,9 @@ export function ViewSettingsForm({
   onCalendarPropertyIdsChange,
   gridPropertyIds,
   onGridPropertyIdsChange,
+  gridShowPropertyLabels,
+  onGridShowPropertyLabelsChange,
+  gridShowPropertyLabelsLabel,
   calendarPropertyLabels,
   form,
   onFormChange,
@@ -137,6 +146,9 @@ export function ViewSettingsForm({
   onCalendarPropertyIdsChange?: (columnIds: string[]) => void
   gridPropertyIds?: string[]
   onGridPropertyIdsChange?: (columnIds: string[]) => void
+  gridShowPropertyLabels?: boolean
+  onGridShowPropertyLabelsChange?: (showLabels: boolean) => void
+  gridShowPropertyLabelsLabel?: string
   calendarPropertyLabels?: PrioritySelectLabels
   form?: FormViewConfig
   onFormChange?: (form: FormViewConfig) => void
@@ -149,10 +161,11 @@ export function ViewSettingsForm({
     iconPicker: IconPickerLabels
   }
 }) {
+  const formSettingsId = useId()
   const dateColumns = columns.filter((column) => column.type === 'date')
   const colorColumns = columns.filter((column) => column.type === 'select')
   const activeDateColumnId = calendar?.dateColumnId ?? dateColumns[0]?.id
-  const propertyColumns = columns.filter((column) => column.key !== 'title' && column.id !== activeDateColumnId && column.type !== 'flow')
+  const propertyColumns = columns.filter((column) => column.key !== 'title' && column.id !== activeDateColumnId)
   const visiblePropertyIds = calendarPropertyIds ?? propertyColumns.map((column) => column.id)
   const defaultForm = createDefaultFormViewConfig(columns)
   const activeForm = form ?? defaultForm
@@ -170,9 +183,9 @@ export function ViewSettingsForm({
     })
   }
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-4 empty:hidden">
       {type === 'board' ? <>
-        <Select label="Propriedade do Board" aria-label="Propriedade do Board" value={board?.selectColumnId ?? colorColumns[0]?.id ?? ''}
+        <SelectInput label="Propriedade do Board" aria-label="Propriedade do Board" value={board?.selectColumnId ?? colorColumns[0]?.id ?? ''}
           disabled={!onBoardChange} options={colorColumns.map((column) => ({ value: column.id, label: column.title }))}
           onValueChange={(selectColumnId) => onBoardChange?.({ selectColumnId, optionOrder: [], collapsedOptionIds: [] })} />
         <Checkbox label="Mostrar nomes das propriedades" checked={board?.showPropertyLabels !== false} disabled={!onBoardChange}
@@ -183,21 +196,21 @@ export function ViewSettingsForm({
           labels={calendarPropertyLabels ?? { trigger: 'Propriedades visíveis', search: 'Buscar propriedade', empty: 'Nenhuma propriedade', drag: 'Reordenar propriedade', select: 'Mostrar propriedade', priority: 'Posição', clear: 'Ocultar todas' }} />
       </> : null}
       {type === 'timeline' ? <>
-        <Select label="Propriedade de data" aria-label="Propriedade de data" disabled={!onCalendarChange}
+        <SelectInput label="Propriedade de data" aria-label="Propriedade de data" disabled={!onCalendarChange}
           value={calendar?.dateColumnId ?? dateColumns[0]?.id ?? ''}
           options={dateColumns.map(column => ({value: column.id, label: column.title}))}
           onValueChange={dateColumnId => onCalendarChange?.({dateColumnId})} />
-        <Select label="Propriedade de cor" aria-label="Propriedade de cor" disabled={!onCalendarChange}
+        <SelectInput label="Propriedade de cor" aria-label="Propriedade de cor" disabled={!onCalendarChange}
           value={calendar?.colorColumnId ?? '__default__'}
           options={[{value: '__default__', label: 'Cor padrão'}, ...colorColumns.map(column => ({value: column.id, label: column.title}))]}
           onValueChange={value => onCalendarChange?.({colorColumnId: value === '__default__' ? null : value})} />
       </> : null}
       {type === 'calendar' ? <>
-        <Select label={calendarLabels?.dateProperty ?? 'Propriedade de data'} aria-label={calendarLabels?.dateProperty ?? 'Propriedade de data'}
+        <SelectInput label={calendarLabels?.dateProperty ?? 'Propriedade de data'} aria-label={calendarLabels?.dateProperty ?? 'Propriedade de data'}
           value={calendar?.dateColumnId ?? dateColumns[0]?.id ?? ''}
           options={dateColumns.map((column) => ({ value: column.id, label: column.title }))}
           onValueChange={(dateColumnId) => onCalendarChange?.({ dateColumnId })} />
-        <Select label={calendarLabels?.colorProperty ?? 'Propriedade de cor'} aria-label={calendarLabels?.colorProperty ?? 'Propriedade de cor'}
+        <SelectInput label={calendarLabels?.colorProperty ?? 'Propriedade de cor'} aria-label={calendarLabels?.colorProperty ?? 'Propriedade de cor'}
           value={calendar?.colorColumnId ?? '__default__'}
           options={[{ value: '__default__', label: calendarLabels?.defaultColor ?? 'Automática (primeira seleção)' }, ...colorColumns.map((column) => ({ value: column.id, label: column.title }))]}
           onValueChange={(value) => onCalendarChange?.({ colorColumnId: value === '__default__' ? null : value })} />
@@ -217,38 +230,39 @@ export function ViewSettingsForm({
           disabled={!onCalendarPropertyIdsChange}
         />
       </> : null}
-      {type === 'form' && activeForm ? <>
-        <Select
-          label={formLabels?.flow ?? 'Flow executado no envio'}
-          aria-label={formLabels?.flow ?? 'Flow executado no envio'}
-          value={activeForm.flowColumnId}
-          options={flowColumns.map((column) => ({ value: column.id, label: column.title }))}
-          disabled={!onFormChange}
-          onValueChange={(flowColumnId) => updateForm({ flowColumnId })}
-        />
-        <FormButtonLabelField
-          label={formLabels?.buttonLabel ?? 'Texto do botão'}
-          value={activeForm.submitButton.label}
-          disabled={!onFormChange}
-          onCommit={(label) => updateSubmitButton({ label })}
-        />
-        <IconPicker
-          label={formLabels?.buttonIcon ?? 'Ícone do botão'}
-          labels={formLabels?.iconPicker ?? {
-            choose: 'Escolher ícone',
-            search: 'Buscar ícone',
-            empty: 'Nenhum ícone encontrado',
-            loading: 'Carregando ícones…',
-            loadMore: 'Carregar mais',
-          }}
-          value={activeForm.submitButton.icon ?? undefined}
-          disabled={!onFormChange}
-          onValueChange={(icon) => updateSubmitButton({ icon: icon as CatalogIcon })}
-        />
-      </> : null}
+      {type === 'form' && activeForm ? (
+        <section aria-labelledby={`${formSettingsId}-submit`} className="grid gap-4">
+          <div>
+            <h3 id={`${formSettingsId}-submit`} className="text-sm font-semibold">Envio das respostas</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Personalize o botão de envio e escolha o Flow que recebe as respostas.</p>
+          </div>
+          <div className="grid gap-3 min-[430px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+            <FormButtonLabelField
+              label={formLabels?.buttonLabel ?? 'Texto do botão'}
+              value={activeForm.submitButton.label}
+              disabled={!onFormChange}
+              onCommit={(label) => updateSubmitButton({ label })}
+            />
+            <IconPicker
+              label={formLabels?.buttonIcon ?? 'Ícone do botão'}
+              labels={formLabels?.iconPicker ?? iconPickerLabels}
+              value={activeForm.submitButton.icon ?? undefined}
+              disabled={!onFormChange}
+              onValueChange={(icon) => updateSubmitButton({ icon })}
+            />
+          </div>
+          <SelectInput
+            label={formLabels?.flow ?? 'Fluxo para enviar'}
+            value={activeForm.flowColumnId}
+            options={flowColumns.map((column) => ({ value: column.id, label: column.title }))}
+            disabled={!onFormChange}
+            onValueChange={(flowColumnId) => updateForm({ flowColumnId })}
+          />
+        </section>
+      ) : null}
       {type === 'heatmap' && heatmap ? <>
         <h3 className="text-sm font-semibold">Regra do mapa de calor</h3>
-        <Select label="Propriedade de data" aria-label="Propriedade de data" value={heatmap.dateColumnId}
+        <SelectInput label="Propriedade de data" aria-label="Propriedade de data" value={heatmap.dateColumnId}
           options={dateColumns.map((column) => ({ value: column.id, label: column.title }))}
           disabled={!onHeatmapChange}
           onValueChange={(dateColumnId) => onHeatmapChange?.({ ...heatmap, dateColumnId })} />
@@ -264,7 +278,7 @@ export function ViewSettingsForm({
           })}
         </fieldset>
         <p className="text-xs opacity-70">{heatmapRuleDescription(heatmap, columns)}. Semana: domingo a sábado.</p>
-        <Select label="Período" aria-label="Período" value={heatmap.period.mode === 'year' ? 'year' : String(heatmap.period.monthCount)}
+        <SelectInput label="Período" aria-label="Período" value={heatmap.period.mode === 'year' ? 'year' : String(heatmap.period.monthCount)}
           disabled={!onHeatmapChange}
           options={[...Array.from({ length: 12 }, (_, index) => ({ value: String(index + 1), label: `${index + 1} ${index === 0 ? 'mês' : 'meses'}` })), { value: 'year', label: 'Ano contínuo' }]}
           onValueChange={(value) => onHeatmapChange?.({ ...heatmap, period: value === 'year' ? { mode: 'year' } : { mode: 'months', monthCount: Number(value) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 } })} />
@@ -272,7 +286,7 @@ export function ViewSettingsForm({
       {mappedForm[type].map((field) => (
         <div key={field.key} className="grid gap-2">
           {field.control === 'select' ? (
-            <Select
+            <SelectInput
               label={field.label}
               aria-label={field.label}
               value={String(settings[field.key])}
@@ -288,13 +302,18 @@ export function ViewSettingsForm({
           )}
         </div>
       ))}
-      {type === 'grid' ? <PropertyVisibility
-        options={columns.filter((column) => column.key !== 'title').map((column) => ({ value: column.id, label: column.title }))}
-        value={gridPropertyIds ?? columns.filter((column) => column.key !== 'title').map((column) => column.id)}
-        onChange={onGridPropertyIdsChange}
-        labels={calendarPropertyLabels ?? { trigger: 'Propriedades visíveis', search: 'Buscar propriedade', empty: 'Nenhuma propriedade', drag: 'Reordenar propriedade', select: 'Mostrar propriedade', priority: 'Posição', clear: 'Ocultar todas' }}
-        disabled={!onGridPropertyIdsChange}
-      /> : null}
+      {type === 'grid' ? <>
+        <Checkbox label={gridShowPropertyLabelsLabel ?? 'Mostrar nomes das propriedades'}
+          checked={gridShowPropertyLabels !== false} disabled={!onGridShowPropertyLabelsChange}
+          onCheckedChange={onGridShowPropertyLabelsChange} />
+        <PropertyVisibility
+          options={columns.filter((column) => column.key !== 'title').map((column) => ({ value: column.id, label: column.title }))}
+          value={gridPropertyIds ?? columns.filter((column) => column.key !== 'title').map((column) => column.id)}
+          onChange={onGridPropertyIdsChange}
+          labels={calendarPropertyLabels ?? { trigger: 'Propriedades visíveis', search: 'Buscar propriedade', empty: 'Nenhuma propriedade', drag: 'Reordenar propriedade', select: 'Mostrar propriedade', priority: 'Posição', clear: 'Ocultar todas' }}
+          disabled={!onGridPropertyIdsChange}
+        />
+      </> : null}
     </div>
   )
 }

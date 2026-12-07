@@ -15,7 +15,7 @@ export function OptionChip({ option, className }: { option: ColumnOption; classN
   return (
     <span
       className={cn(
-        'rounded-lg px-1.5 py-0.5 text-xs whitespace-nowrap',
+        'inline-block min-w-0 max-w-full truncate rounded-lg px-1.5 py-0.5 text-xs',
         colorClasses ?? 'bg-active',
         className,
       )}

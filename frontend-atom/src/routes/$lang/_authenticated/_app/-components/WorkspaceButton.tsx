@@ -1,3 +1,4 @@
+import { OrganizationLogo } from '@/components/OrganizationLogo'
 import { Typography } from '@/components/Typography'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useWorkspace, type WorkspaceState } from '@/contexts/WorkspaceContext'
@@ -42,13 +43,15 @@ export function WorkspaceButton({ mobile = false, onNavigate }: {
       variant="text"
       color="from-theme"
       className={cn(
-        'min-w-0 max-w-full rounded-xl px-3 py-2 text-left hover:bg-active/50',
-        mobile && 'w-full justify-start gap-3 border border-divider-contrast bg-contrast p-3',
+        'min-w-0 max-w-full text-left hover:bg-active/50',
+        mobile ? 'w-full justify-start gap-3 rounded-xl border border-divider-contrast bg-contrast p-3' : 'flex h-8 px-2 py-0',
       )}
       onClick={openWorkspaceArea}
       aria-label={i18n('common.workspace.abrir-detalhes')}
     >
-      {(mobile || workspaceState.workspace?.icon) && (
+      {workspaceState.workspace?.organizationId ? (
+        <OrganizationLogo className={mobile ? 'size-6' : 'size-5'} />
+      ) : (mobile || workspaceState.workspace?.icon) && (
         <Icon icon={workspaceState.workspace?.icon || 'lucide:boxes'} fontSize={20} className="shrink-0 text-foreground/60" />
       )}
       <span className="min-w-0">

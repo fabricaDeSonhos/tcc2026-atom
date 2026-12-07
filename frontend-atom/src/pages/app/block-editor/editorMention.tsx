@@ -14,9 +14,15 @@ import { recursiveMentionOptions } from './recursiveEditor'
 
 export const EDITOR_MENTION_PLUGIN_KEY = new PluginKey('cubsMention')
 
-function MentionView({ node }: NodeViewProps) {
+function publishedMentionLabel(id: string, label: unknown): string | null {
+  // The public snapshot carries only the resolved display value.
+  return !id && typeof label === 'string' ? label : null
+}
+
+function MentionView({ editor, node }: NodeViewProps) {
   const context = useOptionalMention()
   const id = String(node.attrs.id ?? '')
+  const publishedLabel = !editor.isEditable ? publishedMentionLabel(id, node.attrs.label) : null
   const datetime = formatDatetimeMention(id)
   const environment = useEditorEnvironment()
   const recursive = id.startsWith('recursive:') || id.startsWith('pdf:page:')
@@ -25,11 +31,11 @@ function MentionView({ node }: NodeViewProps) {
   const relationLabel = environment.recursiveRelations?.flatMap((relation) => recursiveMentionOptions(relation.columns, relation.id, relation.name)).find((option) => option.id === id)?.label
   const recursiveLabel = id === CHILD_TITLE || id === PDF_TITLE ? i18n('recursive.page-title') : relationLabel ?? pdfProperty?.name ?? (recursiveColumn ? recursiveColumn.name || i18n('recursive.unnamed-property') : undefined)
   const register = context?.register
-  useEffect(() => { if (!recursive && !datetime) register?.([id]) }, [register, id, recursive, datetime])
+  useEffect(() => { if (id && !recursive && !datetime) register?.([id]) }, [register, id, recursive, datetime])
   const label = datetime ? i18n('mentions.today') : recursive ? recursiveLabel : context?.options.find((option) => option.id === id)?.label
   return <NodeViewWrapper as="span" contentEditable={false} title={label ? displayMentionText(label, context?.resolve, i18n('mentions.unavailable')) : undefined}
-    className="rounded-full bg-p-purple/10 px-2.5 py-0.5 text-p-purple" data-mention-id={id}>
-    {displayMentionText(datetime ?? (recursive ? recursiveLabel ?? i18n('mentions.unavailable') : context?.values[id] ?? i18n('mentions.unavailable')), context?.resolve, i18n('mentions.unavailable'))}
+    className="rounded-full bg-primary/10 px-2.5 py-0.5 text-primary" data-mention-id={id || undefined}>
+    {publishedLabel ?? displayMentionText(datetime ?? (recursive ? recursiveLabel ?? i18n('mentions.unavailable') : context?.values[id] ?? i18n('mentions.unavailable')), context?.resolve, i18n('mentions.unavailable'))}
   </NodeViewWrapper>
 }
 
@@ -43,8 +49,8 @@ export function createEditorMention(getOptions: () => MentionOption[] = () => []
   }
   return Mention.extend({ priority: 1100, addNodeView() { return ReactNodeViewRenderer(MentionView) } }).configure({
     HTMLAttributes: { class: 'cubs-mention' },
-    renderText: ({ node }) => readable(String(node.attrs.id ?? '')),
-    renderHTML: ({ node, options }) => ['span', options.HTMLAttributes, readable(String(node.attrs.id ?? ''))],
+    renderText: ({ node }) => publishedMentionLabel(String(node.attrs.id ?? ''), node.attrs.label) ?? readable(String(node.attrs.id ?? '')),
+    renderHTML: ({ node, options }) => ['span', options.HTMLAttributes, publishedMentionLabel(String(node.attrs.id ?? ''), node.attrs.label) ?? readable(String(node.attrs.id ?? ''))],
     suggestion: {
       pluginKey: EDITOR_MENTION_PLUGIN_KEY,
       char: '@',
@@ -64,7 +70,7 @@ export function createEditorMention(getOptions: () => MentionOption[] = () => []
           {items.map((item, index) => <div key={item.id}>
             {(index === 0 || items[index - 1]!.section !== item.section) && <p className="px-2 py-2 text-[10px] font-semibold uppercase tracking-wide opacity-50">{item.section}</p>}
             <button ref={(element) => { if (index === selected) element?.scrollIntoView?.({ block: 'nearest' }) }} role="option" aria-selected={index === selected} type="button" onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()}
-              onClick={() => choose(item)} className={`flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left text-xs ${index === selected ? 'bg-p-purple/10 text-p-purple' : ''}`}>
+              onClick={() => choose(item)} className={`flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left text-xs ${index === selected ? 'bg-primary/10 text-primary-ink' : ''}`}>
               <span className="min-w-0 truncate">{displayMentionText(item.label)}</span><span className="max-w-28 truncate opacity-50">{displayMentionText(item.value)}</span>
             </button>
           </div>)}

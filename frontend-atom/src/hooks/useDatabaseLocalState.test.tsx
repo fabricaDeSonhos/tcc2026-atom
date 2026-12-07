@@ -64,6 +64,24 @@ const rowIds = (hook: ReturnType<typeof setup>, lane: string) => hook.result.cur
 const move = { rowId: 'one', selectColumnId: 'status', optionId: 'done', beforeId: 'three' }
 
 describe('local React state shared by Board, writes and realtime', () => {
+  it('moves a remote card once when one socket event confirms both status and order', async () => {
+    const hook = setup()
+    await waitFor(() => expect(rowIds(hook, 'todo')).toEqual(['one', 'two']))
+    const payload = { pageId: 'page', viewId: 'view', rowId: 'one', orderRevision: 2,
+      selectChange: { columnId: 'status', optionId: 'done' }, updatedAt: '2026-10-08T12:00:00.000Z', originUserId: 'other' }
+    serverRows = [serverRows[1], serverRows[2], { ...serverRows[0], cells: { status: { value: 'done' } } }]
+    api.query.mockImplementation(async (_page: string, _view: string, input: PageViewQueryRequest) => ({ ...projection(input), orderRevision: 2 }))
+    act(() => hook.result.current.realtimeOptions.onRowOrder?.(payload))
+    expect(rowIds(hook, 'todo')).toEqual(['two'])
+    expect(rowIds(hook, 'done')).toEqual(['three', 'one'])
+    await waitFor(() => expect(hook.result.current.bridge.orderRevision).toBe(2))
+    await waitFor(() => expect(api.query).toHaveBeenCalledTimes(3))
+    const rows = hook.result.current.pagination.streams['board:done'].rows
+    act(() => hook.result.current.realtimeOptions.onRowOrder?.(payload))
+    expect(hook.result.current.pagination.streams['board:done'].rows).toBe(rows)
+    expect(hook.result.current.database?.rows.filter(({ id }) => id === 'one')).toHaveLength(1)
+  })
+
   it('moves immediately, rejects an old read and a socket echo, and reconciles without losing other cards', async () => {
     const hook = setup()
     await waitFor(() => expect(rowIds(hook, 'todo')).toEqual(['one', 'two']))

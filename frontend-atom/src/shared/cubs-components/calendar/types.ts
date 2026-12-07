@@ -59,6 +59,7 @@ export interface CalendarProps<M extends object = mappedItemsTypes> {
   weekStartsOn?: 0 | 1
   labels?: Partial<CalendarLabels>
   renderers?: CalendarRenderers<M>
+  renderItemActions?: (item: CalendarItem<M>) => ReactNode
   onDateChange?: (date: string) => void
   onItemClick?: (item: CalendarItem<M>) => void
   onCreate?: (selection: CalendarCreateSelection) => void

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import type { CSSProperties, RefObject } from 'react'
-import { Menu, TextField, cn } from 'cubs-components'
+import { Menu, NestedMenu, cn } from 'cubs-components'
+import { TextInput } from 'cubs-components/forms'
 
 import type {
   ColumnConfigPatch,
@@ -29,7 +30,11 @@ export interface ColumnHeaderMenuProps {
   onFlowConfigure?: () => void
   /** Envia a coluna real para a lixeira após confirmação inline. */
   onColumnDelete?: () => void
+  /** Abre a configuração de bloqueio de edição desta coluna. */
+  onLockRequest?: () => void
   labels?: ColumnHeaderMenuLabels
+  /** O Popover do caller cuida de posicionamento, foco e fechamento. */
+  inPopover?: boolean
   /** Posicionamento fica com o caller (painel é `absolute`; pai `relative`). */
   className?: string
   style?: CSSProperties
@@ -75,7 +80,7 @@ function RenameField({
   commitRef.current = () => commit(false)
 
   return (
-    <TextField
+    <TextInput
       aria-label={label}
       surface="background"
       size="sm"
@@ -128,7 +133,9 @@ export function ColumnHeaderMenu({
   onColumnConfigChange,
   onFlowConfigure,
   onColumnDelete,
+  onLockRequest,
   labels,
+  inPopover,
   className,
   style,
 }: ColumnHeaderMenuProps) {
@@ -144,6 +151,7 @@ export function ColumnHeaderMenu({
   }, [onClose])
 
   useEffect(() => {
+    if (inPopover) return
     const handlePointerDown = (event: PointerEvent) => {
       // Um submenu do NestedMenu é portalado. Enquanto o rename está focado,
       // pointerdown numa ação do próprio popover não transfere foco: isso
@@ -177,7 +185,7 @@ export function ColumnHeaderMenu({
       document.removeEventListener('pointerdown', handlePointerDown)
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [handleClose])
+  }, [handleClose, inPopover])
 
   const nodes = buildColumnHeaderMenuNodes({
     column,
@@ -202,8 +210,11 @@ export function ColumnHeaderMenu({
     onColumnConfigChange,
     onFlowConfigure,
     onColumnDelete,
+    onLockRequest,
     labels,
   })
+
+  if (inPopover) return <NestedMenu nodes={nodes} className={className} />
 
   return (
     <Menu

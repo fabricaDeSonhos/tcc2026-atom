@@ -10,6 +10,30 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+it('scrolls the table viewport with Shift+wheel, horizontal gestures and middle-button drag', () => {
+  render(<TableView columns={[{ id: 'name', title: 'Nome', type: 'text' }]} rows={[]} />)
+  const viewport = screen.getByRole('table')
+  Object.defineProperties(viewport, { clientWidth: { value: 250 }, scrollWidth: { value: 700 },
+    setPointerCapture: { value: vi.fn() } })
+  fireEvent.wheel(viewport, { deltaY: 100 })
+  expect(viewport.scrollLeft).toBe(0)
+  fireEvent.wheel(viewport, { deltaY: 100, shiftKey: true })
+  expect(viewport.scrollLeft).toBe(100)
+  fireEvent.wheel(viewport, { deltaX: 35 })
+  expect(viewport.scrollLeft).toBe(135)
+  const pointer = (type: string, clientX: number, button = 1) => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX, button })
+    Object.defineProperty(event, 'pointerId', { value: 1 })
+    fireEvent(viewport, event)
+  }
+  pointer('pointerdown', 200)
+  pointer('pointermove', 125)
+  expect(viewport.scrollLeft).toBe(210)
+  pointer('lostpointercapture', 125)
+  pointer('pointermove', 75)
+  expect(viewport.scrollLeft).toBe(210)
+})
+
 describe('TableView — menu da coluna', () => {
   const column = { id: 'column-1', title: 'Nome', type: 'text' as const }
 
@@ -381,8 +405,8 @@ describe('TableView — dropdown das páginas', () => {
   it('renderiza DragOverlay da linha ativa e não abre o menu no click pós-drag', async () => {
     render(
       <TableView
-        columns={columns}
-        rows={rows}
+        columns={[...columns, { id: 'total', title: 'Total', type: 'formula' }]}
+        rows={rows.map((row) => ({ ...row, cells: { ...row.cells, total: { value: { kind: 'formatted-number', format: 'currency', currency: 'BRL', value: 70_000 } } } }))}
         onRowOrderChange={() => undefined}
         labels={{ rowActions: 'Ações da página' }}
       />,
@@ -416,6 +440,10 @@ describe('TableView — dropdown das páginas', () => {
     )
 
     await waitFor(() => expect(document.querySelector('[data-row-drag-overlay]')).not.toBeNull())
+    const overlay = document.querySelector('[data-row-drag-overlay]')!
+    expect(overlay.textContent).toMatch(/R\$\s*700,00/)
+    expect(overlay.textContent).not.toContain('formatted-number')
+    expect(overlay.querySelector('button, input')).toBeNull()
     expect(sourceRow.querySelector('[data-drag-placeholder]')).not.toBeNull()
     expect(sourceRow.style.width).toBe('292px')
     expect(sourceRow.style.height).toBe('34px')
@@ -479,7 +507,30 @@ describe('TableView — lixeira da seleção no header', () => {
     { id: 'row-3', cells: { name: { value: 'Caio' } } },
   ]
   const trigger = 'Mover selecionadas para lixeira (2)'
-  const confirmation = 'Confirmar envio para lixeira (2)'
+
+  it('limpa a seleção paginada fora da janela e após confirmação da exclusão', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(320)
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(320)
+    const page = (visible: typeof rows, deletedRowIds?: string[]): DatabasePagination => ({
+      projection: { version: 1, kind: 'table', pageId: 'root', viewId: 'view', queryKey: 'query', orderRevision: 1, total: 3, windows: [] },
+      streams: { root: { scope: { type: 'root' }, rows: visible, total: 3, hasNextPage: false,
+        hasPreviousPage: false, isFetching: false, beforeHeight: 0, afterHeight: 0 } },
+      loadNext: vi.fn(), loadPrevious: vi.fn(), ensureScope: vi.fn(), setScope: vi.fn(), loading: false, deletedRowIds,
+    })
+    const onSelectionChange = vi.fn()
+    const props = { columns, onSelectionChange, onDeleteRows: vi.fn() }
+    const { rerender } = render(<TableView {...props} rows={[rows[0]]} pagination={page([rows[0]])} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar linha' }))
+    rerender(<TableView {...props} rows={[rows[1]]} pagination={page([rows[1]])} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Limpar seleção' }))
+    expect(onSelectionChange).toHaveBeenLastCalledWith([])
+    expect(screen.queryByRole('checkbox', { name: 'Limpar seleção' })).toBeNull()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar linha' }))
+    rerender(<TableView {...props} rows={[rows[2]]} pagination={page([rows[2]], ['row-2'])} />)
+    expect(onSelectionChange).toHaveBeenLastCalledWith([])
+    expect(screen.queryByRole('button', { name: /Mover selecionadas/ })).toBeNull()
+  })
 
   it('só oferece a ação com seleção e handler autorizado', () => {
     const { rerender } = render(<TableView columns={columns} rows={rows} onDeleteRows={vi.fn()} />)
@@ -490,57 +541,50 @@ describe('TableView — lixeira da seleção no header', () => {
     expect(screen.queryByRole('button', { name: /Mover selecionadas/ })).toBeNull()
   })
 
-  it('confirma exatamente as selecionadas, incluindo todas via checkbox do header', () => {
+  it('um clique pede confirmação ao host e exclui exatamente as selecionadas, incluindo todas via header', async () => {
     const onDeleteRows = vi.fn()
-    render(<TableView columns={columns} rows={rows} onDeleteRows={onDeleteRows} />)
+    const onConfirmRowsTrash = vi.fn(async () => true)
+    render(<TableView columns={columns} rows={rows} onDeleteRows={onDeleteRows} onConfirmRowsTrash={onConfirmRowsTrash} />)
     const checkboxes = screen.getAllByRole('checkbox', { name: 'Selecionar linha' })
     fireEvent.click(checkboxes[0])
     fireEvent.click(checkboxes[2])
     fireEvent.click(screen.getByRole('button', { name: trigger }))
-    fireEvent.click(screen.getByRole('menuitem', { name: trigger }))
-    expect(onDeleteRows).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('menuitem', { name: confirmation }))
-    expect(onDeleteRows).toHaveBeenCalledExactlyOnceWith(['row-1', 'row-3'])
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(onConfirmRowsTrash).toHaveBeenCalledExactlyOnceWith(2)
+    await waitFor(() => expect(onDeleteRows).toHaveBeenCalledExactlyOnceWith(['row-1', 'row-3']))
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar todas' }))
     fireEvent.click(screen.getByRole('button', { name: 'Mover selecionadas para lixeira (3)' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Mover selecionadas para lixeira (3)' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Confirmar envio para lixeira (3)' }))
-    expect(onDeleteRows).toHaveBeenLastCalledWith(['row-1', 'row-2', 'row-3'])
+    expect(onConfirmRowsTrash).toHaveBeenLastCalledWith(3)
+    await waitFor(() => expect(onDeleteRows).toHaveBeenLastCalledWith(['row-1', 'row-2', 'row-3']))
   })
 
-  it('descarta a confirmação se a seleção mudar, inclusive mantendo a quantidade', () => {
+  it('responder "Não" não exclui; durante o envio a ação fica bloqueada', async () => {
     const onDeleteRows = vi.fn()
-    render(<TableView columns={columns} rows={rows} onDeleteRows={onDeleteRows} />)
-    const checkboxes = screen.getAllByRole('checkbox', { name: 'Selecionar linha' })
-    fireEvent.click(checkboxes[0])
-    fireEvent.click(checkboxes[1])
-    fireEvent.click(screen.getByRole('button', { name: trigger }))
-    fireEvent.click(screen.getByRole('menuitem', { name: trigger }))
-    act(() => {
-      fireEvent.click(checkboxes[1])
-      fireEvent.click(checkboxes[2])
-    })
-    expect(screen.queryByRole('menuitem', { name: confirmation })).toBeNull()
-    fireEvent.click(screen.getByRole('menuitem', { name: trigger }))
-    fireEvent.click(screen.getByRole('menuitem', { name: confirmation }))
-    expect(onDeleteRows).toHaveBeenCalledExactlyOnceWith(['row-1', 'row-3'])
-  })
-
-  it('fechar a confirmação não exclui; durante o envio a ação fica bloqueada', () => {
-    const onDeleteRows = vi.fn()
-    const { rerender } = render(<TableView columns={columns} rows={rows} onDeleteRows={onDeleteRows} />)
+    const onConfirmRowsTrash = vi.fn(async () => false)
+    const props = { columns, rows, onDeleteRows, onConfirmRowsTrash }
+    const { rerender } = render(<TableView {...props} />)
     fireEvent.click(screen.getAllByRole('checkbox', { name: 'Selecionar linha' })[0])
     fireEvent.click(screen.getAllByRole('checkbox', { name: 'Selecionar linha' })[1])
     fireEvent.click(screen.getByRole('button', { name: trigger }))
-    fireEvent.click(screen.getByRole('menuitem', { name: trigger }))
-    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    await waitFor(() => expect(screen.getByRole('button', { name: trigger }).hasAttribute('disabled')).toBe(false))
     expect(onDeleteRows).not.toHaveBeenCalled()
-    expect(screen.queryByRole('menu')).toBeNull()
-    rerender(<TableView columns={columns} rows={rows} onDeleteRows={onDeleteRows} deletingRows />)
+    rerender(<TableView {...props} deletingRows />)
     expect(screen.getByRole('button', { name: trigger }).hasAttribute('disabled')).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: trigger }))
-    expect(screen.queryByRole('menu')).toBeNull()
+    expect(onConfirmRowsTrash).toHaveBeenCalledTimes(1)
+  })
+
+  it('sem confirmação injetada pelo host, pergunta pelo window.confirm', async () => {
+    const onDeleteRows = vi.fn()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<TableView columns={columns} rows={rows} onDeleteRows={onDeleteRows} />)
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Selecionar linha' })[0])
+    fireEvent.click(screen.getAllByRole('checkbox', { name: 'Selecionar linha' })[1])
+    fireEvent.click(screen.getByRole('button', { name: trigger }))
+    expect(confirm).toHaveBeenCalledExactlyOnceWith('Deseja mover para lixeira os 2 itens selecionados?')
+    await waitFor(() => expect(onDeleteRows).toHaveBeenCalledExactlyOnceWith(['row-1', 'row-2']))
+    confirm.mockRestore()
   })
 
   it('preserva selecionadas as linhas que não foram removidas pela API', async () => {

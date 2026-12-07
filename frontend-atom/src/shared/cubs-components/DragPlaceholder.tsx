@@ -7,7 +7,7 @@ export function DragPlaceholder({ className }: { className?: string }) {
     data-drag-placeholder
     aria-hidden="true"
     className={cn(
-      'pointer-events-none absolute inset-0 block rounded-lg border-2 border-dotted border-p-purple/40',
+      'pointer-events-none absolute inset-0 block rounded-lg border-2 border-dotted border-primary-ring/40',
       SOFT_SELECTION_CLASSES,
       className,
     )}

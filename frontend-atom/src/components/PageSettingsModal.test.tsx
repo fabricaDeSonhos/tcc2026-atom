@@ -7,6 +7,14 @@ function props(overrides: Partial<PageSettingsContentProps> = {}): PageSettingsC
   return { initialFragment: '#collaborators', onFragmentChange: vi.fn(), pageId: 'page-1', pageTitle: 'Planejamento', ...overrides }
 }
 describe('PageSettingsContent', () => {
+  it('mostra Gerar link público imediatamente antes do PDF', () => {
+    const onSelect = vi.fn()
+    render(<PageSettingsContent {...props({ publicLinkAction: { onSelect }, pdfAction: { label: 'Gerar PDF', onSelect: vi.fn() } })} />)
+    const action = screen.getByRole('button', { name: 'Gerar link público' })
+    expect(action.nextElementSibling).toBe(screen.getByRole('button', { name: 'Gerar PDF' }))
+    fireEvent.click(action)
+    expect(onSelect).toHaveBeenCalledOnce()
+  })
   it('offers PDF generation from the page menu, including when member management is unavailable', () => {
     const onSelect = vi.fn()
     render(<PageSettingsContent {...props({ showCollaborators: false, pdfAction: { label: 'Gerar PDF', onSelect } })} />)

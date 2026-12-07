@@ -1,8 +1,10 @@
 import type {CalendarCreateSelection} from 'cubs-components'
 import type {DataViewKind} from './types'
 
-/** Graph, Timeline and Calendar share the modal creation controller. */
-export const MODAL_CREATE_VIEW_TYPES: Readonly<Partial<Record<DataViewKind, true>>> = {graph: true, timeline: true, calendar: true}
+/** Views that collect page properties before creation. */
+export const MODAL_CREATE_VIEW_TYPES: Readonly<Partial<Record<DataViewKind, true>>> = {
+  grid: true, board: true, calendar: true, timeline: true, graph: true, heatmap: true,
+}
 
 export interface DatabaseCreateRequest {
   viewType: DataViewKind
@@ -12,12 +14,13 @@ export interface DatabaseCreateRequest {
   destinationLabel?: string
   dateColumnId?: string
   initialValues?: Record<string, unknown>
+  templatePageId?: string
   selection?: CalendarCreateSelection
 }
 
 /** Page clicks share a modal host; Graph supplies each node's immediate parent. */
 export interface DatabaseEditRequest {
-  viewType: 'graph' | 'timeline' | 'calendar'
+  viewType: Exclude<DataViewKind, 'form'>
   viewId?: string
   rowId: string
   parentPageId: string

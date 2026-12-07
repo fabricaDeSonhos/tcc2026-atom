@@ -1,0 +1,32 @@
+.sidebar-scroll-body {
+  container-type: inline-size;
+}
+
+.sidebar-scroll {
+  --sidebar-scroll-bleed: 0.5rem;
+  position: absolute;
+  inset: 0;
+  /* Let button shadows paint into the sidebar padding while keeping the same alignment. */
+  inset-inline: calc(-1 * var(--sidebar-scroll-bleed));
+  padding-inline-start: var(--sidebar-scroll-bleed);
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+}
+
+.sidebar-scroll-content {
+  width: 100cqi;
+}
+
+/* Variante da scrollbar global (shared/cubs-components/scrollbar.css): mais
+   fina e visível só com o mouse sobre a sidebar. */
+.sidebar-scroll {
+  --scrollbar-size: 8px;
+  --scrollbar-thumb: transparent;
+}
+
+@media (hover: hover) {
+  .sidebar-scroll-body:hover .sidebar-scroll {
+    --scrollbar-thumb: var(--scrollbar-thumb-base);
+  }
+}

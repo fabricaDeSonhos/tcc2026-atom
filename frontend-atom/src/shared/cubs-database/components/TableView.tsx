@@ -36,12 +36,11 @@ import type {
 import { buildTableGroups } from '../tableGroups'
 import { resolveColumnTypes, resolveColumnWidth } from '../utils'
 import { ColumnHeaderMenu } from './ColumnHeaderMenu'
-import { BatchRowActionsMenu } from './BatchRowActionsMenu'
+import { BatchTrashButton, type ConfirmRowsTrash } from './BatchTrashButton'
 import { GuidedAddControls } from './GuidedAddControls'
 import { CONTROL_CELL_WIDTH, TableRow, TableRowDragOverlay } from './TableRow'
 import type { TableRowLabels } from './TableRow'
 import { TableGroupAccordion } from './TableGroupAccordion'
-import { CUBS_SCROLLBAR_CLASS_NAME } from './scrollbarStyles'
 import { VirtualScroller } from './VirtualScroller'
 import { TYPE_ICON } from './columnTypeIcons'
 import { useSortableSensors } from './dndSensors'
@@ -88,10 +87,13 @@ export interface TableViewProps {
   onColumnOrderChange?: (orderedHeaderCols: string[]) => void
   /** Seleção mudou → `selectedPagesIds` completo. */
   onSelectionChange?: (selectedPagesIds: string[]) => void
+  selectionScope?: string
   /** Envia uma página/linha para a lixeira. */
   onDeleteRow?: (rowId: string) => void
   /** Envia todas as páginas selecionadas para a lixeira após confirmação. */
   onDeleteRows?: (rowIds: string[]) => void
+  /** Confirmação do envio da seleção para a lixeira (no app, uma modal). */
+  onConfirmRowsTrash?: ConfirmRowsTrash
   deletingRows?: boolean
   /** Renomear coluna pelo menu do header (payload do `column-renamed`). */
   onColumnRename?: (columnId: string, name: string) => void
@@ -106,6 +108,8 @@ export interface TableViewProps {
   onFlowExecute?: (input: { columnId: string; rowId: string }) => Promise<FlowExecutionResult>
   /** Envia uma coluna real para a lixeira. */
   onColumnDelete?: (columnId: string) => void
+  /** "Bloquear edição" no menu da coluna: abre a drawer de acesso focada nela. */
+  onColumnLockRequest?: (columnKey: string) => void
   /** Resize solto → mapa COMPLETO de larguras (px por id de coluna). */
   onColumnWidthChange?: (columnWidths: Record<string, number>) => void
   /** Frame do drag → preview efêmero para outros clientes, sem persistência. */
@@ -297,7 +301,7 @@ const SortableHeaderCell = memo(function SortableHeaderCell({
             onPointerUp={handleResizePointerUp}
             className={cn(
               'absolute right-0 top-0 h-full w-1 cursor-col-resize touch-none',
-              'opacity-0 transition-opacity hover:bg-p-purple group-hover/col:opacity-100',
+              'opacity-0 transition-opacity hover:bg-primary group-hover/col:opacity-100',
             )}
           />
         )}
@@ -337,14 +341,31 @@ const SortableHeaderCell = memo(function SortableHeaderCell({
  * virou parâmetro — a closure é montada DENTRO da linha, onde não cruza
  * fronteira de memo e sai de graça.
  */
-export function TableView({ columns, rows, groupBy = [], columnWidths, cellErrors, lockedColumnKeys, loading, emptyLabel = 'Nenhum registro.', onOpenRow, onCellChange, onCellEditConflict, onColumnOptionsChange, onRowOrderChange, onRowMove, pagination, onColumnOrderChange, onSelectionChange, onDeleteRow, onDeleteRows, deletingRows, onColumnRename, onColumnTypeChange, onColumnConfigChange, onFlowConfigChange, onFlowLoadMacros, buildFlowMacroSections, onFlowExecute, onColumnDelete, onColumnWidthChange, onColumnWidthPreview, onAddRow, onAddColumn, addingColumn, labels }: TableViewProps) {
+export function TableView({ columns, rows, groupBy = [], columnWidths, cellErrors, lockedColumnKeys, loading, emptyLabel = 'Nenhum registro.', onOpenRow, onCellChange, onCellEditConflict, onColumnOptionsChange, onRowOrderChange, onRowMove, pagination, onColumnOrderChange, onSelectionChange, selectionScope, onDeleteRow, onDeleteRows, onConfirmRowsTrash, deletingRows, onColumnRename, onColumnTypeChange, onColumnConfigChange, onFlowConfigChange, onFlowLoadMacros, buildFlowMacroSections, onFlowExecute, onColumnDelete, onColumnLockRequest, onColumnWidthChange, onColumnWidthPreview, onAddRow, onAddColumn, addingColumn, labels }: TableViewProps) {
   const isPaginated = Boolean(pagination)
   const pinRow = pagination?.pinRow
   const onInteractionChange = pagination?.onInteractionChange
   const containerRef = useRef<HTMLDivElement>(null)
   const tableScrollRef = useRef<HTMLDivElement>(null)
   const tableContentRef = useRef<HTMLDivElement>(null)
+  const horizontalDrag = useRef<{ pointerId: number; startX: number; startScroll: number } | null>(null)
   const sensors = useSortableSensors()
+  useEffect(() => {
+    const viewport = tableScrollRef.current
+    if (!viewport) return
+    const scrollHorizontally = (event: WheelEvent) => {
+      if (event.ctrlKey || viewport.scrollWidth <= viewport.clientWidth) return
+      const delta = event.shiftKey ? event.deltaX || event.deltaY
+        : Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : 0
+      if (!delta) return
+      const scale = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? viewport.clientWidth : 1
+      event.preventDefault()
+      viewport.scrollLeft += delta * scale
+    }
+    viewport.addEventListener('wheel', scrollHorizontally, { passive: false })
+    return () => viewport.removeEventListener('wheel', scrollHorizontally)
+  }, [])
   const shiftHeld = useShiftKey()
   const isColumnLocked = useCallback((column: HeaderCol) =>
     lockedColumnKeys?.has(column.key === 'title' ? 'title' : column.id) ?? false,
@@ -434,7 +455,7 @@ export function TableView({ columns, rows, groupBy = [], columnWidths, cellError
       pagination.projection?.total === 0 &&
       !pagination.loading &&
       !pagination.error &&
-      !pagination.streams.root?.isFetching &&
+      (!pagination.streams.root?.isFetching || pagination.streams.root.isRefreshing) &&
       !pagination.streams.root?.error
     )
   )
@@ -444,6 +465,9 @@ export function TableView({ columns, rows, groupBy = [], columnWidths, cellError
   // executa duas vezes). O ref pula o disparo do mount — montar a tabela não
   // é "a seleção mudou".
   const mountedRef = useRef(false)
+  useEffect(() => {
+    dispatch({ type: 'reconcile', rowIds: [] })
+  }, [selectionScope])
   useEffect(() => {
     if (!isPaginated) dispatch({ type: 'reconcile', rowIds })
   }, [rowIds, isPaginated])
@@ -463,6 +487,11 @@ export function TableView({ columns, rows, groupBy = [], columnWidths, cellError
   }, [flowDialogOpen, flowRowId, pinRow, onInteractionChange])
   const deletedRowIds = pagination?.deletedRowIds
   const revoked = pagination?.revoked
+  const emptyProjection = pagination?.projection?.total === 0
+  useEffect(() => {
+    if (revoked || emptyProjection) dispatch({ type: 'reconcile', rowIds: [] })
+    else if (deletedRowIds?.length) dispatch({ type: 'remove-rows', rowIds: deletedRowIds })
+  }, [deletedRowIds, emptyProjection, revoked])
   useEffect(() => { if (revoked || (flowRowId && deletedRowIds?.includes(flowRowId))) setFlowDialog(null) }, [flowRowId, deletedRowIds, revoked])
 
   useEffect(() => {
@@ -488,12 +517,19 @@ export function TableView({ columns, rows, groupBy = [], columnWidths, cellError
    * última. `indeterminate` é o caso "algumas" (estado de apresentação de um
    * agregado, exatamente o que o Checkbox do pacote reserva ao modo state).
    */
-  const allSelected = displayRows.length > 0 && displayRows.every((row) => selection.ids.has(row.id))
+  const visibleSelectedIds = useMemo(() => rowIds.filter(id => selection.ids.has(id)), [rowIds, selection.ids])
+  const allSelected = rowIds.length > 0 && visibleSelectedIds.length === rowIds.length
+  const selectionOutsideWindow = selection.ids.size > 0 && visibleSelectedIds.length === 0
   const headerCheckedState: CheckedState = allSelected ? true : 'indeterminate'
 
   const toggleSelectAll = useCallback(
-    (checked: boolean) => dispatch({ type: 'select-all', checked, rowIds, preserveOutside: isPaginated }),
-    [rowIds, isPaginated],
+    (checked: boolean) => {
+      if (selectionOutsideWindow) dispatch({ type: 'reconcile', rowIds: [] }) // "Limpar seleção"
+      // Paginado: marcar/desmarcar age só na janela visível e preserva a
+      // seleção feita em outras janelas (que já saíram do cache).
+      else dispatch({ type: 'select-all', checked, rowIds, preserveOutside: isPaginated })
+    },
+    [rowIds, isPaginated, selectionOutsideWindow],
   )
 
   const handleRowSelectedChange = useCallback(
@@ -637,7 +673,8 @@ export function TableView({ columns, rows, groupBy = [], columnWidths, cellError
       onColumnOptionsChange ||
       onColumnConfigChange ||
       onFlowConfigChange ||
-      onColumnDelete,
+      onColumnDelete ||
+      onColumnLockRequest,
   )
 
   const handleHeaderMenu = useCallback(
@@ -783,9 +820,21 @@ export function TableView({ columns, rows, groupBy = [], columnWidths, cellError
           data-table-scroll-viewport
           className={cn(
             'overflow-x-auto rounded-xl border border-divider bg-background shadow-sm',
-            CUBS_SCROLLBAR_CLASS_NAME,
           )}
           onMouseLeave={handleMouseLeave}
+          onPointerDown={(event) => {
+            const viewport = event.currentTarget
+            if (event.button !== 1 || viewport.scrollWidth <= viewport.clientWidth || (event.target as Element).closest('a[href]')) return
+            event.preventDefault()
+            horizontalDrag.current = { pointerId: event.pointerId, startX: event.clientX, startScroll: viewport.scrollLeft }
+            viewport.setPointerCapture(event.pointerId)
+          }}
+          onPointerMove={(event) => {
+            const drag = horizontalDrag.current
+            if (!drag || drag.pointerId !== event.pointerId) return
+            event.currentTarget.scrollLeft = drag.startScroll + drag.startX - event.clientX
+          }}
+          onLostPointerCapture={() => { horizontalDrag.current = null }}
         >
           <div ref={tableContentRef} className="relative w-max min-w-full">
             <div role="row" className="flex w-max min-w-full border-b border-divider bg-contrast">
@@ -799,16 +848,17 @@ export function TableView({ columns, rows, groupBy = [], columnWidths, cellError
                 {selection.ids.size > 0 && (
                   <>
                     <Checkbox
-                      aria-label={labels?.selectAll ?? 'Selecionar todas'}
+                      aria-label={selectionOutsideWindow ? 'Limpar seleção' : labels?.selectAll ?? 'Selecionar todas'}
                       checked={headerCheckedState}
                       onCheckedChange={toggleSelectAll}
                       className="cursor-pointer"
                     />
-                    {onDeleteRows && (
-                      <BatchRowActionsMenu
-                        rowIds={rowIds.filter((id) => selection.ids.has(id))}
+                    {onDeleteRows && visibleSelectedIds.length > 0 && (
+                      <BatchTrashButton
+                        rowIds={visibleSelectedIds}
                         pending={deletingRows}
                         onDelete={onDeleteRows}
+                        onConfirmTrash={onConfirmRowsTrash}
                         labels={labels}
                       />
                     )}
@@ -898,7 +948,7 @@ export function TableView({ columns, rows, groupBy = [], columnWidths, cellError
                 <SortableContext items={rowIds} strategy={verticalListSortingStrategy}>
                   {pagination ? <VirtualInfiniteList items={localRows} itemKey={(row) => row.id} renderItem={(row) => renderTableRow(row)}
                     pagination={pagination} scope={{ type: 'root' }} stream={pagination.streams.root} estimateSize={36}
-                    pinnedIds={activeRowId ? [activeRowId] : []} disabled={Boolean(activeRowId)} className="min-h-0" /> : localRows.map((row) => renderTableRow(row))}
+                    pinnedIds={activeRowId ? [activeRowId] : []} disabled={Boolean(activeRowId)} className="min-h-0 overflow-x-hidden" /> : localRows.map((row) => renderTableRow(row))}
                 </SortableContext>
                 {typeof document !== 'undefined'
                   ? createPortal(
@@ -953,6 +1003,10 @@ export function TableView({ columns, rows, groupBy = [], columnWidths, cellError
           onColumnDelete={
             !isColumnLocked(menuColumn) && menuColumn.key !== 'title' && onColumnDelete ? handleMenuDelete : undefined
           }
+          // Gerenciar o bloqueio não depende de a coluna estar liberada para quem gerencia.
+          onLockRequest={onColumnLockRequest
+            ? () => onColumnLockRequest(menuColumn.key === 'title' ? 'title' : menuColumn.id)
+            : undefined}
           labels={labels}
           className="top-9"
           style={{ left: columnMenu.left }}

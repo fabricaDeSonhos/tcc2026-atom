@@ -16,12 +16,18 @@ function displayValues(
   columnType: ColumnDataType,
   labels: FilterChipLabels,
 ): string {
-  if (columnType === 'select') {
+  if (columnType === 'select' || columnType === 'multi-select') {
     const optionsById = new Map((column.options ?? []).map((option) => [option.id, option.label]))
     return clause.values.map((value) => optionsById.get(value) ?? value).join(', ')
   }
   if (columnType === 'checkbox') {
     return clause.values.map((value) => (value === 'true' ? labels.true : labels.false)).join(', ')
+  }
+  if (columnType === 'relation') {
+    return clause.values.map(id => {
+      const target = column.relationTargets?.[id]
+      return target?.displayTitle ?? (target ? target.title || 'Sem título' : 'Página indisponível')
+    }).join(', ')
   }
   return clause.values.join(clause.condition === 'between' ? ' – ' : ', ')
 }
@@ -43,7 +49,7 @@ export function FilterChip({
   onRemove,
 }: FilterChipProps) {
   const values = displayValues(clause, column, columnType, labels)
-  const description = `${column.title} · ${labels.conditions[clause.condition]} · ${values}`
+  const description = [column.title, labels.conditions[clause.condition], values].filter(Boolean).join(' · ')
 
   return (
     <Tooltip content={description}>
@@ -51,13 +57,13 @@ export function FilterChip({
         onRemove={onRemove}
         removeLabel={`${labels.remove}: ${column.title}`}
         className={cn(
-          'max-w-80 border-p-purple-500/60 bg-p-purple-500/10 text-p-purple',
+          'max-w-80 border-primary-ring/60 bg-primary-500/10 text-primary-ink',
           column.title.length > 24 && 'text-xs',
         )}
       >
         <strong className="min-w-0 truncate whitespace-nowrap">@{column.title}</strong>
         <span className="shrink-0 opacity-75">{labels.conditions[clause.condition]}</span>
-        <span className="min-w-0 truncate whitespace-nowrap">{values}</span>
+        {values ? <span className="min-w-0 truncate whitespace-nowrap">{values}</span> : null}
       </Chip>
     </Tooltip>
   )

@@ -21,7 +21,7 @@ export interface QueryWriteOptions {
    * Padrão `false` (empilha), porque mudar filtro é navegação: o "voltar" tem
    * que desfazer o filtro, não sair da tela. A exceção é entrada CONTÍNUA —
    * campo de busca, slider — onde empilhar por tecla digitada entope o
-   * histórico; aí passe `true` (é o que o `<SearchBar>` faz).
+   * histórico; aí passe `true`.
    */
   replace?: boolean
 }
@@ -82,8 +82,8 @@ export interface QueryParams<TKey extends string = string> {
  *
  * Funciona em QUALQUER componente abaixo do `<RouterProvider>` — não precisa
  * de `from`, não precisa saber em que rota está, e a rota não precisa declarar
- * nada. Isso é de propósito: o `<SearchBar>` mora no layout e é usado por
- * telas que ele não conhece. O preço é não ter validação/tipagem automática
+ * nada. Isso permite compartilhar o estado da URL entre o layout e a tela.
+ * O preço é não ter validação/tipagem automática
  * dos valores; quando uma rota quiser garantias (default, coerção, recusar
  * lixo), o caminho é `validateSearch` + `Route.useSearch()` nela, e este hook
  * continua valendo para o resto.
@@ -97,9 +97,9 @@ export interface QueryParams<TKey extends string = string> {
  * @example
  * const query = useQueryParams()
  *
- * query.get('name')                        // 'Helder'
- * query.set('name', 'Helder')              // ?name=Helder
- * query.set({ name: 'Helder', age: 20 })   // ?name=Helder&age=20 (1 navegação)
+ * query.get('name')                        // 'Alex'
+ * query.set('name', 'Alex')              // ?name=Alex
+ * query.set({ name: 'Alex', age: 20 })   // ?name=Alex&age=20 (1 navegação)
  * query.remove('name')                     // some da URL
  *
  * @example Botão que liga um filtro (a URL é o estado — nada de useState):

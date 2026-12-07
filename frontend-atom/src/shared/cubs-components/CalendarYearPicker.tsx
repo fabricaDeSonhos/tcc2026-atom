@@ -36,7 +36,7 @@ function YearList({ year, label, onSelect }: { year: number; label: string; onSe
     }}>
     <div className="relative" style={{ height: 9999 * ROW_HEIGHT }}>
       {years.map((value) => <button key={value} id={`calendar-year-${value}`} role="option" aria-selected={value === year} tabIndex={-1} type="button"
-        className={cn('absolute inset-x-1 rounded text-sm tabular-nums hover:bg-active', value === year && 'bg-p-purple/10 font-semibold text-p-purple', value === active && 'ring-1 ring-inset ring-p-purple/50')}
+        className={cn('absolute inset-x-1 rounded text-sm tabular-nums hover:bg-active', value === year && 'bg-primary/10 font-semibold text-primary-ink', value === active && 'ring-1 ring-inset ring-primary-ring/50')}
         style={{ top: (value - 1) * ROW_HEIGHT, height: ROW_HEIGHT }} onClick={() => onSelect(value)}>{value}</button>)}
     </div>
   </div>

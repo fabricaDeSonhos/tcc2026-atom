@@ -7,20 +7,25 @@ import type { ParsedDatabase } from '@/lib/databaseParser'
 import { FALLBACK_VIEW_ID } from '@/lib/databaseParser'
 import { AppError } from '@/lib/errors'
 import type { PageRealtimeChannel } from '@/services/PageRealtimeChannel'
-import type { RowData } from '@/shared/cubs-database/types'
+import { columnLockService } from '@/services/ColumnLockService'
+import type { FlowExecutionResult, RowData } from '@/shared/cubs-database/types'
 import { usePageDatabase } from './usePageDatabase'
 
 const dependencies = vi.hoisted(() => ({
   feedback: vi.fn(),
   loadPage: vi.fn(),
+  getColumns: vi.fn(),
+  queryView: vi.fn(),
   createRow: vi.fn(),
   createColumn: vi.fn(),
   deleteRow: vi.fn(),
   deleteRows: vi.fn(),
+  deleteAllGridRows: vi.fn(),
   deleteColumn: vi.fn(),
   changeColumnType: vi.fn(),
   renameColumn: vi.fn(),
   saveColumnConfig: vi.fn(),
+  saveColumnOptions: vi.fn(),
   saveCell: vi.fn(),
   moveRow: vi.fn(),
   createView: vi.fn(),
@@ -30,6 +35,7 @@ const dependencies = vi.hoisted(() => ({
   saveViewFilters: vi.fn(),
   reconcileFilterKeys: vi.fn(),
   previewColumnResize: vi.fn(),
+  executeFlow: vi.fn(),
 }))
 
 vi.mock('@/contexts/FeedbackContext', () => ({
@@ -39,9 +45,13 @@ vi.mock('@/contexts/FeedbackContext', () => ({
 vi.mock('@/services/DatabaseService', () => ({
   databaseService: {
     loadPage: dependencies.loadPage,
+    getColumns: dependencies.getColumns,
+    queryView: dependencies.queryView,
     reconcileFilterKeys: dependencies.reconcileFilterKeys,
   },
 }))
+
+vi.mock('@/services/FlowService', () => ({ flowService: { execute: dependencies.executeFlow } }))
 
 vi.mock('@/services/PageWriteService', () => ({
   pageWriteService: {
@@ -49,10 +59,12 @@ vi.mock('@/services/PageWriteService', () => ({
     createColumn: dependencies.createColumn,
     deleteRow: dependencies.deleteRow,
     deleteRows: dependencies.deleteRows,
+    deleteAllGridRows: dependencies.deleteAllGridRows,
     deleteColumn: dependencies.deleteColumn,
     changeColumnType: dependencies.changeColumnType,
     renameColumn: dependencies.renameColumn,
     saveColumnConfig: dependencies.saveColumnConfig,
+    saveColumnOptions: dependencies.saveColumnOptions,
     saveCell: dependencies.saveCell,
     moveRow: dependencies.moveRow,
     createView: dependencies.createView,
@@ -148,11 +160,85 @@ beforeEach(() => {
 
 afterEach(() => cleanup())
 
+it('keeps the next option visible in the column when an earlier save is echoed', async () => {
+  const first = deferred<unknown>()
+  const second = deferred<unknown>()
+  dependencies.saveColumnOptions.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+  const id = '01KXVZ00000000000000000001'
+  const nextId = '01KXVZ00000000000000000002'
+  const blank = [{id, label: ''}]
+  const next = [{id, label: 'Urgente'}, {id: nextId, label: ''}]
+  const apiColumn = {id: COLUMN_ID, name: 'Tags', type: 'multi-select' as const, parent_id: PAGE_ID}
+  const initial = database('inicial')
+  initial.headerCols = [{id: COLUMN_ID, title: 'Tags', type: 'multi-select', options: []}]
+  dependencies.loadPage.mockResolvedValue(initial)
+  const {result} = renderHook(() => usePageDatabase(PAGE_ID), {wrapper: createWrapper()})
+  await waitFor(() => expect(result.current.database).not.toBeNull())
+  act(() => result.current.handlers.onColumnOptionsChange(COLUMN_ID, blank))
+  act(() => result.current.handlers.onColumnOptionsChange(COLUMN_ID, next))
+
+  const earlier = {...apiColumn, data: {options: [{id, value: ''}]}}
+  await act(async () => {
+    result.current.realtimeOptions.onEvent?.({type: 'column-updated', payload: {
+      pageId: PAGE_ID, columnId: COLUMN_ID, column: earlier, updatedAt: '2026-10-19T12:00:00.000Z', originUserId: 'self',
+    }})
+    first.resolve(earlier)
+  })
+  expect(result.current.database?.headerCols[0].options).toEqual(next)
+  await act(async () => {
+    second.resolve({...apiColumn, data: {options: [{id, value: 'Urgente confirmado'}, {id: nextId, value: ''}]}})
+  })
+  expect(result.current.database?.headerCols[0].options?.map(({id, label}) => ({id, label}))).toEqual([
+    {id, label: 'Urgente confirmado'}, {id: nextId, label: ''},
+  ])
+})
+
+describe('usePageDatabase — Flow', () => {
+  it.each([
+    { outcome: 'confirmed', expected: 'da API' },
+    { outcome: 'different branch', expected: 'inicial' },
+    { outcome: 'failed', expected: 'inicial' },
+  ])('reconcilia o valor da célula após $outcome', async ({ outcome, expected }) => {
+    const flowId = NEW_COLUMN_ID
+    const initial = database('inicial')
+    initial.headerCols.push({ id: flowId, title: 'Flow', type: 'flow', flow: {
+      version: 2, trigger: { type: 'manual' }, nodes: [
+        { id: 'start', type: 'start', config: {} },
+        { id: 'edit', type: 'set_value', config: { columnId: COLUMN_ID, value: 'prévia' } },
+        { id: 'alert', type: 'create_alert', config: { recipientIds: ['person'], title: 'Teste', message: 'Teste' } },
+        { id: 'done', type: 'callback', config: {} },
+      ],
+    } })
+    dependencies.loadPage.mockResolvedValue(initial)
+    const response = deferred<FlowExecutionResult>()
+    dependencies.executeFlow.mockReturnValue(response.promise)
+    const { result } = renderHook(() => usePageDatabase(PAGE_ID), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    let execution!: Promise<FlowExecutionResult | void>
+
+    act(() => {
+      execution = result.current.handlers.onFlowExecute({ columnId: flowId, rowId: ROW_ID }).catch(() => undefined)
+    })
+    expect(result.current.database?.rows[0]?.cells[COLUMN_ID]?.value).toBe('prévia')
+
+    await act(async () => {
+      if (outcome === 'failed') response.reject(new Error('Falha na execução'))
+      else response.resolve({
+        executionId: 'flow-run', status: 'succeeded', startedAt: '', finishedAt: '', executedNodeIds: [],
+        callback: null, effects: { emailsQueued: 0, valuesUpdated: 0, alertsCreated: 1 },
+        updatedValues: outcome === 'confirmed' ? [{ columnId: COLUMN_ID, value: 'da API' }] : [],
+      })
+      await execution
+    })
+    expect(result.current.database?.rows[0]?.cells[COLUMN_ID]?.value).toBe(expected)
+  })
+})
+
 describe('usePageDatabase — Board writes', () => {
   function projectionBridge() {
     return { current: {
       orderRevision: 7, onEvent: vi.fn(), onStructure: vi.fn(), onResync: vi.fn(),
-      onAccessDenied: vi.fn(), onRowOrder: vi.fn(), onCreatedRow: vi.fn(),
+      onAccessDenied: vi.fn(), onRowOrder: vi.fn(), onCreatedRow: vi.fn(), onDeletedRows: vi.fn(),
       onLocalMutation: vi.fn(() => ({ commit: vi.fn(), rollback: vi.fn() })),
     } }
   }
@@ -314,7 +400,7 @@ describe('usePageDatabase — criação de página-linha', () => {
   it('entrega a criação à paginação sem manter uma segunda cópia em database.rows', async () => {
     const bridge = { current: {
       orderRevision: 1, onEvent: vi.fn(), onStructure: vi.fn(), onResync: vi.fn(),
-      onAccessDenied: vi.fn(), onRowOrder: vi.fn(), onCreatedRow: vi.fn(),
+      onAccessDenied: vi.fn(), onRowOrder: vi.fn(), onCreatedRow: vi.fn(), onDeletedRows: vi.fn(),
       onLocalMutation: vi.fn(() => ({ commit: vi.fn(), rollback: vi.fn() })),
     } }
     const { result } = renderHook(() => usePageDatabase(PAGE_ID, bridge), { wrapper: createWrapper() })
@@ -326,6 +412,52 @@ describe('usePageDatabase — criação de página-linha', () => {
       cells: {},
     }))
     expect(result.current.database?.rows.map((row) => row.id)).toEqual([ROW_ID])
+  })
+
+  it('aplica o modelo atual por ID, preserva zero e omite fórmula e campo bloqueado', async () => {
+    const locked = 'locked', formula = 'formula'
+    const lockConfig = vi.spyOn(columnLockService, 'get').mockResolvedValue({
+      locks: {[locked]: {userIds: ['other']}}, canManage: false, editors: [],
+    })
+    const column = (id: string, type: string) => ({id, name: id, type, data: {}})
+    const projection = (value: number) => ({includedRows: [{
+      page_id: ROW_ID, page_title: 'Entrada @{2026-11-01T10:00:00.000Z}',
+      page_columns: {
+        [COLUMN_ID]: {row_data: JSON.stringify({value})},
+        [locked]: {row_data: '{"value":"restrito"}'},
+        [formula]: {row_data: '{"value":"0001"}'},
+      },
+    }]})
+    dependencies.getColumns.mockResolvedValue([column(COLUMN_ID, 'numeric'), column(locked, 'text'), column(formula, 'formula')])
+    dependencies.queryView.mockResolvedValueOnce(projection(0)).mockResolvedValueOnce(projection(4)).mockResolvedValueOnce({})
+    vi.useFakeTimers({toFake: ['Date']})
+    try {
+      const firstDate = '2026-11-15T17:00:00.000Z'
+      vi.setSystemTime(new Date(firstDate))
+      const {result} = renderHook(() => usePageDatabase(PAGE_ID, undefined, 'user'), {wrapper: createWrapper()})
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      act(() => result.current.handlers.onAddRow(ROW_ID))
+      await waitFor(() => expect(dependencies.createRow).toHaveBeenNthCalledWith(1, PAGE_ID, {
+        templatePageId: ROW_ID, title: `Entrada @{${firstDate}}`, values: {[COLUMN_ID]: 0},
+      }))
+      const nextDate = '2026-11-16T17:00:00.000Z'
+      vi.setSystemTime(new Date(nextDate))
+      act(() => result.current.handlers.onAddRow(ROW_ID))
+      await waitFor(() => expect(dependencies.createRow).toHaveBeenNthCalledWith(2, PAGE_ID, {
+        templatePageId: ROW_ID, title: `Entrada @{${nextDate}}`, values: {[COLUMN_ID]: 4},
+      }))
+      expect(dependencies.queryView).toHaveBeenLastCalledWith(PAGE_ID, FALLBACK_VIEW_ID, {
+        view: 'table', metadataOnly: true, includeRowIds: [ROW_ID],
+      })
+      act(() => result.current.handlers.onAddRow(ROW_ID))
+      await waitFor(() => expect(dependencies.feedback).toHaveBeenCalledWith(expect.objectContaining({
+        description: 'pages.app.cubs-database.modelo-indisponivel',
+      })))
+      expect(dependencies.createRow).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+      lockConfig.mockRestore()
+    }
   })
 
   it('deduplica o eco row-created sem refetch e deixa a primeira edição como célula ausente', async () => {
@@ -635,6 +767,18 @@ describe('usePageDatabase — criação de coluna', () => {
 })
 
 describe('usePageDatabase — lixeira em lote', () => {
+  it('confirma a seleção global sem limitar a operação aos cards carregados', async () => {
+    const viewId = 'grid'
+    const selection = { all: true as const, filters: emptyFilters(), excludedRowIds: [], expectedCount: 2 }
+    dependencies.deleteAllGridRows.mockResolvedValueOnce({ deletedRowIds: [ROW_ID, NEW_ROW_ID], failures: [] })
+    const { result } = renderHook(() => usePageDatabase(PAGE_ID), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.database?.rows).toHaveLength(1))
+    await act(async () => expect(await result.current.handlers.onDeleteAllRows(viewId, selection)).toBe(true))
+    expect(dependencies.deleteAllGridRows).toHaveBeenCalledExactlyOnceWith(PAGE_ID, viewId, selection)
+    expect(dependencies.deleteRows).not.toHaveBeenCalled()
+    expect(result.current.database?.rows).toHaveLength(0)
+  })
+
   it('aguarda confirmação HTTP, ignora ids externos e bloqueia envio duplicado', async () => {
     const request = deferred<{ deletedRowIds: string[]; failures: [] }>()
     dependencies.deleteRows.mockReturnValueOnce(request.promise)
@@ -800,7 +944,7 @@ describe('usePageDatabase — concorrência e ressincronização da célula', ()
   it('invalida somente a projeção sem reler o snapshot completo da página', async () => {
     const bridge = { current: {
       orderRevision: 1, onEvent: vi.fn(), onStructure: vi.fn(), onResync: vi.fn(),
-      onAccessDenied: vi.fn(), onRowOrder: vi.fn(), onCreatedRow: vi.fn(),
+      onAccessDenied: vi.fn(), onRowOrder: vi.fn(), onCreatedRow: vi.fn(), onDeletedRows: vi.fn(),
       onLocalMutation: vi.fn(() => ({ commit: vi.fn(), rollback: vi.fn() })),
     } }
     const { result } = renderHook(() => usePageDatabase(PAGE_ID, bridge), { wrapper: createWrapper() })
@@ -1162,6 +1306,34 @@ describe('usePageDatabase — snapshot da view', () => {
     expect(result.current.database?.settings[FALLBACK_VIEW_ID]).toBeUndefined()
   })
 
+  it.each([false, true])('1ª troca de tipo do fallback só publica a view final, nunca uma "tabela" intermediária (patch falha=%s)', async (fails) => {
+    const savedId = '01KXVZ0000VIEW00000000010'
+    const view = { view: 'table' as const, name: 'Tabela', urlKey: { key: 'tabela', aliases: [] }, filters: emptyFilters(), orderedHeaderCols: [COLUMN_ID] }
+    dependencies.loadPage.mockResolvedValueOnce({ ...database('inicial'), settings: { [FALLBACK_VIEW_ID]: view } })
+    dependencies.createView.mockResolvedValueOnce({ viewId: savedId, view })
+    const patch = deferred<{ viewId: string; view: Omit<typeof view, 'view'> & { view: 'grid' } }>()
+    dependencies.patchView.mockReturnValueOnce(patch.promise)
+    const { result } = renderHook(() => usePageDatabase(PAGE_ID), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.database).not.toBeNull())
+
+    act(() => result.current.handlers.onViewKindChange(FALLBACK_VIEW_ID, 'grid'))
+    await waitFor(() => expect(dependencies.patchView).toHaveBeenCalledExactlyOnceWith(PAGE_ID, savedId, { view: 'grid' }))
+    // Com o PATCH em voo, a view criada como "table" não entra na UI: era essa
+    // publicação que disparava uma consulta com o tipo antigo (409 VIEW_CHANGED).
+    expect(result.current.database?.settings[savedId]).toBeUndefined()
+    expect(result.current.database?.settings[FALLBACK_VIEW_ID]).toBeDefined()
+
+    if (fails) {
+      // Falha: a escrita relê a base do servidor (fonte da verdade sobre a view criada).
+      await act(async () => patch.reject(new AppError('api', 'falhou', { status: 500 })))
+      await waitFor(() => expect(dependencies.loadPage).toHaveBeenCalledTimes(2))
+      return
+    }
+    await act(async () => patch.resolve({ viewId: savedId, view: { ...view, view: 'grid' } }))
+    await waitFor(() => expect(result.current.database?.settings[savedId]?.view).toBe('grid'))
+    expect(result.current.database?.settings[FALLBACK_VIEW_ID]).toBeUndefined()
+  })
+
   it('duplica e remove a view na coleção local após confirmação HTTP', async () => {
     const originalId = '01KXVZ0000VIEW00000000001'
     const copyId = '01KXVZ0000VIEW00000000002'
@@ -1417,19 +1589,19 @@ describe('usePageDatabase — snapshot da view', () => {
     act(() => {
       result.current.handlers.onPageTitleColumnChange('01KXVZ0000VIEW00000000001', {
         key: 'title',
-        column_name: 'Docente',
+        column_name: 'Gestor',
         mask: 'cpf',
       })
     })
 
     expect(result.current.database?.settings['01KXVZ0000VIEW00000000001'].title).toEqual({
       key: 'title',
-      column_name: 'Docente',
+      column_name: 'Gestor',
       mask: 'cpf',
     })
     await waitFor(() => expect(dependencies.patchView).toHaveBeenCalledTimes(1))
     expect(dependencies.patchView.mock.calls[0][2]).toEqual({
-      title: { key: 'title', column_name: 'Docente', mask: 'cpf' },
+      title: { key: 'title', column_name: 'Gestor', mask: 'cpf' },
     })
   })
 
@@ -1462,6 +1634,28 @@ describe('usePageDatabase — snapshot da view', () => {
     await act(async () => request.resolve({ viewId, view: { ...originalView, view: 'timeline' } }))
     await waitFor(() => expect(result.current.database?.settings[viewId].view).toBe('timeline'))
     expect(dependencies.loadPage).toHaveBeenCalledTimes(1)
+  })
+
+  it('troca a propriedade de data do Cronograma após a confirmação do servidor', async () => {
+    const viewId = '01KXVZ0000VIEW00000000001'
+    const originalView: ParsedDatabase['settings'][string] = {
+      view: 'timeline',
+      name: 'Cronograma',
+      urlKey: { key: 'cronograma', aliases: [] },
+      filters: emptyFilters(),
+      orderedHeaderCols: [],
+    }
+    dependencies.loadPage.mockResolvedValueOnce({ ...database('inicial'), settings: { [viewId]: originalView } })
+    const request = deferred<{ viewId: string; view: ParsedDatabase['settings'][string] }>()
+    dependencies.patchView.mockReturnValueOnce(request.promise)
+    const { result } = renderHook(() => usePageDatabase(PAGE_ID), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.database).not.toBeNull())
+
+    act(() => result.current.handlers.onCalendarConfigChange(viewId, { dateColumnId: COLUMN_ID }))
+    expect(result.current.database?.settings[viewId].dateColumnId).toBeUndefined()
+    await waitFor(() => expect(dependencies.patchView).toHaveBeenCalledWith(PAGE_ID, viewId, { dateColumnId: COLUMN_ID }))
+    await act(async () => request.resolve({ viewId, view: { ...originalView, dateColumnId: COLUMN_ID } }))
+    expect(result.current.database?.settings[viewId].dateColumnId).toBe(COLUMN_ID)
   })
 
   it('materializa o fallback por POST e serializa drags sem reescrever o snapshot', async () => {

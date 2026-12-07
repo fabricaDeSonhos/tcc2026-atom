@@ -5,7 +5,7 @@ import { useController, useFormContext, type RegisterOptions } from 'react-hook-
 import { Button } from './Button'
 import { Popover } from './Popover'
 import { Switch } from './Switch'
-import { TextField } from './TextField'
+import { TextInput } from './forms/TextInput'
 import {
   formatDatePickerValue,
   parseDatePickerValue,
@@ -89,6 +89,7 @@ interface DatePickerViewProps {
   'aria-label'?: string
   disabled?: boolean
   className?: string
+  valueClassName?: string
   triggerClassName?: string
   surface?: DatePickerSurface
   size?: DatePickerSize
@@ -108,6 +109,7 @@ function DatePickerView({
   label,
   disabled,
   className,
+  valueClassName,
   triggerClassName,
   surface = 'background',
   size = 'md',
@@ -274,7 +276,7 @@ function DatePickerView({
         triggerClassName,
       )}
     >
-      <span className={cn('min-w-0 flex-1 truncate text-left', !value && 'opacity-60')}>
+      <span className={cn('min-w-0 flex-1 truncate text-left', !value && 'opacity-60', valueClassName)}>
         {formatDatePickerValue(value)}
       </span>
       <Icon icon="lucide:calendar-days" fontSize={15} className="shrink-0 opacity-60" />
@@ -294,12 +296,7 @@ function DatePickerView({
         trigger={trigger}
       >
         <div
-          className={cn(
-            'min-h-0 overflow-y-auto p-3',
-            '[scrollbar-color:var(--p-purple)_transparent] [scrollbar-width:thin]',
-            '[&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-transparent',
-            '[&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-p-purple',
-          )}
+          className="min-h-0 overflow-y-auto p-3"
         >
           <div className="flex items-center justify-between gap-2">
             <Button
@@ -370,13 +367,13 @@ function DatePickerView({
                   onClick={() => selectDay(day)}
                   className={cn(
                     'flex size-9 items-center justify-center rounded text-xs font-normal transition-colors',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-p-purple-500/25',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring/25',
                     outside && 'opacity-35',
-                    between && 'bg-p-purple-500/10 text-p-purple',
+                    between && 'bg-primary-500/10 text-primary-ink',
                     selected
-                      ? 'bg-p-purple text-white shadow-sm shadow-p-purple-500/30'
+                      ? 'bg-primary text-on-primary shadow-sm shadow-primary-500/30'
                       : 'hover:bg-active',
-                    sameUtcDay(day, todayUtc) && !selected && 'ring-1 ring-inset ring-p-purple/50',
+                    sameUtcDay(day, todayUtc) && !selected && 'ring-1 ring-inset ring-primary-ring/50',
                   )}
                 >
                   {day.getUTCDate()}
@@ -407,7 +404,7 @@ function DatePickerView({
                 includeTime && 'grid-cols-[minmax(0,1fr)_7rem]',
               )}
             >
-              <TextField
+              <TextInput
                 label={rangeEnabled ? labels.startDate ?? 'Data inicial' : labels.date ?? 'Data'}
                 mask="date"
                 inputMode="numeric"
@@ -419,8 +416,9 @@ function DatePickerView({
                 }
               />
               {includeTime ? (
-                <TextField
+                <TextInput
                   type="time"
+                  inputClassName="scheme-light dark:scheme-dark"
                   label={
                     rangeEnabled ? labels.startTime ?? 'Hora inicial' : labels.time ?? 'Horário'
                   }
@@ -439,7 +437,7 @@ function DatePickerView({
                   includeTime && 'grid-cols-[minmax(0,1fr)_7rem]',
                 )}
               >
-                <TextField
+                <TextInput
                   label={labels.endDate ?? 'Data final'}
                   mask="date"
                   inputMode="numeric"
@@ -451,8 +449,9 @@ function DatePickerView({
                   }
                 />
                 {includeTime ? (
-                  <TextField
+                  <TextInput
                     type="time"
+                    inputClassName="scheme-light dark:scheme-dark"
                     label={labels.endTime ?? 'Hora final'}
                     value={end.time}
                     onChange={(event) =>
@@ -475,7 +474,7 @@ function DatePickerView({
           <Button variant="text" color="from-theme" onClick={clear}>
             {labels.clear ?? 'Limpar'}
           </Button>
-          <Button variant="filled" color="purple" disabled={!serialized} onClick={apply}>
+          <Button variant="filled" color="primary" disabled={!serialized} onClick={apply}>
             {labels.apply ?? 'Aplicar'}
           </Button>
         </div>
@@ -522,6 +521,7 @@ export interface DatePickerProps {
   'aria-label'?: string
   disabled?: boolean
   className?: string
+  valueClassName?: string
   triggerClassName?: string
   surface?: DatePickerSurface
   size?: DatePickerSize

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { ColorGrid } from './ColorGrid'
 import { Popover } from './Popover'
 import { cn } from './lib/utils'
 import { OPTION_COLORS, OPTION_COLOR_SWATCH, type OptionColor } from './lib/optionColors'
@@ -17,9 +18,8 @@ export interface ColorPickerProps {
 }
 
 /**
- * Seletor de cor — gatilho é um círculo com gradiente arco-íris (`conic-
- * gradient`, inline porque é uma cor de UI, não um token do tema) que abre um
- * `Popover` com as cores em flex. Clicar numa cor emite `onPick` e fecha.
+ * Seletor de cor das opções de uma coluna. O gatilho abre a grade e mostra
+ * a cor atual ou um gradiente. Escolher uma amostra confirma e fecha o painel.
  *
  * As cores são o vocabulário `OptionColor` do sistema (8) — o mesmo que o
  * backend aceita. É usado no editor de options do select, mas fica no pacote
@@ -39,12 +39,15 @@ export function ColorPicker({
       open={open}
       onOpenChange={setOpen}
       align="center"
+      surface="paper"
+      className="w-auto p-2"
+      contentLabel={label}
       trigger={
         <button
           type="button"
           aria-label={label}
           className={cn(
-            'size-5 shrink-0 rounded-full border border-divider-contrast',
+            'size-5 shrink-0 rounded-sm border border-divider-contrast',
             'transition-transform hover:scale-110',
             className,
           )}
@@ -58,28 +61,13 @@ export function ColorPicker({
                 }
           }
         >
-          {value && <span className={cn('block size-full rounded-full', OPTION_COLOR_SWATCH[value])} />}
+          {value && <span className={cn('block size-full rounded-sm', OPTION_COLOR_SWATCH[value])} />}
         </button>
       }
     >
-      <div className="grid grid-cols-4 gap-1.5 p-1">
-        {colors.map((color) => (
-          <button
-            key={color}
-            type="button"
-            aria-label={color}
-            onClick={() => {
-              onPick(color)
-              setOpen(false)
-            }}
-            className={cn(
-              'size-6 rounded-full transition-transform hover:scale-110',
-              OPTION_COLOR_SWATCH[color],
-              value === color && 'ring-2 ring-foreground ring-offset-1 ring-offset-background',
-            )}
-          />
-        ))}
-      </div>
+      <ColorGrid label={label} hideLabel size="sm" value={value} options={colors.map(color => ({
+        value: color, label: color, color: `var(--color-p-${color}-500)`,
+      }))} onPick={(color) => { onPick(color); setOpen(false) }} />
     </Popover>
   )
 }

@@ -28,7 +28,7 @@ export function PreviewForm({initial, initialColumns, close, save, saveOrder, on
   return <PagePropertiesForm destinationLabel="Workspace de teste" title={title} onTitleChange={setTitle} columns={orderedColumns} row={row}
     onChange={change => setRow(current => ({...current, cells: {...current.cells, [change.columnId]: {value: change.value}}}))}
     onOrderChange={order => {setColumns(current => reorderByIds(current, order)); saveOrder(order)}} onSortingChange={onSortingChange}
-    footer={<div className="flex justify-end gap-2"><Button onClick={close}>Cancelar</Button><Button color="purple" onClick={() => {save({...row, cells: {...row.cells, title: {value: title}}}); close()}}>{initial.id === 'draft' ? 'Criar' : 'Concluir'}</Button></div>} />
+    footer={<div className="flex justify-end gap-2"><Button onClick={close}>Cancelar</Button><Button color="primary" onClick={() => {save({...row, cells: {...row.cells, title: {value: title}}}); close()}}>{initial.id === 'draft' ? 'Criar' : 'Concluir'}</Button></div>} />
 }
 export function Preview() {
   const {openModal} = useModal()

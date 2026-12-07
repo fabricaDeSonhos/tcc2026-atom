@@ -17,6 +17,7 @@ import {PageTitleInput} from './PageTitleInput'
 export interface PageShellHeaderProps {
   mentions?: MentionInputConfig
   actions?: ReactNode
+  breadcrumbs?: ReactNode
   title: string | null
   draftTitle: string
   loading: boolean
@@ -45,6 +46,7 @@ export interface PageShellHeaderProps {
 export function PageShellHeader({
   mentions,
   actions,
+  breadcrumbs,
   title,
   draftTitle,
   loading,
@@ -69,7 +71,12 @@ export function PageShellHeader({
   onOpenCollaborators,
 }: PageShellHeaderProps) {
   return (
-    <header className="mb-8 flex flex-col-reverse">
+    <header className="group/page-header mb-8 flex flex-col-reverse">
+      {breadcrumbs && (
+        <div className="order-last [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-0 group-hover/page-header:pointer-events-auto group-hover/page-header:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">
+          {breadcrumbs}
+        </div>
+      )}
       <Typography
         variant="h1"
         className="min-w-0 w-full flex-1 break-words [overflow-wrap:anywhere]"
@@ -80,7 +87,7 @@ export function PageShellHeader({
         ) : title === null && loading ? (
           <PageTitleSkeleton />
         ) : loading ? (
-          title
+          displayMentionText(title ?? '', mentions?.resolve, mentions?.unavailable)
         ) : editable && !readOnly ? (
           <PageTitleInput
             mentions={mentions}
@@ -129,8 +136,8 @@ export function PageShellHeader({
         ) : (
           <span aria-hidden="true" />
         )}
-        <div className="flex items-center gap-3">
-          {actions}
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          {actions && <div className="flex items-center gap-1">{actions}</div>}
           <PageContentViewSwitcher
             value={contentView}
             onValueChange={onContentViewChange}

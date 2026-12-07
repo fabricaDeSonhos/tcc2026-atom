@@ -26,7 +26,7 @@ export function flowLocalChanges(flow: FlowDefinition | undefined, row: RowData,
   }
   const run = (steps: readonly FlowStepV2[]) => {
     for (const step of steps) {
-      if (step.type === 'email') continue
+      if (step.type === 'email' || step.type === 'create_alert') continue
       if (step.type === 'switch') {
         run(compare(step.config.operator, values.get(step.config.columnId), literal(step.config.value)) ? step.config.whenTrue : step.config.whenFalse)
         continue

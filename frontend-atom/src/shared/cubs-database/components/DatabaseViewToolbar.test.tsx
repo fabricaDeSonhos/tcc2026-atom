@@ -22,6 +22,7 @@ const labels: DatabaseViewToolbarLabels = {
     graph: 'Grafos',
     form: 'Formulário',
     heatmap: 'Mapa de calor',
+    dashboard: 'Dashboard',
   },
   presets: 'Predefinições',
   closePresets: 'Fechar predefinições',
@@ -50,6 +51,7 @@ const labels: DatabaseViewToolbarLabels = {
     greaterThan: 'Maior que',
     lessThan: 'Menor que',
     between: 'Entre',
+    isNotEmpty: 'Não vazio',
   },
 }
 
@@ -74,6 +76,19 @@ describe('selection action beside filters', () => {
     view.rerender(<DatabaseViewToolbar {...props} />)
     expect(screen.queryByRole('button', { name: /Gerar PDF/ })).toBeNull()
   })
+})
+
+it('groups the form modes and shortcut on the right, after the view controls', () => {
+  const view = render(<DatabaseViewToolbar viewKind="form" columns={[]} rows={[]} filters={emptyViewFilters()}
+    labels={labels} onViewKindChange={vi.fn()} formHeaderAction={<button type="button">Barra de ferramentas</button>} />)
+  const shortcut = screen.getByRole('button', { name: 'Barra de ferramentas' })
+  const actions = view.container.querySelector('[data-view-toolbar-actions]')!
+  const controls = view.container.querySelector('[data-view-toolbar-controls]')!
+  expect(controls.contains(screen.getByRole('combobox', { name: 'Tipo de visualização' }))).toBe(true)
+  expect(controls.nextElementSibling).toBe(actions)
+  expect(actions.firstElementChild?.hasAttribute('data-form-view-header-controls')).toBe(true)
+  expect(actions.lastElementChild).toBe(shortcut)
+  view.unmount()
 })
 
 function Probe() {
@@ -167,6 +182,26 @@ function readDocument(): ViewFiltersV2 {
 }
 
 describe('DatabaseViewToolbar', () => {
+  it('reúne os controles na drawer móvel e mantém uma única ação flutuante de criação', () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })))
+    try {
+      const create = vi.fn()
+      render(<DatabaseViewToolbar viewKind="grid" columns={[]} rows={[]} filters={emptyViewFilters()}
+        labels={labels} onAddRow={create} createPageButtonLabel="Novo produto" />)
+      expect(screen.queryByRole('button', { name: 'Filtros' })).toBeNull()
+      const button = screen.getByRole('button', { name: 'Novo produto' })
+      expect(button.classList.contains('fixed')).toBe(true)
+      fireEvent.click(button)
+      expect(create).toHaveBeenCalledOnce()
+      fireEvent.click(screen.getByRole('button', { name: 'Configurar visualização' }))
+      const drawer = screen.getByRole('dialog', { name: 'Predefinições' })
+      expect(within(drawer).getByRole('button', { name: 'Filtros' })).toBeTruthy()
+      expect(within(drawer).queryByRole('button', { name: 'Novo produto' })).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('troca o tipo atual por seleção única com icon-label', async () => {
     render(<ViewKindProbe />)
 
@@ -183,7 +218,7 @@ describe('DatabaseViewToolbar', () => {
     ).toContain('Grade')
   })
 
-  it.each<DataViewKind>(['grid', 'board', 'calendar', 'timeline', 'graph', 'form', 'heatmap'])(
+  it.each<DataViewKind>(['board', 'calendar', 'timeline', 'graph', 'form', 'heatmap'])(
     'oculta Agrupar por na visualização %s',
     (viewKind) => {
       render(
@@ -201,10 +236,10 @@ describe('DatabaseViewToolbar', () => {
     },
   )
 
-  it('mantém Agrupar por na visualização Tabela', () => {
+  it.each<DataViewKind>(['table', 'grid'])('mantém Agrupar por na visualização %s', (viewKind) => {
     render(
       <DatabaseViewToolbar
-        viewKind="table"
+        viewKind={viewKind}
         columns={[{ id: 'area', title: 'Área', type: 'text' }]}
         rows={[]}
         filters={emptyViewFilters()}
@@ -248,6 +283,39 @@ describe('DatabaseViewToolbar', () => {
       screen.getByRole('button', { name: 'Fechar predefinições' }),
     )
     expect(screen.queryByRole('dialog', { name: 'Predefinições' })).toBeNull()
+  })
+
+  it('salva o texto do botão de criar página e volta ao ícone ao limpar o campo', () => {
+    const onAddRow = vi.fn()
+    const onSave = vi.fn()
+    function Probe() {
+      const [label, setLabel] = useState('')
+      return <DatabaseViewToolbar viewKind="table" columns={[]} rows={[]} filters={emptyViewFilters()}
+        labels={labels} onAddRow={onAddRow} createPageButtonLabel={label}
+        onCreatePageButtonLabelChange={(value) => { onSave(value); setLabel(value) }} />
+    }
+
+    render(<Probe />)
+    expect(screen.getByRole('button', { name: 'Criar' }).textContent).toBe('')
+    fireEvent.click(screen.getByRole('button', { name: 'Predefinições' }))
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Editar texto do botão de nova página' })
+    fireEvent.change(input, { target: { value: '  Nova tarefa  ' } })
+    fireEvent.blur(input)
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar predefinições' }))
+    expect(onSave).toHaveBeenCalledExactlyOnceWith('Nova tarefa')
+
+    const createButton = screen.getByRole('button', { name: 'Nova tarefa' })
+    expect(createButton.textContent).toBe('Nova tarefa')
+    fireEvent.click(createButton)
+    expect(onAddRow).toHaveBeenCalledOnce()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Predefinições' }))
+    const reopened = screen.getByRole<HTMLInputElement>('textbox', { name: 'Editar texto do botão de nova página' })
+    expect(reopened.value).toBe('Nova tarefa')
+    fireEvent.change(reopened, { target: { value: '   ' } })
+    fireEvent.keyDown(reopened, { key: 'Escape' })
+    expect(onSave.mock.calls).toEqual([['Nova tarefa'], ['']])
+    expect(screen.getByRole('button', { name: 'Criar' }).textContent).toBe('')
   })
 
   it('edita visibilidade e ordem das propriedades do Calendar com um único save ao fechar', async () => {
@@ -352,6 +420,30 @@ describe('DatabaseViewToolbar', () => {
     expect(readDocument().passthrough).toEqual([['order', 'updated_at']])
   })
 
+  it('offers numeric conditions for a saved formula and page selection for a relation', async () => {
+    const onChange = vi.fn()
+    render(<DatabaseViewToolbar viewKind="table" rows={[]} filters={emptyViewFilters()} labels={labels} onChange={onChange}
+      columns={[
+        {id:'total',title:'Total',type:'formula',formula:{version:1,source:'1',resultType:{kind:'number'}}},
+        {id:'stock',title:'Estoque',type:'relation',relation:{version:1,targetDatabaseId:'stock-db',cardinality:'one'},
+          loadRelationOptions:async () => ({items:[{id:'item-a',title:'Item A'},{id:'item-b',title:'Item B'}],nextCursor:null})},
+      ]} />)
+    fireEvent.click(screen.getByRole('button',{name:'Filtros'}))
+    fireEvent.click(screen.getByRole('combobox',{name:'Condição'}))
+    fireEvent.click(screen.getByRole('option',{name:'Maior que'}))
+    fireEvent.change(screen.getByRole('spinbutton',{name:'Valor'}),{target:{value:'0'}})
+    fireEvent.click(screen.getByRole('button',{name:'Adicionar filtro'}))
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({clauses:[{columnId:'total',condition:'greaterThan',values:['0']}]}))
+
+    fireEvent.click(screen.getByRole('button',{name:'Filtros'}))
+    fireEvent.click(screen.getByRole('combobox',{name:'Coluna'}))
+    fireEvent.click(screen.getByRole('option',{name:'Estoque'}))
+    fireEvent.click(await screen.findByRole('button',{name:'Item A'}))
+    fireEvent.click(screen.getByRole('button',{name:'Item B'}))
+    fireEvent.click(screen.getByRole('button',{name:'Adicionar filtro'}))
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({clauses:[{columnId:'stock',condition:'contains',values:['item-a','item-b']}]}))
+  })
+
   it('oferece Entre somente pelo registry de date e salva os dois valores', () => {
     render(<DateProbe />)
     fireEvent.click(screen.getByRole('button', { name: 'Filtros' }))
@@ -403,14 +495,17 @@ describe('DatabaseViewToolbar', () => {
     expect(onAction).toHaveBeenCalledOnce()
   })
 
-  it('coloca o CTA circular Criar à esquerda do status e encaminha a criação', async () => {
+  it('mantém a criação no fim da barra e os chips em uma linha separada', async () => {
     const onAddRow = vi.fn()
     render(
       <DatabaseViewToolbar
         viewKind="table"
-        columns={[]}
+        columns={[{ id: 'area', title: 'Área', type: 'text' }, { id: 'owner', title: 'Responsável', type: 'text' }]}
         rows={[]}
-        filters={emptyViewFilters()}
+        filters={{ ...emptyViewFilters(), clauses: [
+          { columnId: 'area', condition: 'equals', values: ['Operações'] },
+          { columnId: 'owner', condition: 'equals', values: ['Ana Souza'] },
+        ] }}
         labels={labels}
         onAddRow={onAddRow}
         syncStatus={{ state: 'confirmed', label: 'Atualizado há 1 minuto' }}
@@ -421,7 +516,16 @@ describe('DatabaseViewToolbar', () => {
     const status = screen.getByRole('status')
     expect(button.className).toContain('size-10')
     expect(button.className).toContain('rounded-full')
-    expect(button.nextElementSibling).toBe(status)
+    const row = button.closest('[data-view-toolbar-row]')!
+    const controls = row.querySelector('[data-view-toolbar-controls]')!
+    const actions = row.querySelector('[data-view-toolbar-actions]')!
+    const chips = row.nextElementSibling as HTMLElement
+    expect(controls.contains(screen.getByRole('button', { name: /Filtros/ }))).toBe(true)
+    expect(status.nextElementSibling).toBe(button)
+    expect(actions.lastElementChild).toBe(button)
+    expect(chips.hasAttribute('data-view-filter-chips')).toBe(true)
+    expect(within(chips).getByText('@Área')).toBeTruthy()
+    expect(within(chips).getByText('@Responsável')).toBeTruthy()
 
     fireEvent.focus(button)
     expect((await screen.findByRole('tooltip')).textContent).toContain('Criar')

@@ -1,6 +1,7 @@
 /* Portable, bounded interpreter. No generated code or ambient capabilities. */
   const LIMITS = Object.freeze({ bytes: 8192, nodes: 1024, depth: 64, relation: 250, steps: 100000, text: 65536 });
   const COLORS = Object.freeze(['red', 'pink', 'orange', 'yellow', 'green', 'blue', 'purple', 'grey']);
+  const CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
   const scalar = kind => Object.freeze({ kind });
   const T = Object.freeze({ number: scalar('number'), text: scalar('text'), boolean: scalar('boolean'), null: scalar('null') });
   const list = item => ({ kind: 'list', item });
@@ -29,6 +30,19 @@
     return value;
   };
   const text = (value, node) => { if (typeof value !== 'string') fail('TEXT', 'Esta operação exige texto. Use toText() para converter.', node); return value; };
+  const isoDate = /^(\d{4}-\d{2}-\d{2})(?:T([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(?:\.(\d{1,3}))?)?(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?)?$/;
+  const dateTimestamp = (value, node) => {
+    if (value === null) fail('EMPTY', 'Data vazia: use isEmpty() para tratar propriedades sem data.', node);
+    const match = isoDate.exec(text(value, node));
+    if (match) {
+      const [, day, hour = '00', minute = '00', second = '00', fraction = '', zone = 'Z'] = match;
+      const midnight = Date.parse(`${day}T00:00:00.000Z`);
+      if (Number.isFinite(midnight) && new Date(midnight).toISOString().slice(0, 10) === day) {
+        return Date.parse(`${day}T${hour}:${minute}:${second}.${fraction.padEnd(3, '0')}${zone}`);
+      }
+    }
+    fail('DATE', 'Use uma data individual ou texto ISO, como 2026-11-15 ou 2026-11-15T09:30.', node);
+  };
   const boolean = (value, node) => { if (typeof value !== 'boolean') fail('BOOLEAN', 'A condição exige true ou false.', node); return value; };
   const plainScalar = (value, node) => {
     if (value !== null && !['number', 'string', 'boolean'].includes(typeof value)) fail('SCALAR', 'Use uma projeção ou agregação para obter um valor simples.', node);
@@ -85,6 +99,11 @@
     group: 'Números', syntax: 'round(número, casas?)', description: 'Arredonda; casas de 0 a 10, padrão 0.', infer: numericSignature(2, 1),
     run: ([v, digits = 0], api, node) => { number(v, node); number(digits, node); if (!Number.isInteger(digits) || digits < 0 || digits > 10) fail('PRECISION', 'Use de 0 a 10 casas decimais.', node); const scale = 10 ** digits; return Math.round(number(v * scale, node)) / scale; },
   });
+  register('diffDays', {
+    group: 'Datas', syntax: 'diffDays(start, end)', description: 'Calcula fim menos início em dias de 24 horas e exibe a duração, por exemplo 5d 4h 2m.',
+    infer: textSignature(2, T.number),
+    run: ([start, end], api, node) => (dateTimestamp(end, node.args[1]) - dateTimestamp(start, node.args[0])) / 86_400_000,
+  });
   const textFns = { lower: s => s.toLowerCase(), upper: s => s.toUpperCase(), trim: s => s.trim() };
   for (const [name, fn] of Object.entries(textFns)) register(name, { group: 'Texto', syntax: `${name}(texto)`, description: ({ lower: 'Letras minúsculas.', upper: 'Letras maiúsculas.', trim: 'Remove espaços das extremidades.' })[name], infer: textSignature(), run: ([v], api, node) => fn(text(v, node)) });
   const searchFns = { contains: (s, q) => s.includes(q), startsWith: (s, q) => s.startsWith(q), endsWith: (s, q) => s.endsWith(q) };
@@ -139,6 +158,21 @@
     group: 'Apresentação', syntax: 'markup(valor, cor?)', description: 'Exibe um chip. Cor padrão: grey.',
     infer: (args, api, node) => { arity(args, 1, 2, node); const inner = expectType(api.infer(args[0]), scalarKinds, args[0]); if (args[1]) { expectType(api.infer(args[1]), ['text'], args[1]); if (args[1].kind === 'literal' && !COLORS.includes(args[1].value)) fail('COLOR', `Cores: ${COLORS.join(', ')}.`, args[1]); } return { kind: 'chip', item: inner }; },
     run: ([v, color = 'grey'], api, node) => { plainScalar(v, node); if (!COLORS.includes(color)) fail('COLOR', 'Cor desconhecida.', node); return { kind: 'markup', value: v, color }; },
+  });
+  register('format', {
+    group: 'Apresentação', syntax: 'format(valor, "currency", "BRL")',
+    description: 'Exibe um número em unidades mínimas da moeda informada. O resultado continua numérico.',
+    infer: (args, api, node) => {
+      arity(args, 3, 3, node);
+      const [value, mode, currency] = args;
+      const type = expectType(api.infer(value), ['number', 'null'], value);
+      if (mode.kind !== 'literal' || mode.value !== 'currency') fail('FORMAT', 'Use "currency" como formato.', mode);
+      if (currency.kind !== 'literal' || typeof currency.value !== 'string' || !CURRENCIES.has(currency.value.toUpperCase())) {
+        fail('CURRENCY', 'Informe um código de moeda entre aspas, como "BRL", "USD" ou "EUR".', currency);
+      }
+      return type;
+    },
+    run: ([value]) => value,
   });
   const numericOps = { '-': (a, b) => a - b, '*': (a, b) => a * b, '/': (a, b) => a / b, '%': (a, b) => a % b };
   for (const [name, fn] of Object.entries(numericOps)) operators.set(name, { precedence: name === '-' ? 5 : 6, strategy: 'eager', infer: numericSignature(2), run: ([a, b], api, node) => { number(a, node); number(b, node); if ((name === '/' || name === '%') && b === 0) fail('DIV_ZERO', 'Divisão por zero.', node); return fn(a, b); } });
@@ -274,7 +308,7 @@
         case 'reference': {
           const symbol = resolveSymbol(node.raw, catalog, currentDb, rootDatabaseId, node); node.symbol = symbol; references.push(node);
           deps.set(`${symbol.databaseId}:${symbol.id}:${symbol.rooted}`, { columnId: symbol.id, databaseId: symbol.databaseId, scope: symbol.rooted ? 'root' : 'current', name: symbol.name });
-          const typeMap = { numeric: T.number, text: T.text, select: T.text, checkbox: T.boolean, extract_as: T.number };
+          const typeMap = { numeric: T.number, text: T.text, date: T.text, select: T.text, checkbox: T.boolean, extract_as: T.number };
           if (symbol.type === 'relation') { result = { kind: 'pages', databaseId: symbol.targetDatabaseId }; break; }
           if (symbol.type === 'formula') {
             if (stack.includes(symbol.id)) fail('CYCLE', `Referência circular envolvendo ${symbol.name}.`, node);
@@ -321,6 +355,45 @@
       return compiled; }
     catch (error) { return { ok: false, diagnostics: [diagnostic(error)] }; }
   }
+  function hasNumericOutput(type) {
+    return variants(type).some(variant => variant.kind === 'number'
+      || ((variant.kind === 'list' || variant.kind === 'chip') && hasNumericOutput(variant.item)));
+  }
+  function outputNumberFormat(node) {
+    if (node.kind === 'reference') {
+      if (node.formula) return outputNumberFormat(node.formula.ast);
+      return node.symbol?.format ? { format: node.symbol.format } : undefined;
+    }
+    if (node.kind === 'literal') return undefined;
+    if (node.kind === 'call' && node.name === 'diffDays') return { format: 'duration-days' };
+    if (node.kind === 'call' && node.name === 'format') return { format: 'currency', currency: node.args[2].value.toUpperCase() };
+    const [left, right] = node.args;
+    if (node.name === 'if' || node.name === 'coalesce') {
+      const branches = node.name === 'if' ? node.args.slice(1)
+        : right.kind === 'literal' && right.value === 0 ? [left] : node.args;
+      const formats = branches.filter(branch => hasNumericOutput(branch.valueType)).map(outputNumberFormat);
+      const first = formats[0];
+      if (first && formats.every(format => equalNumberFormat(first, format))) return formats.find(format => format?.currency) ?? first;
+      return undefined;
+    }
+    if (node.name === 'map') return outputNumberFormat(right);
+    if (node.kind === 'unary' || ['abs', 'floor', 'ceil', 'round', 'sum', 'avg', 'min', 'max', 'unique', 'markup'].includes(node.name)) {
+      return outputNumberFormat(left);
+    }
+    if (node.kind !== 'binary') return undefined;
+    const first = outputNumberFormat(left), second = outputNumberFormat(right);
+    if (node.name === '+' || node.name === '-') {
+      if (equalNumberFormat(first, second)) return first?.currency ? first : second ?? first;
+      if (right.kind === 'literal') return first;
+      if (left.kind === 'literal') return second;
+    }
+    if (node.name === '*') return first && second ? undefined : first ?? second;
+    if (node.name === '/' && !second) return first;
+    return undefined;
+  }
+  function equalNumberFormat(first, second) {
+    return first?.format === second?.format && (first?.currency ?? 'BRL') === (second?.currency ?? 'BRL');
+  }
   function evaluateFormula(compiled, context, options = {}) {
     if (!compiled?.ok) return { ok: false, error: compiled?.diagnostics?.[0] ?? { code: 'COMPILE', message: 'A expressão ainda não é válida.', start: 0, end: 1 } };
     const budget = { remaining: options.steps ?? LIMITS.steps, used: 0 }; const memo = new Map(); const active = new Set();
@@ -358,7 +431,7 @@
       }
       if (raw === null) return null;
       if (s.type === 'select') return (s.options ?? []).find(option => option.id === raw)?.value ?? null;
-      const validators = { numeric: number, extract_as: number, checkbox: boolean, text };
+      const validators = { numeric: number, extract_as: number, checkbox: boolean, text, date: text };
       return validators[s.type](raw, node);
     };
     const evaluate = (node, frame, depth = 0) => {
@@ -374,7 +447,13 @@
       }
       return chargeValue(value, node);
     };
-    try { if (page(context.pageId, compiled.ast).databaseId !== compiled.databaseId) fail('SCOPE', 'Página fora da database da fórmula.', compiled.ast); const value = evaluate(compiled.ast, { pageId: context.pageId, rootId: context.pageId }); return { ok: true, value, valueType: compiled.valueType, steps: budget.used }; }
+    try {
+      if (page(context.pageId, compiled.ast).databaseId !== compiled.databaseId) fail('SCOPE', 'Página fora da database da fórmula.', compiled.ast);
+      const value = evaluate(compiled.ast, { pageId: context.pageId, rootId: context.pageId });
+      const format = outputNumberFormat(compiled.ast);
+      const hasNumericValue = typeof value === 'number' || Array.isArray(value) || value?.kind === 'markup';
+      return { ok: true, value, valueType: compiled.valueType, steps: budget.used, ...(hasNumericValue && format) };
+    }
     catch (error) { return { ok: false, error: diagnostic(error), steps: budget.used }; }
   }
   function displaySource(source, catalog) {

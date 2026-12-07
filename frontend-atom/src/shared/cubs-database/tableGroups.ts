@@ -1,6 +1,6 @@
 import type { ColumnDataType, HeaderCol, RowData } from './types'
 import { formatDatePickerValue } from 'cubs-components'
-import { formatCellValue, formatNumericValue } from './utils'
+import { formatCellValue, formatNumericValue, formatTextValue } from './utils'
 
 export interface TableGroupNode {
   key: string
@@ -78,8 +78,12 @@ export function formatTableGroupValue(
   if (columnType === 'select') {
     return column.options?.find((option) => option.id === value)?.label ?? labels.empty
   }
+  if (columnType === 'multi-select' && Array.isArray(value)) {
+    return column.options?.filter((option) => value.includes(option.id)).map((option) => option.label).join(', ') || labels.empty
+  }
   if (columnType === 'checkbox') return value === true ? labels.true : labels.false
   if (columnType === 'numeric') return formatNumericValue(value, column.format) || labels.empty
   if (columnType === 'date') return formatDatePickerValue(value, labels.empty)
+  if (columnType === 'text') return formatTextValue(formatCellValue(value), column.mask)
   return formatCellValue(value)
 }

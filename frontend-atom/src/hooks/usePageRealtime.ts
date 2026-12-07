@@ -7,6 +7,7 @@ import {
   type PageStructureEvent,
 } from '@/services/PageRealtimeChannel'
 import type {
+  CellEditingPresence,
   ColumnResizingPayload,
   DatabaseUpdatedPayload,
   PageUpdatedPayload,
@@ -29,6 +30,8 @@ export interface UsePageRealtimeOptions {
   onRowsChanged?: () => void
   /** Frame efêmero de resize vindo de outro socket da mesma sala. */
   onColumnResize?: (payload: ColumnResizingPayload) => void
+  onCellEditingPresence?: (payload: CellEditingPresence) => void
+  onJoinedChanged?: (joined: boolean) => void
   /** Refetch autoritativo depois do ACK de cada entrada/reentrada na sala. */
   onResync?: () => void
   /** Invalida somente a projeção SQL; não relê o snapshot completo da página. */
@@ -86,11 +89,13 @@ export function usePageRealtime(
         }
       },
       onColumnResize: (payload) => currentOptions()?.onColumnResize?.(payload),
+      onCellEditingPresence: (payload) => currentOptions()?.onCellEditingPresence?.(payload),
       onPresenceChanged: (count) => {
         if (currentOptions()) setViewers(count)
       },
       onJoinedChanged: (nextJoined) => {
         if (currentOptions()) setJoined(nextJoined)
+        currentOptions()?.onJoinedChanged?.(nextJoined)
       },
       onResync: () => currentOptions()?.onResync?.(),
       onProjectionInvalidated: () => currentOptions()?.onProjectionInvalidated?.(),

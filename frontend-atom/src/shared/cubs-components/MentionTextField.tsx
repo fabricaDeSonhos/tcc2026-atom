@@ -1,8 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type FocusEventHandler, type ChangeEventHandler, type KeyboardEventHandler, type ReactEventHandler } from 'react'
-import { createPortal } from 'react-dom'
-import { TextField, type TextFieldProps } from './TextField'
+import * as Popover from '@radix-ui/react-popover'
+import { PopoverContent } from './Popover'
+import { TextInput, type TextInputProps } from './forms/TextInput'
 import { cn } from './lib/utils'
 import { applyMask } from './lib/masks'
+import { useFloatingPortal } from './lib/floatingPortal'
 import { displayMentionText, editMentionProjection, projectMentions, rawMentionOffset, visibleMentionOffset } from './lib/mentionPresentation'
 
 export interface MentionInputOption { id: string; label: string; value: string; section: string; search?: string }
@@ -16,7 +18,7 @@ export interface MentionInputConfig {
   track?: (text: string) => void
 }
 type MentionElement = HTMLInputElement | HTMLTextAreaElement
-export interface MentionTextFieldProps extends Omit<TextFieldProps, 'name' | 'value' | 'onChange' | 'onFocus' | 'onBlur' | 'onKeyDown'> {
+export interface MentionTextFieldProps extends Omit<TextInputProps, 'name' | 'value' | 'onChange' | 'onFocus' | 'onBlur' | 'onKeyDown'> {
   value: string
   onValueChange: (value: string) => void
   mentions?: MentionInputConfig
@@ -35,7 +37,9 @@ type MentionInputControl = Pick<ComponentProps<'input'>, 'value' | 'role' | 'ari
 
 /** Native input with a readable projection; editing preserves untouched persisted references. */
 export function MentionTextField({ value, onValueChange, mentions, onFocus, onBlur, onKeyDown, className, renderInput, mask, multiline = false, ...props }: MentionTextFieldProps) {
+  const portalContainer = useFloatingPortal()
   const input = useRef<MentionElement>(null)
+  const list = useRef<HTMLDivElement>(null)
   const selection = useRef<{ start: number; end: number } | null>(null)
   const pendingCursor = useRef<number | null>(null)
   const projection = projectMentions(value, mentions?.resolve, mentions?.unavailable)
@@ -63,8 +67,15 @@ export function MentionTextField({ value, onValueChange, mentions, onFocus, onBl
     requestAnimationFrame(() => input.current?.focus())
   }
   const open = focused && Boolean(trigger && mentions)
-  useEffect(() => { if (open) document.getElementById(`${listId}-${active}`)?.scrollIntoView?.({ block: 'nearest' }) }, [active, open, listId])
-  const [position, setPosition] = useState({ left: 8, top: 8 })
+  useEffect(() => {
+    const viewport = list.current
+    const option = document.getElementById(`${listId}-${active}`)
+    if (!open || !viewport || !option) return
+    const bounds = viewport.getBoundingClientRect()
+    const item = option.getBoundingClientRect()
+    if (item.top < bounds.top) viewport.scrollTop += item.top - bounds.top
+    else if (item.bottom > bounds.bottom) viewport.scrollTop += item.bottom - bounds.bottom
+  }, [active, open, listId])
   useLayoutEffect(() => {
     if (pendingCursor.current !== null && input.current) {
       const cursor = visibleMentionOffset(projection, pendingCursor.current)
@@ -73,15 +84,6 @@ export function MentionTextField({ value, onValueChange, mentions, onFocus, onBl
       pendingCursor.current = null
     }
   })
-  useLayoutEffect(() => {
-    if (!open) return
-    const update = () => {
-      const rect = input.current?.getBoundingClientRect()
-      if (rect) setPosition({ left: Math.max(8, Math.min(rect.left, window.innerWidth - 336)), top: Math.max(8, rect.bottom + 300 < window.innerHeight ? rect.bottom + 4 : rect.top - 296) })
-    }
-    update(); window.addEventListener('resize', update); window.addEventListener('scroll', update, true)
-    return () => { window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true) }
-  }, [open])
   useLayoutEffect(() => {
     if (!multiline || !input.current) return
     input.current.style.height = '0px'
@@ -130,19 +132,29 @@ export function MentionTextField({ value, onValueChange, mentions, onFocus, onBl
         onKeyDown?.(event)
     },
   }
-  return <div className={cn('relative min-w-0 w-full', renderInput ? className : undefined)}>
-    {renderInput ? renderInput(control) : multiline ? <textarea {...control} aria-label={props['aria-label'] ?? props.label} aria-invalid={props['aria-invalid']} autoFocus={props.autoFocus} readOnly={props.readOnly} disabled={props.disabled} placeholder={props.placeholder} maxLength={props.maxLength} rows={1} style={props.style} className={cn('block w-full min-w-0 resize-none overflow-hidden whitespace-pre-wrap break-words rounded border border-transparent bg-transparent text-sm outline-none [overflow-wrap:anywhere]', props.inputClassName, className)} /> : <TextField {...props} {...control} mask={mentions ? undefined : mask} className={className} />}
-    {open && createPortal(<div id={listId} role="listbox" aria-label={mentions!.label} style={position}
-      className="fixed z-50 max-h-72 w-80 max-w-[85vw] overflow-auto rounded-xl border border-divider bg-background p-1.5 shadow-xl">
-      {!candidates.length && <p className="p-3 text-xs opacity-60">{mentions!.empty}</p>}
-      {candidates.map((option, index) => <div key={option.id}>
-        {(index === 0 || candidates[index - 1]!.section !== option.section) && <p className="px-2 py-2 text-[10px] font-semibold uppercase tracking-wide opacity-50">{option.section}</p>}
-        <button id={`${listId}-${index}`} type="button" role="option" aria-selected={index === active}
-          className={cn('flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left text-xs', index === active && 'bg-p-purple/10 text-p-purple')}
-          onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(option)}>
-          <span className="min-w-0 truncate">{displayMentionText(option.label, mentions?.resolve, mentions?.unavailable)}</span><span className="max-w-28 truncate opacity-50">{displayMentionText(option.value, mentions?.resolve, mentions?.unavailable)}</span>
-        </button>
-      </div>)}
-    </div>, document.body)}
+  const field = <div className={cn('relative min-w-0 w-full', renderInput ? className : undefined)}>
+    {renderInput ? renderInput(control) : multiline ? <textarea {...control} aria-label={props['aria-label'] ?? props.label} aria-invalid={props['aria-invalid']} autoFocus={props.autoFocus} readOnly={props.readOnly} disabled={props.disabled} placeholder={props.placeholder} maxLength={props.maxLength} rows={1} style={props.style} className={cn('block w-full min-w-0 resize-none overflow-hidden whitespace-pre-wrap break-words rounded border border-transparent bg-transparent text-sm outline-none [overflow-wrap:anywhere]', props.inputClassName, className)} /> : <TextInput {...props} {...control} mask={mentions ? undefined : mask} className={className} />}
   </div>
+  if (!mentions) return field
+
+  return <Popover.Root open={open} onOpenChange={next => { if (!next) setTrigger(null) }}>
+    <Popover.Anchor asChild>{field}</Popover.Anchor>
+    <Popover.Portal container={portalContainer}>
+      <PopoverContent ref={list} id={listId} role="listbox" aria-label={mentions.label}
+        side="bottom" align="start" updatePositionStrategy={portalContainer ? 'always' : 'optimized'}
+        onOpenAutoFocus={event => event.preventDefault()} onCloseAutoFocus={event => event.preventDefault()}
+        onInteractOutside={event => { if (event.target === input.current) event.preventDefault() }}
+        className="z-50 max-h-[min(18rem,var(--radix-popover-content-available-height))] w-[min(20rem,85vw)] rounded-xl border border-divider bg-background p-1.5 shadow-xl">
+        {!candidates.length && <p className="p-3 text-xs opacity-60">{mentions.empty}</p>}
+        {candidates.map((option, index) => <div key={option.id}>
+          {(index === 0 || candidates[index - 1]!.section !== option.section) && <p className="px-2 py-2 text-[10px] font-semibold uppercase tracking-wide opacity-50">{option.section}</p>}
+          <button id={`${listId}-${index}`} type="button" role="option" aria-selected={index === active}
+            className={cn('flex w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left text-xs', index === active && 'bg-primary/10 text-primary-ink')}
+            onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(option)}>
+            <span className="min-w-0 truncate">{displayMentionText(option.label, mentions.resolve, mentions.unavailable)}</span><span className="max-w-28 truncate opacity-50">{displayMentionText(option.value, mentions.resolve, mentions.unavailable)}</span>
+          </button>
+        </div>)}
+      </PopoverContent>
+    </Popover.Portal>
+  </Popover.Root>
 }

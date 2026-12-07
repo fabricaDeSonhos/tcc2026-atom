@@ -43,7 +43,7 @@ describe('queryParams', () => {
 
   it('serializa a URL pública sem JSON e repete grupos e valores', () => {
     const encoded = stringifyQuerySearch({
-      view: 'docentes',
+      view: 'gestores',
       fv: '2',
       group: ['area_de_atuacao', 'efetivo'],
       'f.efetivo.equals': ['true', 'false'],
@@ -51,11 +51,11 @@ describe('queryParams', () => {
     })
 
     expect(encoded).toBe(
-      '?view=docentes&fv=2&group=area_de_atuacao&group=efetivo&f.efetivo.equals=true&f.efetivo.equals=false&f.codigo.equals=001',
+      '?view=gestores&fv=2&group=area_de_atuacao&group=efetivo&f.efetivo.equals=true&f.efetivo.equals=false&f.codigo.equals=001',
     )
     expect(encoded).not.toContain('%22')
     expect(parseQuerySearch(encoded)).toEqual({
-      view: 'docentes',
+      view: 'gestores',
       fv: '2',
       group: ['area_de_atuacao', 'efetivo'],
       'f.efetivo.equals': ['true', 'false'],

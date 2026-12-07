@@ -76,6 +76,7 @@ export class ApiService {
     this.http.interceptors.response.use(
       (response) => response,
       async (error: AxiosError) => {
+        if (axios.isCancel(error)) return Promise.reject(error)
         const original = error.config as RetriableConfig | undefined
         const isRefreshCall = original?.url?.includes('/auth/refresh')
 
@@ -139,16 +140,16 @@ export class ApiService {
     }
   }
 
-  get<T>(url: string): Promise<T> {
-    return this.http.get<T>(url).then((response) => response.data)
+  get<T>(url: string, config?: AxiosRequestConfig): Promise<T> {
+    return this.http.get<T>(url, config).then((response) => response.data)
   }
 
   post<T>(url: string, body?: unknown, config?: AxiosRequestConfig): Promise<T> {
     return this.http.post<T>(url, body, config).then((response) => response.data)
   }
 
-  async postBinary(url: string, body?: unknown): Promise<{ blob: Blob; filename: string }> {
-    const response = await this.http.post<Blob>(url, body, { responseType: 'blob', timeout: 180_000 });
+  async postBinary(url: string, body?: unknown, signal?: AbortSignal): Promise<{ blob: Blob; filename: string }> {
+    const response = await this.http.post<Blob>(url, body, { responseType: 'blob', timeout: 180_000, signal });
     const filename = /filename="([^"]+)"/.exec(String(response.headers['content-disposition'] ?? ''))?.[1] ?? (response.data.type.includes('zip') ? 'cubspages.zip' : 'pagina.pdf');
     return { blob: response.data, filename };
   }

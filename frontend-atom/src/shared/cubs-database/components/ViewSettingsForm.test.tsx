@@ -33,13 +33,15 @@ describe('ViewSettingsForm — Form', () => {
         type="form"
         settings={DEFAULT_VIEW_MOCK_SETTINGS}
         onChange={vi.fn()}
-        columns={columns}
+        columns={[...columns, { id: 'impact', title: 'Impacto', type: 'numeric' }]}
         form={form}
         onFormChange={onFormChange}
       />,
     )
 
-    fireEvent.click(screen.getByRole('combobox', { name: 'Flow executado no envio' }))
+    expect(screen.getByRole('region', { name: 'Envio das respostas' })).not.toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Como responder a Impacto' })).toBeNull()
+    fireEvent.click(screen.getByRole('combobox', { name: 'Fluxo para enviar' }))
     fireEvent.click(await screen.findByRole('option', { name: 'Flow B' }))
     expect(onFormChange).toHaveBeenCalledWith({ ...form, flowColumnId: FLOW_B })
 

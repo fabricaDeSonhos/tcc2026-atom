@@ -2,6 +2,7 @@ import { Icon } from '@iconify/react'
 import { useState } from 'react'
 import { Button, Switch, Tooltip } from 'cubs-components'
 
+import { OrganizationLogo } from '@/components/OrganizationLogo'
 import { i18n } from '@/lib/i18n'
 import type { ApiWorkspace } from '@/services/WorkspaceService'
 import { can } from '@/services/AccessService'
@@ -30,14 +31,17 @@ export function WorkspaceOrganizationsAside({ groups, onSelect, onCreate, onEnte
       const expanded = !collapsedIds.has(group.id)
       return <li key={group.id}>
         <div className="flex items-center gap-2 py-2">
-          {group.canCreate ? <Tooltip content={i18n('pages.workspaces.selector.new')}><Button type="button" variant="text" color="purple" className="size-8 shrink-0 p-1.5"
+          {group.canCreate ? <Tooltip content={i18n('pages.workspaces.selector.new')}><Button type="button" variant="text" color="primary" className="size-8 shrink-0 p-1.5"
             aria-label={i18n('pages.workspaces.selector.new-in-organization', { name: group.name })} onClick={() => { expand(group.id); onCreate(group.id) }}><Icon icon="lucide:plus" className="size-4" /></Button></Tooltip> : <span className="size-8 shrink-0" />}
           <button
             type="button"
             disabled={group.canView === false}
-            className="min-w-0 flex-1 truncate rounded-lg px-2 py-2 text-left text-xl font-semibold transition-colors hover:bg-active disabled:cursor-default"
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 text-left text-xl font-semibold transition-colors hover:bg-active disabled:cursor-default"
             onClick={() => onSelect(group.id)}
-          >{group.name}</button>
+          >
+            <OrganizationLogo />
+            <span className="truncate">{group.name}</span>
+          </button>
           <button
             type="button"
             aria-label={i18n('pages.workspaces.selector.toggle-organization', { name: group.name })}
@@ -58,7 +62,7 @@ export function WorkspaceOrganizationsAside({ groups, onSelect, onCreate, onEnte
               className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 text-left text-base text-foreground/70 transition-colors hover:bg-active hover:text-foreground"
               onClick={() => onEnter(workspace)}
             >
-              <Icon icon={workspace.icon} className="size-4 shrink-0 text-p-purple" /><span className="min-w-0 flex-1 truncate">{workspace.name ?? i18n('pages.workspaces.selector.unnamed')}</span>
+              <Icon icon={workspace.icon} className="size-4 shrink-0 text-primary-ink" /><span className="min-w-0 flex-1 truncate">{workspace.name ?? i18n('pages.workspaces.selector.unnamed')}</span>
               <Icon icon="lucide:chevron-right" className="size-3.5 shrink-0" />
             </button>
             {onPrefer && <Switch aria-label={i18n('organization.settings.preferred', { name: workspace.name })} checked={preferredId === workspace.id} onCheckedChange={(checked) => onPrefer(workspace, checked)} />}

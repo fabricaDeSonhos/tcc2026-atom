@@ -1,5 +1,7 @@
 import type { JSONContent } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
+import Collaboration from '@tiptap/extension-collaboration'
+import CollaborationCaret from '@tiptap/extension-collaboration-caret'
 import { useEffect, useRef, useState } from 'react'
 import { useOptionalMention } from '@/hooks/useMention'
 
@@ -10,9 +12,12 @@ import { i18n } from '@/lib/i18n'
 
 import { EditorMenus } from './EditorMenus'
 import { EditorDnd } from './EditorDnd'
-import { BlockInsertDock } from './BlockInsertDock'
+import { FormSubmitTargets } from './FormSubmitTargets'
+import { BlockInsertPopover } from './BlockInsertPopover'
 import { createEditorExtensions } from './editorExtensions'
 import { EditorEnvironmentProvider } from './EditorEnvironment'
+import type { EditorEnvironmentValue } from './editorEnvironmentContext'
+import { BODY_FRAGMENT } from '@/services/PageCollaboration'
 import { EditorMathPopup } from './EditorMathPopup'
 import { createDocumentChangeDebouncer } from './documentChanges'
 import type { RecursiveColumn, RecursiveRelation } from '@/shared/recursive-template'
@@ -59,6 +64,9 @@ export function Editor({
   recursiveRelations = [],
   hasChildren = false,
   readOnly = false,
+  collaboration,
+  formSource,
+  renderPublishedForm,
 }: {
   content?: JSONContent
   onChange?: (content: JSONContent) => void
@@ -67,6 +75,9 @@ export function Editor({
   recursiveRelations?: RecursiveRelation[]
   hasChildren?: boolean
   readOnly?: boolean
+  collaboration?: EditorEnvironmentValue['collaboration']
+  formSource?: EditorEnvironmentValue['formSource']
+  renderPublishedForm?: EditorEnvironmentValue['renderPublishedForm']
 }) {
   const [mathPosition, setMathPosition] = useState<number | null>(null)
   const mentions = useOptionalMention()
@@ -81,10 +92,19 @@ export function Editor({
   useEffect(() => () => changesRef.current?.flush(), [])
   const editor = useEditor({
     editable: !readOnly,
-    extensions: createEditorExtensions({ onMathClick: setMathPosition, mentionOptions: () => [...mentionRef.current?.options ?? [], ...recursiveRef.current] }),
-    content: content ?? createEmptyEditorContent(),
+    extensions: [
+      ...createEditorExtensions({ collaborative: Boolean(collaboration), publicDocument: Boolean(renderPublishedForm),
+        onMathClick: setMathPosition, mentionOptions: () => [...mentionRef.current?.options ?? [], ...recursiveRef.current] }),
+      ...(collaboration ? [
+        Collaboration.configure({ document: collaboration.doc, field: BODY_FRAGMENT }),
+        CollaborationCaret.configure({ provider: { awareness: collaboration.getAwareness(BODY_FRAGMENT) }, user: collaboration.getAwareness(BODY_FRAGMENT).getLocalState()?.user }),
+      ] : []),
+    ],
+    ...(collaboration ? {} : { content: content ?? createEmptyEditorContent() }),
     onUpdate: ({ editor: current }) => {
-      const readContent = () => current.getJSON()
+      if (collaboration) return
+      const { doc } = current.state
+      const readContent = () => doc.toJSON() as JSONContent
       if (onChangeDeferred) onChangeDeferred(readContent)
       else changesRef.current!.schedule(readContent)
     },
@@ -99,11 +119,11 @@ export function Editor({
   if (!editor) return null
 
   return (
-    <EditorEnvironmentProvider value={{ recursiveColumns, recursiveRelations, hasChildren }}>
+    <EditorEnvironmentProvider value={{ recursiveColumns, recursiveRelations, hasChildren, collaboration, formSource, renderPublishedForm }}>
     <section className="cubs-editor w-full">
       <EditorDnd editor={editor}>
-        <EditorContent editor={editor} />
-        {!readOnly && <><BlockInsertDock editor={editor} />
+        <FormSubmitTargets><EditorContent editor={editor} /></FormSubmitTargets>
+        {!readOnly && <><BlockInsertPopover editor={editor} />
         <EditorMenus editor={editor} />
         <EditorMathPopup editor={editor} position={mathPosition} onPositionChange={setMathPosition} /></>}
       </EditorDnd>

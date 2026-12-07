@@ -1,14 +1,17 @@
-import { useDndContext, useDraggable, useDroppable } from '@dnd-kit/core'
+import { useDndContext, useDraggable } from '@dnd-kit/core'
 import { Icon } from '@iconify/react'
 import type { Editor } from '@tiptap/core'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import { Selection } from '@tiptap/pm/state'
+import type { FormFieldAlignment } from 'cubs-database'
 import {
   NodeViewContent,
   NodeViewWrapper,
   type NodeViewProps,
 } from '@tiptap/react'
-import { ContextMenu, cn, type ContextMenuItem } from 'cubs-components'
+import { ContextMenu, Switch, cn, type ContextMenuItem } from 'cubs-components'
 import {
+  useContext,
   useRef,
   useLayoutEffect,
   useState,
@@ -26,6 +29,9 @@ import { type EditorDragData } from './EditorDnd'
 import { EditorDropIndicator } from './EditorDropIndicator'
 import { useEditorInteractions } from './EditorInteractionContext'
 import { RecursiveBlockView } from './RecursiveBlockView'
+import { FormBlockView, FormSubmitBlockTarget } from './FormBlockView'
+import { isFormBlockKind } from './formBlockPair'
+import { BlockCommentsContext } from '../chat/BlockCommentsContext'
 
 function stringAttribute(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
@@ -124,14 +130,12 @@ export function BlockRowView({ node }: NodeViewProps) {
   const afterId = `row:${rowId}:after`
   const beforeTarget: EditorDropTarget = { type: 'row', rowId, edge: 'before' }
   const afterTarget: EditorDropTarget = { type: 'row', rowId, edge: 'after' }
-  const before = useDroppable({ id: beforeId, data: beforeTarget, disabled })
-  const after = useDroppable({ id: afterId, data: afterTarget, disabled })
 
   return (
     <NodeViewWrapper className="cubs-editor-row" data-editor-row="" data-row-id={rowId}>
-      <EditorDropIndicator id={beforeId} setNodeRef={before.setNodeRef} className="cubs-editor-row-drop-indicator is-before" />
+      <EditorDropIndicator id={beforeId} target={beforeTarget} disabled={disabled} className="cubs-editor-row-drop-indicator is-before" />
       <NodeViewContent className="cubs-editor-row-content" />
-      <EditorDropIndicator id={afterId} setNodeRef={after.setNodeRef} className="cubs-editor-row-drop-indicator is-after" />
+      <EditorDropIndicator id={afterId} target={afterTarget} disabled={disabled} className="cubs-editor-row-drop-indicator is-after" />
     </NodeViewWrapper>
   )
 }
@@ -154,6 +158,7 @@ export function BlockColumnView({ editor, getPos, node }: NodeViewProps) {
   const rowLayout = readRowLayout(rowNode)
   const storedWidth = rowLayout.widths[columnIndex]
     ?? ColumnLayoutRules.storedWidth(node.attrs.span)
+  const isFirstColumn = columnIndex === 0
   const nextColumn =
     rowNode && columnIndex >= 0 && columnIndex + 1 < rowNode.childCount
       ? rowNode.child(columnIndex + 1)
@@ -169,25 +174,13 @@ export function BlockColumnView({ editor, getPos, node }: NodeViewProps) {
   const activeData = active?.data.current as EditorDragData | undefined
   const removesSourceColumn =
     activeData?.rowId === rowId && activeData.columnItemCount === 1
-  const columnDropDisabled = Boolean(
-    activeData &&
-    ((activeData.columnId === columnId && activeData.columnItemCount === 1) ||
-      (rowNode?.childCount === MAX_COLUMNS && !removesSourceColumn)),
-  )
+  const columnDropDisabled = rowNode?.childCount === MAX_COLUMNS && !removesSourceColumn
+  const removesThisColumn = removesSourceColumn && activeData.columnId === columnId
+  const removesNextColumn = removesSourceColumn && activeData.columnId === nextColumn?.attrs.id
   const leftId = `column:${columnId}:left`
   const rightId = `column:${columnId}:right`
   const leftTarget: EditorDropTarget = { type: 'column', columnId, edge: 'left' }
   const rightTarget: EditorDropTarget = { type: 'column', columnId, edge: 'right' }
-  const leftDrop = useDroppable({
-    id: leftId,
-    data: leftTarget,
-    disabled: columnDropDisabled,
-  })
-  const rightDrop = useDroppable({
-    id: rightId,
-    data: rightTarget,
-    disabled: columnDropDisabled,
-  })
   const resizeSession = useRef<ColumnResizeSession | null>(null)
   const columnElementRef = useRef<HTMLDivElement | null>(null)
 
@@ -303,37 +296,57 @@ export function BlockColumnView({ editor, getPos, node }: NodeViewProps) {
       data-column-id={columnId}
       data-column-width={width}
     >
-      <EditorDropIndicator id={leftId} setNodeRef={leftDrop.setNodeRef} className="cubs-editor-column-drop-indicator is-left" />
-      <NodeViewContent className="cubs-editor-column-content" />
-      <EditorDropIndicator id={rightId} setNodeRef={rightDrop.setNodeRef} className="cubs-editor-column-drop-indicator is-right" />
-
-      {hasNextColumn && editor.isEditable && (
-        <button
-          type="button"
-          role="separator"
-          aria-orientation="vertical"
-          aria-label={i18n('pages.block-editor.editor.resize-linked-blocks')}
-          aria-valuemin={ColumnLayoutRules.minimumPercent}
-          aria-valuemax={pairTotal - ColumnLayoutRules.minimumPercent}
-          aria-valuenow={width}
-          contentEditable={false}
-          className="cubs-editor-column-link"
-          onPointerDown={handleResizePointerDown}
-          onPointerMove={handleResizePointerMove}
-          onPointerUp={handleResizePointerUp}
-          onPointerCancel={handleResizePointerCancel}
-          onKeyDown={handleResizeKeyDown}
-        >
-          <span aria-hidden="true" />
-        </button>
+      {isFirstColumn && (
+        <EditorDropIndicator
+          id={leftId}
+          target={leftTarget}
+          disabled={columnDropDisabled || removesThisColumn}
+          className="cubs-editor-column-drop-indicator is-left"
+        />
       )}
+      <NodeViewContent className="cubs-editor-column-content" />
+      <EditorDropIndicator
+        id={rightId}
+        target={rightTarget}
+        disabled={columnDropDisabled || removesThisColumn || removesNextColumn}
+        className={cn('cubs-editor-column-drop-indicator is-right', hasNextColumn && 'is-between')}
+      >
+        {hasNextColumn && editor.isEditable && (
+          <button
+            type="button"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={i18n('pages.block-editor.editor.resize-linked-blocks')}
+            aria-valuemin={ColumnLayoutRules.minimumPercent}
+            aria-valuemax={pairTotal - ColumnLayoutRules.minimumPercent}
+            aria-valuenow={width}
+            contentEditable={false}
+            className="cubs-editor-column-link"
+            onPointerDown={handleResizePointerDown}
+            onPointerMove={handleResizePointerMove}
+            onPointerUp={handleResizePointerUp}
+            onPointerCancel={handleResizePointerCancel}
+            onKeyDown={handleResizeKeyDown}
+          >
+            <span aria-hidden="true" />
+          </button>
+        )}
+      </EditorDropIndicator>
     </NodeViewWrapper>
   )
 }
 
 export function EditableBlockView({ editor, getPos, node }: NodeViewProps) {
-  const blockId = stringAttribute(node.attrs.id) ?? crypto.randomUUID()
+  const stableBlockId = stringAttribute(node.attrs.id)
+  const blockId = stableBlockId ?? crypto.randomUUID()
+  const comments = useContext(BlockCommentsContext)
+  const hasComments = stableBlockId !== null && comments?.commentedBlocks.has(stableBlockId)
+  const commentLabel = i18n(hasComments ? 'pages.app.chat.open-thread' : 'pages.app.chat.add-comments')
   const kind = stringAttribute(node.attrs.kind) ?? 'richText'
+  const linkedForm = isFormBlockKind(kind)
+  const submitBlock = kind === 'formSubmit'
+  const alignment: FormFieldAlignment = node.attrs.formAlignment === 'left' || node.attrs.formAlignment === 'center' || node.attrs.formAlignment === 'right'
+    ? node.attrs.formAlignment : submitBlock ? 'right' : 'left'
   const resolved = resolvedPosition({ editor, getPos })
   const rowDepth = ancestorDepth(resolved, 'blockRow')
   const columnDepth = ancestorDepth(resolved, 'blockColumn')
@@ -353,16 +366,6 @@ export function EditableBlockView({ editor, getPos, node }: NodeViewProps) {
   const afterId = `item:${blockId}:after`
   const beforeTarget: EditorDropTarget = { type: 'item', blockId, edge: 'before' }
   const afterTarget: EditorDropTarget = { type: 'item', blockId, edge: 'after' }
-  const beforeDrop = useDroppable({
-    id: beforeId,
-    data: beforeTarget,
-    disabled,
-  })
-  const afterDrop = useDroppable({
-    id: afterId,
-    data: afterTarget,
-    disabled,
-  })
   const drag = useDraggable({
     id: `block:${blockId}`,
     data: {
@@ -398,6 +401,51 @@ export function EditableBlockView({ editor, getPos, node }: NodeViewProps) {
       },
     }
   })
+  if (stableBlockId && comments) layoutItems.unshift({
+    id: 'comments',
+    icon: 'lucide:message-circle',
+    label: commentLabel,
+    onSelect: () => { setLayoutMenu(null); comments.open(stableBlockId) },
+  })
+  const updateFormBlock = (patch: Record<string, unknown>) => {
+    const position = getPos()
+    if (typeof position !== 'number') return
+    const current = editor.state.doc.nodeAt(position)
+    if (current?.attrs.id !== blockId) return
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(position, undefined, { ...current.attrs, ...patch }))
+  }
+  if (submitBlock) {
+    const alignments = ['left', 'center', 'right'] as const
+    layoutItems.push(...alignments.map((value) => ({
+      id: 'align-' + value,
+      icon: 'lucide:align-' + value,
+      label: i18n('pages.block-editor.form-block.align-' + value),
+      onSelect: () => {
+        if (alignment !== value) updateFormBlock({ formAlignment: value })
+      },
+    })))
+  }
+  if (linkedForm) {
+    layoutItems.push({
+      id: 'remove-form',
+      label: i18n('pages.block-editor.form-block.remove'),
+      icon: 'lucide:trash-2',
+      danger: true,
+      onSelect: () => {
+        const position = getPos()
+        if (typeof position !== 'number') return
+        const { state } = editor
+        const current = state.doc.nodeAt(position)
+        if (current?.attrs.id !== blockId) return
+        const transaction = current.nodeSize === state.doc.resolve(position).parent.content.size
+          ? state.tr.replaceWith(position, position + current.nodeSize, current.type.createAndFill({ id: blockId })!)
+          : state.tr.delete(position, position + current.nodeSize)
+        transaction.setSelection(Selection.near(transaction.doc.resolve(transaction.mapping.map(position))))
+        editor.view.dispatch(transaction.scrollIntoView())
+        editor.commands.focus(undefined, { scrollIntoView: false })
+      },
+    })
+  }
 
   const handleContextMenu = (event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault()
@@ -418,6 +466,7 @@ export function EditableBlockView({ editor, getPos, node }: NodeViewProps) {
       ref={drag.setNodeRef}
       className={cn(
         'group/editor-block relative min-w-0',
+        hasComments && 'pe-8',
         drag.isDragging && 'is-dragging',
       )}
       data-editor-block=""
@@ -425,12 +474,12 @@ export function EditableBlockView({ editor, getPos, node }: NodeViewProps) {
       data-block-kind={kind}
       data-block-indent={node.attrs.indent ?? 0}
     >
-      <EditorDropIndicator id={beforeId} setNodeRef={beforeDrop.setNodeRef} className="cubs-editor-item-drop-indicator is-before" />
+      <EditorDropIndicator id={beforeId} target={beforeTarget} disabled={disabled} className="cubs-editor-item-drop-indicator is-before" />
       {editor.isEditable && <button
         ref={drag.setActivatorNodeRef}
         type="button"
         contentEditable={false}
-        aria-label={i18n('pages.block-editor.editor.drag-block')}
+        aria-label={i18n(submitBlock ? 'pages.block-editor.form-block.drag-submit' : 'pages.block-editor.editor.drag-block')}
         aria-haspopup="menu"
         aria-expanded={Boolean(layoutMenu)}
         className="cubs-editor-drag-handle"
@@ -444,15 +493,30 @@ export function EditableBlockView({ editor, getPos, node }: NodeViewProps) {
           <span key={index} aria-hidden="true" />
         ))}
       </button>}
-      {kind === 'tableRecursive' || kind === 'calendarRecursive' ? <RecursiveBlockView readOnly={!editor.isEditable} kind={kind} value={node.attrs.recursive}
+      {stableBlockId && comments && (hasComments || !editor.isEditable) && <button type="button" contentEditable={false}
+        aria-label={commentLabel} title={commentLabel}
+        className={hasComments
+          ? 'absolute end-0 top-1 z-10 grid size-7 place-items-center rounded-md bg-primary/10 text-primary-ink hover:bg-primary/20 focus-visible:outline-2 focus-visible:outline-primary-ring'
+          : 'cubs-editor-drag-handle cursor-pointer'}
+        onClick={() => comments.open(stableBlockId)}>
+        <Icon icon="lucide:message-circle" aria-hidden="true" className="size-4" />
+      </button>}
+      {linkedForm ? <>
+        {submitBlock ? <FormSubmitBlockTarget id={blockId} alignment={alignment} fullWidth={node.attrs.formFullWidth === true} editable={editor.isEditable} />
+          : <FormBlockView viewId={stringAttribute(node.attrs.formViewId)} partnerId={stringAttribute(node.attrs.formPartnerId)} alignment={alignment} />}
+        <NodeViewContent className="hidden" />
+      </>
+        : kind === 'tableRecursive' || kind === 'calendarRecursive' ? <RecursiveBlockView blockId={blockId} readOnly={!editor.isEditable} kind={kind} value={node.attrs.recursive}
         onChange={(recursive) => { const pos = getPos(); if (typeof pos === 'number') editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, recursive })) }}
         onDelete={() => { const pos = getPos(); if (typeof pos === 'number') editor.chain().focus().deleteRange({ from: pos, to: pos + node.nodeSize }).run() }} /> : <NodeViewContent className="cubs-editor-block-content min-h-9" />}
-      <EditorDropIndicator id={afterId} setNodeRef={afterDrop.setNodeRef} className="cubs-editor-item-drop-indicator is-after" />
+      <EditorDropIndicator id={afterId} target={afterTarget} disabled={disabled} className="cubs-editor-item-drop-indicator is-after" />
       <div contentEditable={false} className="pointer-events-none absolute inset-0 z-50">
         <ContextMenu
           open={Boolean(layoutMenu)}
           onClose={() => setLayoutMenu(null)}
           items={layoutItems}
+          footer={submitBlock && <Switch label={i18n('pages.block-editor.form-block.full-width')}
+            checked={node.attrs.formFullWidth === true} onCheckedChange={(formFullWidth) => updateFormBlock({ formFullWidth })} />}
           className="pointer-events-auto mt-0"
           style={layoutMenu ?? undefined}
         />

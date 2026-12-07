@@ -36,18 +36,19 @@ export const mappedProps: Record<ColumnDataType, CalendarPropertyRenderer> = {
       <span>{rawValue ? 'Sim' : 'Não'}</span>
     </span>
   ),
-  select: ({ column, rawValue }, { compact }) => {
+  select: ({ column, rawValue }) => {
     const option = typeof rawValue === 'string'
       ? column.options?.find((candidate) => candidate.id === rawValue)
       : undefined
     return option ? (
       <OptionChip
         option={option}
-        className={cn('inline-block max-w-full truncate', compact && 'px-1 py-0 text-xs leading-4')}
+        className="inline-block max-w-full truncate"
       />
     ) : <span className="opacity-60">—</span>
   },
   flow: () => null,
+  'multi-select': ({ value }) => <span className="block min-w-0 truncate">{value}</span>,
   formula: ({ rawValue }) => <FormulaResult value={rawValue} />,
   relation: ({ column, rawValue }) => <RelationChips column={column} value={rawValue} />,
   extract_as: ({ value, column }) => column.rollupResult

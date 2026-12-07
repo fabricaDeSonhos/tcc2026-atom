@@ -1,5 +1,5 @@
 /**
- * Seleção de linhas da tabela — estado e transições, sem React.
+ * Seleção de linhas e cards — estado e transições, sem React.
  *
  * Antes isto vivia solto no `TableView`: um `useState` com array de ids, um
  * `useRef` para a âncora e outro `useState` para o hover, com as transições
@@ -31,6 +31,8 @@ export type SelectionAction =
   | { type: 'select-all'; checked: boolean; rowIds: string[]; preserveOutside?: boolean }
   /** Remove ids que deixaram de estar visíveis após filtro/troca de view. */
   | { type: 'reconcile'; rowIds: string[] }
+  /** Remove páginas excluídas, mesmo quando estão fora da janela paginada. */
+  | { type: 'remove-rows'; rowIds: readonly string[] }
   | { type: 'hover'; rowIndex: number | null }
 
 export const EMPTY_SELECTION: SelectionState = {
@@ -71,9 +73,12 @@ export function selectionReducer(
       return { ids, anchorIndex: null, hoverIndex: state.hoverIndex }
     }
 
-    case 'reconcile': {
-      const visible = new Set(action.rowIds)
-      const ids = new Set([...state.ids].filter((id) => visible.has(id)))
+    case 'reconcile':
+    case 'remove-rows': {
+      if (state.ids.size === 0) return state
+      const rowIds = new Set(action.rowIds)
+      const keepListed = action.type === 'reconcile'
+      const ids = new Set([...state.ids].filter((id) => rowIds.has(id) === keepListed))
       if (ids.size === state.ids.size) return state
       return { ids, anchorIndex: null, hoverIndex: null }
     }

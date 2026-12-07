@@ -7,17 +7,38 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { FormProvider, useForm } from 'react-hook-form'
+import { FormProvider, useForm, useWatch } from 'react-hook-form'
 import { Button, cn, type DatePickerLabels } from 'cubs-components'
 
-import { formFieldColumns, formInputFieldFromColumn } from '../formView'
-import type { FormSubmissionInput, FormViewConfig, HeaderCol } from '../types'
+import { formFieldColumns, formInputFieldFromColumn, formVisibilityAnswer, serializeFormValue } from '../formView'
+import { projectFormVisibilityRules, visibleFormFieldIds } from '../formVisibility'
+import type { FormFieldPresentation, FormSubmissionInput, FormViewConfig, HeaderCol } from '../types'
 import { useSortableSensors } from './dndSensors'
+import { ColumnLockControl, type ColumnLockControlProps } from './ColumnLockSettings'
+import { FormBuilderFieldSettings, type FormBuilderFieldActions } from './FormBuilderFieldSettings'
 import { FormFieldControl } from './FormFieldControl'
+import { FormVisibilityEditor } from './FormVisibilityEditor'
 
 export type FormViewMode = 'builder' | 'preview'
+export type FormFieldAlignment = 'left' | 'center' | 'right'
+
+export interface FormSubmitLayout {
+  target: HTMLElement
+  alignment: FormFieldAlignment
+  fullWidth: boolean
+}
+
+export const formSubmitAlignmentClasses: Record<FormFieldAlignment, string> = {
+  left: 'justify-start', center: 'justify-center', right: 'justify-end',
+}
+
+export const formFieldAlignmentClasses: Record<FormFieldAlignment, string> = {
+  left: 'text-left [&_input]:text-left',
+  center: 'text-center [&_input]:text-center [&_textarea]:text-center [&_.form-field-value]:text-center [&_.form-field-options]:justify-center',
+  right: 'text-right [&_input]:text-right [&_textarea]:text-right [&_.form-field-value]:text-right [&_.form-field-options]:justify-end',
+}
 
 export interface FormViewLabels {
   builder: string
@@ -41,10 +62,18 @@ export interface FormViewProps {
   onConfigChange?: (config: FormViewConfig) => void
   onSubmit?: (input: FormSubmissionInput) => Promise<unknown>
   onFieldOrderChange?: (orderedHeaderCols: string[]) => void
+  fieldActions?: FormBuilderFieldActions
+  fieldLocks?: Omit<ColumnLockControlProps, 'column' | 'inline'>
   labels?: Partial<FormViewLabels>
   className?: string
   initialMode?: FormViewMode
+  onModeChange?: (mode: FormViewMode) => void
+  defaultValues?: Record<string, unknown>
   showModeSwitch?: boolean
+  fieldAlignment?: FormFieldAlignment
+  embedded?: boolean
+  formId?: string
+  submitLayout?: FormSubmitLayout
   /** Target no header da view. `undefined` mantém o fallback inline standalone. */
   headerPortalTarget?: HTMLElement | null
 }
@@ -67,25 +96,34 @@ function answerKey(column: HeaderCol): string {
   return column.publicKey?.key ?? (column.key === 'title' ? 'title' : column.id)
 }
 
-function serializeValue(column: HeaderCol, raw: unknown): unknown {
-  if (column.type === 'numeric') return raw === '' ? undefined : Number(raw)
-  return raw
-}
-
 function SortableFormField({
   column,
-  index,
   sortable,
   hidden,
   labels,
+  presentation,
+  required,
+  onRequiredChange,
+  onPresentationChange,
   onToggleHidden,
+  fieldActions,
+  fieldLocks,
+  locked,
+  visibilityEditor,
 }: {
   column: HeaderCol
-  index: number
   sortable: boolean
   hidden: boolean
   labels: FormViewLabels
+  presentation?: FormFieldPresentation
+  required: boolean
+  onRequiredChange?: (required: boolean) => void
+  onPresentationChange?: (presentation?: FormFieldPresentation) => void
   onToggleHidden?: () => void
+  fieldActions?: FormBuilderFieldActions
+  fieldLocks?: FormViewProps['fieldLocks']
+  locked: boolean
+  visibilityEditor?: ReactNode
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: column.id,
@@ -101,7 +139,7 @@ function SortableFormField({
       ref={setNodeRef}
       style={style}
       className={cn(
-        'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-divider bg-background p-3 shadow-sm',
+        'relative grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-xl border border-divider bg-background p-3',
         isDragging && 'opacity-60 shadow-lg',
         hidden && 'bg-contrast/35',
       )}
@@ -116,27 +154,32 @@ function SortableFormField({
       >
         <Icon icon="lucide:grip-vertical" className="size-4" aria-hidden="true" />
       </button>
-      <div className="min-w-0">
+      <div className="grid min-w-0 gap-3">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <FormBuilderFieldSettings column={column}
+            actions={locked ? { labels: fieldActions?.labels } : fieldActions}
+            presentation={presentation} onPresentationChange={onPresentationChange}
+            required={required} onRequiredChange={onRequiredChange} />
+          {fieldLocks && <ColumnLockControl {...fieldLocks} column={column} inline />}
+          <div className="ml-auto flex items-center gap-1">
+            {visibilityEditor}
+            <Button variant="text" color="from-theme" className="p-1.5"
+              aria-label={`${hidden ? labels.showField : labels.hideField}: ${column.title}`}
+              title={hidden ? labels.showField : labels.hideField} disabled={!onToggleHidden} onClick={onToggleHidden}>
+              <Icon icon={hidden ? 'lucide:eye-off' : 'lucide:eye'} className="size-4" aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
         <FormFieldControl
-          field={formInputFieldFromColumn(column)}
-          name={column.id}
-          disabled
+          key={`${column.id}:${column.type}:${presentation?.control}:${required}`}
+          field={{ ...formInputFieldFromColumn(column, presentation), required }}
+          name={`builder.${column.id}`}
+          disabled={locked}
+          builder
           datePickerLabels={labels.datePicker}
         />
-        <p className="mt-1 min-h-4 text-xs opacity-50">
-          {hidden ? labels.hiddenField : `${index + 1}`}
-        </p>
+        {hidden && <p className="text-xs text-muted-foreground">{labels.hiddenField}</p>}
       </div>
-      <button
-        type="button"
-        aria-label={`${hidden ? labels.showField : labels.hideField}: ${column.title}`}
-        title={hidden ? labels.showField : labels.hideField}
-        disabled={!onToggleHidden}
-        onClick={onToggleHidden}
-        className="rounded-lg p-2 opacity-55 transition-colors hover:bg-active hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-30"
-      >
-        <Icon icon={hidden ? 'lucide:eye-off' : 'lucide:eye'} className="size-4" />
-      </button>
     </div>
   )
 }
@@ -148,15 +191,23 @@ export function FormView({
   onConfigChange,
   onSubmit,
   onFieldOrderChange,
+  fieldActions,
+  fieldLocks,
   labels,
   className,
   initialMode = 'builder',
+  onModeChange,
+  defaultValues,
   showModeSwitch = true,
+  fieldAlignment = 'left',
+  embedded = false,
+  formId,
+  submitLayout,
   headerPortalTarget,
 }: FormViewProps) {
   const text: FormViewLabels = { ...DEFAULT_LABELS, ...labels }
   const sensors = useSortableSensors()
-  const methods = useForm<Record<string, unknown>>({ shouldUnregister: true })
+  const methods = useForm<Record<string, unknown>>({ shouldUnregister: true, defaultValues })
   const [mode, setMode] = useState<FormViewMode>(initialMode)
   const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle')
   const requestIdRef = useRef(crypto.randomUUID())
@@ -171,21 +222,59 @@ export function FormView({
     ]
   }, [orderedFieldIds, sourceFields])
   const hiddenFieldIds = useMemo(() => new Set(config?.hiddenFieldIds ?? []), [config?.hiddenFieldIds])
-  const visibleFields = useMemo(
+  const requiredFieldIds = useMemo(
+    () => new Set(config?.requiredFieldIds?.filter((id) => !hiddenFieldIds.has(id))),
+    [config?.requiredFieldIds, hiddenFieldIds],
+  )
+  const fillFields = useMemo(
     () => fields.filter((column) => !hiddenFieldIds.has(column.id)),
     [fields, hiddenFieldIds],
   )
-  const flowAvailable = Boolean(
-    config && columns.some((column) => column.id === config.flowColumnId && column.type === 'flow'),
-  )
+  const inputs = useMemo(() => new Map(fillFields.map((column) => {
+    const field = formInputFieldFromColumn(column, config?.fieldPresentation?.[column.id])
+    return [column.id, {
+      ...field,
+      required: requiredFieldIds.has(column.id),
+      disabled: lockedColumnKeys?.has(column.key === 'title' ? 'title' : column.id),
+    }]
+  })), [fillFields, config?.fieldPresentation, requiredFieldIds, lockedColumnKeys])
+  const visibilityRules = useMemo(() => projectFormVisibilityRules(config?.visibilityRules, fillFields.map((column) => ({
+    id: column.id,
+    key: column.id,
+    type: inputs.get(column.id)!.type,
+    options: new Map(column.options?.map((option) => [option.id, option.publicKey?.key ?? option.id])),
+  }))), [config?.visibilityRules, fillFields, inputs])
+  const watchedAnswers = useWatch({ control: methods.control, disabled: mode !== 'preview' || !visibilityRules.length })
+  const getVisibleIds = (values: Record<string, unknown>) =>
+    visibleFormFieldIds([...inputs.keys()], visibilityRules, (id) => {
+      const field = inputs.get(id)
+      return field && !field.disabled ? formVisibilityAnswer(field, values[id]) : undefined
+    })
+  const previewVisibleIds = getVisibleIds(watchedAnswers)
+  const visibleFields = fillFields.filter((column) => previewVisibleIds.has(column.id))
+  const flowColumn = config && columns.find((column) => column.id === config.flowColumnId && column.type === 'flow')
+  const flowAvailable = Boolean(flowColumn)
   const flowLocked = Boolean(config && lockedColumnKeys?.has(config.flowColumnId))
+  const submitControls = config && <div contentEditable={embedded ? false : undefined} data-form-controls
+    className={cn('flex flex-wrap items-center gap-3 pt-2', submitLayout
+      ? formSubmitAlignmentClasses[submitLayout.alignment] : 'justify-between')}>
+    <p role="status" className={cn('text-sm', submitLayout && 'basis-full empty:hidden', status === 'error' && 'text-p-red', status === 'success' && 'text-p-green')}>
+      {status === 'success' ? text.submitSuccess : status === 'error' ? text.submitError : !onSubmit ? text.submitUnavailable : ''}
+    </p>
+    <Button type="submit" form={formId} className={submitLayout?.fullWidth ? 'w-full' : undefined}
+      disabled={!onSubmit || flowLocked || status === 'submitting'} title={flowLocked ? 'Coluna Flow bloqueada' : undefined}>
+      {config.submitButton.icon ? <Icon icon={config.submitButton.icon} className="size-4" /> : null}
+      {config.submitButton.label}
+    </Button>
+  </div>
 
   const submit = methods.handleSubmit(async (values) => {
     if (!config || !flowAvailable || flowLocked || !onSubmit || status === 'submitting') return
-    const answers = visibleFields.flatMap((column) => {
-      if (lockedColumnKeys?.has(column.key === 'title' ? 'title' : column.id)) return []
-      const raw = values[column.id] ?? (column.type === 'checkbox' ? false : '')
-      const value = serializeValue(column, raw)
+    const visibleIds = getVisibleIds(values)
+    const answers = fillFields.flatMap((column) => {
+      const field = inputs.get(column.id)!
+      if (field.disabled || !visibleIds.has(column.id)) return []
+      const value = serializeFormValue(field.type, values[column.id], field.format)
       return value === undefined || value === '' || value === null ? [] : [{ key: answerKey(column), value }]
     })
     setStatus('submitting')
@@ -216,22 +305,41 @@ export function FormView({
     const next = new Set(config.hiddenFieldIds ?? [])
     if (next.has(columnId)) next.delete(columnId)
     else next.add(columnId)
-    onConfigChange({ ...config, hiddenFieldIds: fields.map((field) => field.id).filter((id) => next.has(id)) })
+    onConfigChange({
+      ...config,
+      hiddenFieldIds: fields.map((field) => field.id).filter((id) => next.has(id)),
+      ...(config.requiredFieldIds && { requiredFieldIds: [...requiredFieldIds].filter((id) => !next.has(id)) }),
+    })
   }
 
-  const modeControls = <div className="flex w-fit rounded-lg border border-divider bg-contrast p-1">
+  const changePresentation = (columnId: string, presentation?: FormFieldPresentation) => {
+    if (!config || !onConfigChange) return
+    const fieldPresentation = { ...config.fieldPresentation }
+    if (presentation) fieldPresentation[columnId] = presentation
+    else delete fieldPresentation[columnId]
+    onConfigChange({ ...config, fieldPresentation })
+  }
+
+  const changeRequired = (columnId: string, required: boolean) => {
+    if (!config || !onConfigChange) return
+    const next = new Set(requiredFieldIds)
+    if (required) next.add(columnId)
+    else next.delete(columnId)
+    onConfigChange({ ...config, requiredFieldIds: [...next] })
+  }
+
+  const modeControls = <div className="flex h-9 w-fit rounded border border-divider bg-contrast p-0.5">
     {(['builder', 'preview'] as const).map((item) => (
       <button
         key={item}
         type="button"
         aria-pressed={mode === item}
-        onClick={() => { setMode(item); setStatus('idle') }}
+        onClick={() => { setMode(item); setStatus('idle'); onModeChange?.(item) }}
         className={cn(
-          'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+          'inline-flex items-center justify-center rounded-sm px-2.5 text-sm font-medium transition-colors',
           mode === item ? 'bg-background text-foreground shadow-sm' : 'opacity-60 hover:opacity-100',
         )}
       >
-        <Icon icon={item === 'builder' ? 'lucide:blocks' : 'lucide:eye'} className="size-4" />
         {item === 'builder' ? text.builder : text.preview}
       </button>
     ))}
@@ -243,9 +351,9 @@ export function FormView({
       : showModeSwitch && headerPortalTarget === undefined
         ? modeControls
         : null}
-    <section className={cn('mx-auto grid w-full max-w-3xl gap-5 px-4 py-3', className)}>
+    <section className={cn('grid w-full gap-5 py-3', !embedded && 'mx-auto max-w-3xl px-4', className)}>
       {!config || !flowAvailable ? (
-        <div role="alert" className="rounded-xl border border-dashed border-divider-contrast p-5 text-sm opacity-70">
+        <div role="alert" className={cn('text-sm opacity-70', !embedded && 'rounded-xl border border-dashed border-divider-contrast p-5')}>
           {text.noFlow}
         </div>
       ) : mode === 'builder' ? (
@@ -260,22 +368,33 @@ export function FormView({
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
               <SortableContext items={orderedFieldIds} strategy={verticalListSortingStrategy}>
                 <div className="grid gap-3">
-                  {fields.map((column, index) => (
+                  {fields.map((column) => (
                     <SortableFormField
                       key={column.id}
                       column={column}
-                      index={index}
                       sortable={Boolean(onFieldOrderChange)}
                       hidden={hiddenFieldIds.has(column.id)}
                       labels={text}
+                      presentation={config.fieldPresentation?.[column.id]}
+                      required={requiredFieldIds.has(column.id)}
+                      onRequiredChange={onConfigChange && !hiddenFieldIds.has(column.id) ? (value) => changeRequired(column.id, value) : undefined}
+                      onPresentationChange={onConfigChange ? (value) => changePresentation(column.id, value) : undefined}
                       onToggleHidden={onConfigChange ? () => toggleHidden(column.id) : undefined}
+                      fieldActions={fieldActions}
+                      fieldLocks={fieldLocks}
+                      locked={lockedColumnKeys?.has(column.key === 'title' ? 'title' : column.id) ?? false}
+                      visibilityEditor={onConfigChange && !hiddenFieldIds.has(column.id) && <FormVisibilityEditor
+                        column={column} fields={fillFields} rules={config.visibilityRules ?? []}
+                        onChange={(visibilityRules) => onConfigChange({ ...config, visibilityRules })}
+                      />}
                     />
                   ))}
                 </div>
               </SortableContext>
             </DndContext>
           )}
-          <div className="flex items-center justify-end py-3">
+          <div className="flex flex-wrap items-center justify-end gap-2 py-3">
+            {fieldLocks && flowColumn && <ColumnLockControl {...fieldLocks} column={flowColumn} inline />}
             <Button disabled>
               {config.submitButton.icon ? <Icon icon={config.submitButton.icon} className="size-4" /> : null}
               {config.submitButton.label}
@@ -283,25 +402,19 @@ export function FormView({
           </div>
         </div>
       ) : (
-        <form className="grid gap-4" onSubmit={(event) => { void submit(event) }}>
-          {visibleFields.length === 0
-            ? <p className="py-5 text-sm opacity-60">{text.noFields}</p>
-            : visibleFields.map((column) => <FormFieldControl
-                key={column.id}
-                field={formInputFieldFromColumn(column)}
-                name={column.id}
-                disabled={lockedColumnKeys?.has(column.key === 'title' ? 'title' : column.id)}
-                datePickerLabels={text.datePicker}
-              />)}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <p role="status" className={cn('text-sm', status === 'error' && 'text-p-red', status === 'success' && 'text-p-green')}>
-              {status === 'success' ? text.submitSuccess : status === 'error' ? text.submitError : !onSubmit ? text.submitUnavailable : ''}
-            </p>
-            <Button type="submit" disabled={!onSubmit || flowLocked || status === 'submitting'} title={flowLocked ? 'Coluna Flow bloqueada' : undefined}>
-              {config.submitButton.icon ? <Icon icon={config.submitButton.icon} className="size-4" /> : null}
-              {config.submitButton.label}
-            </Button>
+        <form id={formId} className="grid gap-4" onSubmit={(event) => { void submit(event) }}>
+          <div contentEditable={embedded ? false : undefined} data-form-controls className={cn('grid min-w-0 gap-4', formFieldAlignmentClasses[fieldAlignment])}>
+            {visibleFields.length === 0
+              ? <p className="py-5 text-sm opacity-60">{text.noFields}</p>
+              : visibleFields.map((column) => <FormFieldControl
+                  key={column.id}
+                  field={inputs.get(column.id)!}
+                  name={column.id}
+                  disabled={inputs.get(column.id)?.disabled}
+                  datePickerLabels={text.datePicker}
+                />)}
           </div>
+          {submitLayout ? createPortal(submitControls, submitLayout.target) : !formId && submitControls}
         </form>
       )}
     </section>

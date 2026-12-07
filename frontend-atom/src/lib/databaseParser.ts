@@ -49,6 +49,8 @@ import type {
 import {
   emptyViewFilters,
   parseBoardConfig,
+  parseFormFieldPresentation,
+  parseFormVisibilityRules,
   getFilterCondition,
   isDataViewKind,
   parsePublicKeyMetadata,
@@ -59,7 +61,7 @@ import { OPTION_COLORS } from 'cubs-components'
 
 // --- Formato cru das respostas da API ---
 
-export type ApiColumnType = 'text' | 'numeric' | 'select' | 'date' | 'checkbox' | 'flow' | 'relation' | 'extract_as' | 'formula'
+export type ApiColumnType = ColumnDataType
 
 /** Opção de uma coluna `select`; o valor da célula é o `id` dela, não o texto. */
 export interface ApiSelectOption {
@@ -70,7 +72,7 @@ export interface ApiSelectOption {
 }
 
 export interface ApiPageColumnData {
-  formula?: { version: 1; source: string; revision?: number }
+  formula?: HeaderCol['formula']
   flowButton?: { label: string | null; icon: string }
   options?: ApiSelectOption[]
   format?: 'percentage' | 'currency'
@@ -147,7 +149,7 @@ export const TITLE_COLUMN_ID = 'page_title'
  */
 export const FALLBACK_VIEW_ID = '01KXVZ0000FALLBACKTABLE001'
 
-const COLUMN_TYPES: readonly ColumnDataType[] = ['text', 'numeric', 'select', 'date', 'checkbox', 'flow', 'relation', 'extract_as', 'formula']
+const COLUMN_TYPES: readonly ColumnDataType[] = ['text', 'numeric', 'select', 'multi-select', 'date', 'checkbox', 'flow', 'relation', 'extract_as', 'formula']
 
 // --- Helpers de desserialização (tolerantes: dado ruim vira ausência) ---
 
@@ -188,6 +190,17 @@ const FLOW_OPERATORS: readonly FlowConditionOperator[] = [
   'equals', 'not_equals', 'contains', 'greater_than', 'less_than', 'is_empty', 'is_not_empty',
 ]
 
+function flowEmailConfig(config: Record<string, unknown>) {
+  if (typeof config.to !== 'string' || typeof config.subject !== 'string' || typeof config.body !== 'string') return null
+  return {
+    to: config.to, subject: config.subject, body: config.body,
+    ...(typeof config.attachPagePdf === 'boolean' && { attachPagePdf: config.attachPagePdf }),
+    ...(typeof config.pdfIncludePageTitle === 'boolean' && { pdfIncludePageTitle: config.pdfIncludePageTitle }),
+    ...(config.pdfTemplate === 'page' && { pdfTemplate: 'page' as const }),
+    ...(config.pdfTemplate === 'parent' && { pdfTemplate: 'parent' as const }),
+  }
+}
+
 /** Fronteira tolerante da definição; a API continuará sendo a autoridade. */
 export function parseFlowDefinition(raw: unknown): FlowDefinition | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
@@ -201,11 +214,19 @@ export function parseFlowDefinition(raw: unknown): FlowDefinition | undefined {
       const step = rawStep as Record<string, unknown>
       const config = step.config as Record<string, unknown> | undefined
       if (typeof step.id !== 'string' || !config) return null
-      if (step.type === 'email'
-        && typeof config.to === 'string'
-        && typeof config.subject === 'string'
-        && typeof config.body === 'string') {
-        return { id: step.id, type: 'email', config: { to: config.to, subject: config.subject, body: config.body } }
+      if (step.type === 'email') {
+        const email = flowEmailConfig(config)
+        return email && { id: step.id, type: 'email', config: email }
+      }
+      if (step.type === 'create_alert'
+        && Array.isArray(config.recipientIds)
+        && config.recipientIds.every((id): id is string => typeof id === 'string')
+        && typeof config.title === 'string'
+        && typeof config.message === 'string') {
+        return {
+          id: step.id, type: 'create_alert',
+          config: { recipientIds: config.recipientIds, title: config.title, message: config.message },
+        }
       }
       if (step.type === 'set_value' && typeof config.columnId === 'string') {
         return { id: step.id, type: 'set_value', config: { columnId: config.columnId, value: config.value } }
@@ -266,14 +287,16 @@ export function parseFlowDefinition(raw: unknown): FlowDefinition | undefined {
     if (typeof node.id !== 'string' || !config) return undefined
     if (node.type === 'start' && typeof config.nextNodeId === 'string') {
       nodes.push({ id: node.id, type: 'start', config: { nextNodeId: config.nextNodeId } })
-    } else if (node.type === 'email' && typeof config.to === 'string' && typeof config.subject === 'string' && typeof config.body === 'string' && typeof config.nextNodeId === 'string') {
-      nodes.push({ id: node.id, type: 'email', config: { to: config.to, subject: config.subject, body: config.body, nextNodeId: config.nextNodeId } })
-    } else if (node.type === 'set_value' && typeof config.columnId === 'string' && typeof config.value === 'string' && typeof config.nextNodeId === 'string') {
+    } else if (node.type === 'email' && typeof config.nextNodeId === 'string') {
+      const email = flowEmailConfig(config)
+      if (!email) return undefined
+      nodes.push({ id: node.id, type: 'email', config: { ...email, nextNodeId: config.nextNodeId } })
+    } else if (node.type === 'set_value' && typeof config.columnId === 'string' && typeof config.nextNodeId === 'string') {
       nodes.push({ id: node.id, type: 'set_value', config: { columnId: config.columnId, value: config.value, nextNodeId: config.nextNodeId } })
     } else if (node.type === 'switch' && typeof config.left === 'string' && typeof config.operator === 'string' && FLOW_OPERATORS.includes(config.operator as FlowConditionOperator) && typeof config.trueTargetId === 'string' && typeof config.falseTargetId === 'string') {
-      nodes.push({ id: node.id, type: 'switch', config: { left: config.left, operator: config.operator as FlowConditionOperator, ...(typeof config.right === 'string' && { right: config.right }), trueTargetId: config.trueTargetId, falseTargetId: config.falseTargetId } })
-    } else if (node.type === 'callback' && typeof config.message === 'string') {
-      nodes.push({ id: node.id, type: 'callback', config: { message: config.message } })
+      nodes.push({ id: node.id, type: 'switch', config: { left: config.left, operator: config.operator as FlowConditionOperator, ...(config.right !== undefined && { right: config.right }), trueTargetId: config.trueTargetId, falseTargetId: config.falseTargetId } })
+    } else if (node.type === 'callback' && (config.message === undefined || typeof config.message === 'string')) {
+      nodes.push({ id: node.id, type: 'callback', config: { ...(typeof config.message === 'string' && { message: config.message }) } })
     } else return undefined
   }
   return { version: 1, trigger: { type: 'manual' }, nodes }
@@ -319,12 +342,12 @@ function buildColumnOptions(
   }
 
   for (const column of columns) {
-    if (column.type === 'select') register(column.id, column.data?.options)
+    if (column.type === 'select' || column.type === 'multi-select') register(column.id, column.data?.options)
   }
 
   for (const row of dataset) {
     for (const [columnId, cell] of Object.entries(row.page_columns)) {
-      if (cell?.column_type !== 'select') continue
+      if (cell?.column_type !== 'select' && cell?.column_type !== 'multi-select') continue
       register(columnId, parseJsonObject<ApiPageColumnData>(cell.column_data)?.options)
     }
   }
@@ -511,6 +534,16 @@ function parseFormViewConfig(raw: unknown): FormViewConfig | undefined {
   const hiddenFieldIds = Array.isArray(candidate.hiddenFieldIds)
     ? [...new Set(candidate.hiddenFieldIds.filter((id): id is string => typeof id === 'string'))]
     : undefined
+  const requiredFieldIds = Array.isArray(candidate.requiredFieldIds)
+    ? [...new Set(candidate.requiredFieldIds.filter((id): id is string => typeof id === 'string'))]
+    : undefined
+  const visibilityRules = parseFormVisibilityRules(candidate.visibilityRules)
+  const fieldPresentation = Object.fromEntries(Object.entries(
+    candidate.fieldPresentation && typeof candidate.fieldPresentation === 'object' ? candidate.fieldPresentation : {},
+  ).flatMap(([id, rawSetting]) => {
+    const setting = parseFormFieldPresentation(rawSetting)
+    return setting ? [[id, setting]] : []
+  }))
   if (
     !label ||
     (icon !== null && (typeof icon !== 'string' || !FORM_ICON_PATTERN.test(icon)))
@@ -521,6 +554,9 @@ function parseFormViewConfig(raw: unknown): FormViewConfig | undefined {
     version: 1,
     flowColumnId: candidate.flowColumnId,
     ...(hiddenFieldIds && { hiddenFieldIds }),
+    ...(requiredFieldIds && { requiredFieldIds }),
+    ...(Object.keys(fieldPresentation).length && { fieldPresentation }),
+    ...(visibilityRules?.length && { visibilityRules }),
     submitButton: { label, icon: icon as CatalogIcon | null },
   }
 }
@@ -545,12 +581,21 @@ function parseHeatmapConfig(raw: unknown): HeatmapConfig | undefined {
     period: { mode: 'months', monthCount: count as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 } }
 }
 
+/** Allowlist vazia ou malformada equivale a "todos veem". */
+function parseViewViewers(raw: unknown): DataViewType['viewers'] {
+  if (!raw || typeof raw !== 'object' || !Array.isArray((raw as { userIds?: unknown }).userIds)) return undefined
+  const userIds = [...new Set((raw as { userIds: unknown[] }).userIds.filter((id): id is string => typeof id === 'string'))]
+  return userIds.length ? { userIds } : undefined
+}
+
 /** Uma entrada de `page.data` só vira view se tiver o formato esperado. */
 function parseView(raw: unknown): DataViewType | null {
   if (!raw || typeof raw !== 'object') return null
   const candidate = raw as Record<string, unknown>
   if (candidate.deletedAt != null) return null
   if (!isViewKind(candidate.view)) return null
+  const savedName = typeof candidate.name === 'string' ? candidate.name : ''
+  const name = candidate.view === 'dashboard' ? savedName.replace(/^pages\.app\.cubs-database\.views\.dashboard(?= \d+$|$)/, 'Dashboard') : savedName
 
   const columnWidths = parseColumnWidths(candidate.columnWidths)
   const orderedRows = parseIdList(candidate.orderedRows)
@@ -560,6 +605,9 @@ function parseView(raw: unknown): DataViewType | null {
   const filters = parseViewFilters(candidate.filters as string | ViewFiltersV2 | null | undefined)
   const form = parseFormViewConfig(candidate.form)
   const heatmap = parseHeatmapConfig(candidate.heatmap)
+  const dashboard = candidate.dashboard && typeof candidate.dashboard === 'object'
+    && (candidate.dashboard as DataViewType['dashboard'])?.version === 1
+    ? candidate.dashboard as NonNullable<DataViewType['dashboard']> : undefined
   const rankConfig = candidate.rowOrder as { version?: unknown; revision?: unknown } | null | undefined
   const rowOrder: DataViewType['rowOrder'] = rankConfig?.version === 2 && typeof rankConfig.revision === 'number' && Number.isSafeInteger(rankConfig.revision) && rankConfig.revision >= 0 ? { version: 2, revision: rankConfig.revision } : undefined
 
@@ -568,11 +616,16 @@ function parseView(raw: unknown): DataViewType | null {
     ...(typeof candidate.order === 'number' && Number.isInteger(candidate.order) && candidate.order >= 0
       ? { order: candidate.order }
       : {}),
-    name: typeof candidate.name === 'string' ? candidate.name : '',
+    name,
+    ...(parseViewViewers(candidate.viewers) && { viewers: parseViewViewers(candidate.viewers) }),
+    ...(typeof candidate.createPageButtonLabel === 'string' && { createPageButtonLabel: candidate.createPageButtonLabel.trim() }),
+    ...((candidate.defaultPageTemplateId === null ||
+      (typeof candidate.defaultPageTemplateId === 'string' && /^[0-9A-HJKMNP-TV-Z]{26}$/i.test(candidate.defaultPageTemplateId))) &&
+      { defaultPageTemplateId: candidate.defaultPageTemplateId }),
     urlKey:
       parsePublicKeyMetadata(candidate.urlKey) ??
       reconcilePublicKeys(
-        [{ value: null, label: typeof candidate.name === 'string' ? candidate.name : '' }],
+        [{ value: null, label: savedName }],
         'view',
       )[0]!.publicKey,
     filters,
@@ -587,12 +640,14 @@ function parseView(raw: unknown): DataViewType | null {
       tileSize: candidate.tileSize as NonNullable<DataViewType['tileSize']>,
     }),
     ...(Array.isArray(candidate.gridPropertyIds) && { gridPropertyIds }),
+    ...(typeof candidate.gridShowPropertyLabels === 'boolean' && { gridShowPropertyLabels: candidate.gridShowPropertyLabels }),
     ...(typeof candidate.dateColumnId === 'string' && { dateColumnId: candidate.dateColumnId }),
     ...((typeof candidate.colorColumnId === 'string' || candidate.colorColumnId === null) && { colorColumnId: candidate.colorColumnId }),
     ...(Array.isArray(candidate.calendarPropertyIds) && { calendarPropertyIds }),
     ...(typeof candidate.calendarShowPropertyLabels === 'boolean' && { calendarShowPropertyLabels: candidate.calendarShowPropertyLabels }),
     ...(form && { form }),
     ...(heatmap && { heatmap }),
+    ...(dashboard && { dashboard }),
     ...(parseBoardConfig(candidate.board) && { board: parseBoardConfig(candidate.board) }),
   }
 }
@@ -769,7 +824,7 @@ export function needsFilterKeyReconcile(
       column.id,
       {
         type: column.type,
-        ...(column.type === 'select' && {
+        ...((column.type === 'select' || column.type === 'multi-select') && {
           options: new Set((column.data?.options ?? []).map((option) => option.id)),
         }),
       },
@@ -821,7 +876,7 @@ export function needsFilterKeyReconcile(
       const condition = getFilterCondition(definition.type, clause.condition)
       if (!condition || !condition.accepts(clause.values)) return true
       if (
-        definition.type === 'select' &&
+        (definition.type === 'select' || definition.type === 'multi-select') &&
         clause.values.some((optionId) => !definition.options?.has(optionId))
       ) {
         return true

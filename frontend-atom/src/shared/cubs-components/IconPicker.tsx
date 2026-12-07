@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { Button } from './Button'
 import { Popover } from './Popover'
-import { TextField } from './TextField'
+import { TextInput } from './forms/TextInput'
 import { cn } from './lib/utils'
 import { SOFT_SELECTION_CLASSES } from './menuStyles'
 import { loadIconCatalog, type CatalogIcon, type IconCatalogOption } from './iconCatalog'
@@ -14,6 +14,8 @@ export interface IconPickerLabels {
   empty: string
   loading: string
   loadMore: string
+  loadError?: string
+  retry?: string
 }
 
 export interface IconPickerProps {
@@ -34,6 +36,11 @@ export interface IconPickerProps {
 }
 
 const PAGE_SIZE = 96
+const EMPTY_CATALOG: IconCatalogOption[] = []
+
+type CatalogLoad =
+  | { status: 'idle' | 'loading' | 'error' }
+  | { status: 'ready'; icons: IconCatalogOption[] }
 
 export function IconPicker({
   label,
@@ -51,19 +58,20 @@ export function IconPicker({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(PAGE_SIZE)
-  const [catalog, setCatalog] = useState<IconCatalogOption[]>([])
-  const [loading, setLoading] = useState(false)
+  const [catalogLoad, setCatalogLoad] = useState<CatalogLoad>({ status: 'idle' })
+  const [attempt, setAttempt] = useState(0)
+  const catalog = catalogLoad.status === 'ready' ? catalogLoad.icons : EMPTY_CATALOG
 
   useEffect(() => {
-    if (!open || catalog.length > 0) return
+    if (!open) return
     let active = true
-    setLoading(true)
-    void loadCatalog()
-      .then((loaded) => { if (active) setCatalog(loaded) })
-      .catch(() => { if (active) setCatalog([]) })
-      .finally(() => { if (active) setLoading(false) })
+    setCatalogLoad({ status: 'loading' })
+    void loadCatalog().then(
+      (icons) => { if (active) setCatalogLoad({ status: 'ready', icons }) },
+      () => { if (active) setCatalogLoad({ status: 'error' }) },
+    )
     return () => { active = false }
-  }, [catalog.length, loadCatalog, open])
+  }, [attempt, loadCatalog, open])
 
   useEffect(() => setLimit(PAGE_SIZE), [query])
 
@@ -87,9 +95,7 @@ export function IconPicker({
           setOpen(next)
           if (!next) onBlur?.()
         }}
-        align="start"
-        collisionPadding={12}
-        className="w-[min(30rem,calc(100vw-1.5rem))] p-3"
+        className="flex w-[30rem] flex-col p-3"
         trigger={
           <Button
             type="button"
@@ -113,8 +119,9 @@ export function IconPicker({
           </Button>
         }
       >
-        <div className="flex flex-col gap-3">
-          <TextField
+        <div className="flex min-h-0 flex-col gap-3">
+          <TextInput
+            className="shrink-0"
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -123,40 +130,47 @@ export function IconPicker({
             size="sm"
             startAdornment={<Icon icon="lucide:search" className="size-4" />}
           />
-          {loading ? (
-            <p className="py-8 text-center text-sm text-dark-100 dark:text-light-900">{labels.loading}</p>
+          {catalogLoad.status === 'idle' || catalogLoad.status === 'loading' ? (
+            <p role="status" className="py-8 text-center text-sm text-dark-100 dark:text-light-900">{labels.loading}</p>
+          ) : catalogLoad.status === 'error' ? (
+            <div className="grid justify-items-center gap-2 py-4">
+              <p role="alert" className="text-sm text-p-red">{labels.loadError ?? 'Não foi possível carregar os ícones.'}</p>
+              <Button variant="outlined" onClick={() => setAttempt((current) => current + 1)}>{labels.retry ?? 'Tentar novamente'}</Button>
+            </div>
           ) : filtered.length === 0 ? (
             <p className="py-8 text-center text-sm text-dark-100 dark:text-light-900">{labels.empty}</p>
           ) : (
-            <div role="listbox" aria-label={label} className="grid max-h-72 grid-cols-4 gap-1 overflow-y-auto pr-1 sm:grid-cols-6">
-              {filtered.slice(0, limit).map((option) => (
-                <Button
-                  key={option.value}
-                  type="button"
-                  role="option"
-                  aria-selected={value === option.value}
-                  aria-label={option.name}
-                  title={option.name}
-                  variant="text"
-                  color="from-theme"
-                  className={cn(
-                    'aspect-square h-auto min-w-0 flex-col gap-1 overflow-hidden p-1',
-                    value === option.value && SOFT_SELECTION_CLASSES,
-                  )}
-                  onClick={() => {
-                    onValueChange?.(option.value)
-                    setOpen(false)
-                    onBlur?.()
-                  }}
-                >
-                  <Icon icon={option.value} className="size-5 shrink-0" />
-                  <span className="w-full truncate text-[9px] font-normal">{option.name}</span>
-                </Button>
-              ))}
+            <div role="listbox" aria-label={label} className="min-h-12 max-h-72 overflow-y-auto pr-1">
+              <div className="grid grid-cols-4 gap-1 sm:grid-cols-6">
+                {filtered.slice(0, limit).map((option) => (
+                  <Button
+                    key={option.value}
+                    type="button"
+                    role="option"
+                    aria-selected={value === option.value}
+                    aria-label={option.name}
+                    title={option.name}
+                    variant="text"
+                    color="from-theme"
+                    className={cn(
+                      'aspect-square h-auto min-w-0 flex-col gap-1 overflow-hidden p-1',
+                      value === option.value && SOFT_SELECTION_CLASSES,
+                    )}
+                    onClick={() => {
+                      onValueChange?.(option.value)
+                      setOpen(false)
+                      onBlur?.()
+                    }}
+                  >
+                    <Icon icon={option.value} className="size-5 shrink-0" />
+                    <span className="w-full truncate text-[9px] font-normal">{option.name}</span>
+                  </Button>
+                ))}
+              </div>
             </div>
           )}
           {limit < filtered.length ? (
-            <Button type="button" variant="text" color="from-theme" className="w-full bg-active" onClick={() => setLimit((current) => current + PAGE_SIZE)}>
+            <Button type="button" variant="text" color="from-theme" className="w-full shrink-0 bg-active" onClick={() => setLimit((current) => current + PAGE_SIZE)}>
               {labels.loadMore}
             </Button>
           ) : null}

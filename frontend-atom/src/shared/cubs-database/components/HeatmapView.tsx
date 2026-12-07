@@ -27,9 +27,9 @@ function DaySquare({ date, value, maximum, selected, showNumber, onSelect }: {
     aria-label={description}
     aria-pressed={selected}
     title={description}
-    className={cn('aspect-square min-h-3 min-w-3 rounded-[4px] border transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-p-purple',
+    className={cn('aspect-square min-h-3 min-w-3 rounded-[4px] border transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-ring',
       intensity === 0 ? 'border-divider bg-foreground/5' : 'border-p-purple-500/25',
-      selected && 'ring-2 ring-p-purple ring-offset-1 ring-offset-background')}
+      selected && 'ring-2 ring-primary-ring ring-offset-1 ring-offset-background')}
     style={intensity === 0 ? undefined : { backgroundColor: `color-mix(in srgb, var(--color-p-purple-500) ${intensity * 100}%, color-mix(in srgb, var(--color-foreground) 5%, transparent))` }}>
     {showNumber ? <span className={cn('text-[10px] font-medium', percentage >= 55 ? 'text-white' : 'text-foreground')}>{date.getUTCDate()}</span> : null}
   </button>
@@ -117,15 +117,15 @@ export function HeatmapView({ config, pagination, columns, onOpenRow }: {
       <h3 className="mb-2 text-sm font-semibold capitalize">{dayTitle(utcDate(selected))}</h3>
       {stream?.error ? <div role="alert" className="text-sm">
         <p>Não foi possível carregar as páginas deste dia.</p>
-        <button type="button" onClick={() => scope && pagination?.retry?.(scope)} className="mt-1 text-p-purple">Tentar novamente</button>
+        <button type="button" onClick={() => scope && pagination?.retry?.(scope)} className="mt-1 text-primary-ink">Tentar novamente</button>
       </div> : null}
-      {!stream || (stream.isFetching && !stream.rows.length) ? <p className="text-sm opacity-60">Carregando páginas…</p>
+      {!stream || (stream.isFetching && !stream.isRefreshing && !stream.rows.length) ? <p className="text-sm opacity-60">Carregando páginas…</p>
         : stream.rows.length ? <div className="grid gap-1">{stream.rows.map((row) => <button key={row.id} type="button" onClick={() => onOpenRow?.(row)} className="rounded px-2 py-1.5 text-left text-sm hover:bg-active">
-          <DatabaseMentionText value={String(row.cells[titleColumn?.id ?? 'page_title']?.value || 'Sem título')} />
+          <DatabaseMentionText value={formatTextValue(String(row.cells[titleColumn?.id ?? 'page_title']?.value || 'Sem título'), titleColumn?.mask)} />
         </button>)}
           {stream.hasNextPage && scope ? <button type="button" disabled={stream.isFetching} onClick={() => pagination?.loadNext(scope)}
-            className="mt-1 rounded px-2 py-2 text-center text-xs font-medium text-p-purple hover:bg-active">
-            {stream.isFetching ? 'Carregando páginas…' : 'Carregar mais'}
+            className="mt-1 rounded px-2 py-2 text-center text-xs font-medium text-primary-ink hover:bg-active">
+            {stream.isFetching && !stream.isRefreshing ? 'Carregando páginas…' : 'Carregar mais'}
           </button> : null}
         </div>
           : !stream.error ? <p className="text-sm opacity-60">Nenhuma página neste dia.</p> : null}
@@ -133,3 +133,4 @@ export function HeatmapView({ config, pagination, columns, onOpenRow }: {
   </div>
 }
 import { DatabaseMentionText } from '../mentions'
+import { formatTextValue } from '../utils'

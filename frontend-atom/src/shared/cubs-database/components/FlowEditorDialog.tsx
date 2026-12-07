@@ -20,7 +20,8 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Icon } from '@iconify/react'
-import { Button, DatePicker, DragPlaceholder, IconPicker, TextField, dragPlaceholderStyle, Select, Switch, cn, displayMentionText } from 'cubs-components'
+import { Button, DatePicker, DragPlaceholder, IconPicker, dragPlaceholderStyle, Switch, cn, displayMentionText } from 'cubs-components'
+import { SelectInput, TextInput } from 'cubs-components/forms'
 
 import type {
   ColumnDataType,
@@ -54,6 +55,7 @@ import { useSortableSensors } from './dndSensors'
 const NODE_LABELS: Record<FlowNodeType, string> = {
   start: 'Início',
   email: 'Enviar e-mail',
+  create_alert: 'Criar alerta',
   set_value: 'Atualizar propriedade',
   switch: 'Condição',
   callback: 'Retorno',
@@ -62,6 +64,7 @@ const NODE_LABELS: Record<FlowNodeType, string> = {
 const NODE_ICONS: Record<FlowNodeType, string> = {
   start: 'lucide:play',
   email: 'lucide:mail',
+  create_alert: 'lucide:bell',
   set_value: 'lucide:pencil-line',
   switch: 'lucide:git-branch',
   callback: 'lucide:circle-check',
@@ -183,6 +186,7 @@ function createAction(type: Exclude<FlowNodeType, 'start' | 'callback'>): FlowSt
   if (type === 'email') {
     return { id, type, config: { to: '', subject: '', body: '' } }
   }
+  if (type === 'create_alert') return { id, type, config: { recipientIds: [], title: '', message: '' } }
   if (type === 'set_value') {
     return { id, type, config: { columnId: '', value: '' } }
   }
@@ -212,7 +216,7 @@ function MacroHighlight({ value, multiline }: { value: string; multiline?: boole
   const parts = value.split(/(@\{[^}\r\n]+\})/g)
   return <>
     {parts.map((part, index) => part.startsWith('@{') && part.endsWith('}')
-      ? <span key={`${part}-${index}`} className="rounded bg-p-purple-500/10 text-p-purple ring-1 ring-inset ring-p-purple-500/15">{part}</span>
+      ? <span key={`${part}-${index}`} className="rounded bg-primary-500/10 text-primary-ink ring-1 ring-inset ring-primary-ring/15">{part}</span>
       : <span key={`text-${index}`} className="text-foreground">{part}</span>)}
     {multiline && value.endsWith('\n') ? '\u200b' : null}
   </>
@@ -303,13 +307,13 @@ function MacroField({ label, value, onChange, sections, multiline, placeholder }
     highlightRef.current.scrollLeft = event.currentTarget.scrollLeft
   }
 
-  const wrapperClass = 'relative overflow-hidden rounded border border-divider bg-background focus-within:border-p-purple focus-within:ring-2 focus-within:ring-p-purple-500/20'
+  const wrapperClass = 'relative overflow-hidden rounded border border-divider bg-background focus-within:border-primary-ring focus-within:ring-2 focus-within:ring-primary-ring/20'
   const highlightClass = cn(
     'pointer-events-none absolute inset-0 overflow-hidden px-2.5 py-2 text-sm leading-5',
     multiline ? 'whitespace-pre-wrap break-words' : 'whitespace-pre',
   )
   const fieldClass = cn(
-    'relative z-10 w-full bg-transparent px-2.5 py-2 text-sm leading-5 text-transparent caret-foreground outline-none selection:bg-p-purple-500/25 placeholder:text-foreground/40',
+    'relative z-10 w-full bg-transparent px-2.5 py-2 text-sm leading-5 text-transparent caret-foreground outline-none selection:bg-primary-500/25 placeholder:text-foreground/40',
     multiline && 'resize-y',
   )
 
@@ -380,9 +384,9 @@ function MacroField({ label, value, onChange, sections, multiline, placeholder }
                   onMouseDown={(event) => event.preventDefault()}
                   onMouseEnter={() => setActiveIndex(optionIndex)}
                   onClick={() => insert(macro)}
-                  className={cn('flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-xs', active ? 'bg-p-purple-500/10 text-p-purple' : 'hover:bg-active')}
+                  className={cn('flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-xs', active ? 'bg-primary-500/10 text-primary-ink' : 'hover:bg-active')}
                 >
-                  <span className="min-w-0 truncate"><strong>{displayMentionText(macro.label)}</strong> <span className="text-p-purple opacity-70">{mentionMaps.canonicalToMention.get(macro.token)}</span></span>
+                  <span className="min-w-0 truncate"><strong>{displayMentionText(macro.label)}</strong> <span className="text-primary-ink opacity-70">{mentionMaps.canonicalToMention.get(macro.token)}</span></span>
                   {macro.preview != null && <span className="max-w-32 truncate opacity-45">{displayMentionText(macro.preview)}</span>}
                 </button>
               )})}
@@ -460,6 +464,7 @@ interface RecipientFieldProps {
   value: string
   onChange: (value: string) => void
   options: FlowMacroOption[]
+  label?: string
 }
 
 /**
@@ -467,7 +472,7 @@ interface RecipientFieldProps {
  * corrente e colunas text/mask=email que a API publicou no catálogo. O
  * documento persiste tokens canônicos separados por vírgula.
  */
-function RecipientField({ value, onChange, options }: RecipientFieldProps) {
+function RecipientField({ value, onChange, options, label = 'Destinatários' }: RecipientFieldProps) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const recipients = options
@@ -499,18 +504,18 @@ function RecipientField({ value, onChange, options }: RecipientFieldProps) {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false)
       }}
     >
-      <span>Destinatários</span>
-      <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded border border-divider bg-background px-2 py-1.5 focus-within:border-p-purple focus-within:ring-2 focus-within:ring-p-purple-500/20">
+      <span>{label}</span>
+      <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded border border-divider bg-background px-2 py-1.5 focus-within:border-primary-ring focus-within:ring-2 focus-within:ring-primary-ring/20">
         {selectedTokens.map((token) => {
           const option = byToken.get(token)
           return (
-            <span key={token} className="inline-flex min-w-0 items-center gap-1 rounded-full bg-p-purple-500/10 px-2 py-1 text-xs font-medium text-p-purple ring-1 ring-inset ring-p-purple-500/15">
+            <span key={token} className="inline-flex min-w-0 items-center gap-1 rounded-full bg-primary-500/10 px-2 py-1 text-xs font-medium text-primary-ink ring-1 ring-inset ring-primary-ring/15">
               <span className="max-w-48 truncate">{recipientLabel(option, token)}</span>
               <button
                 type="button"
                 aria-label={`Remover ${recipientLabel(option, token)}`}
                 onClick={() => remove(token)}
-                className="-mr-1 rounded-full p-0.5 opacity-60 hover:bg-p-purple-500/15 hover:opacity-100"
+                className="-mr-1 rounded-full p-0.5 opacity-60 hover:bg-primary-500/15 hover:opacity-100"
               >
                 <Icon icon="lucide:x" fontSize={12} />
               </button>
@@ -531,15 +536,16 @@ function RecipientField({ value, onChange, options }: RecipientFieldProps) {
               setOpen((current) => !current)
             }
           }}
-          className="ml-auto inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-divider text-p-purple hover:border-p-purple/40 hover:bg-p-purple-500/10 disabled:cursor-not-allowed disabled:opacity-35"
+          className="ml-auto inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-divider text-primary-ink hover:border-primary-ring/40 hover:bg-primary-500/10 disabled:cursor-not-allowed disabled:opacity-35"
         >
           <Icon icon="lucide:plus" fontSize={14} />
         </button>
       </div>
       {open && (
         <div className="absolute left-0 right-0 top-full z-30 mt-1 rounded-lg border border-divider bg-background p-1.5 shadow-xl shadow-dark-900/10">
-          <input
+          <TextInput
             autoFocus
+            size="sm"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
@@ -550,7 +556,8 @@ function RecipientField({ value, onChange, options }: RecipientFieldProps) {
             }}
             aria-label="Buscar destinatário"
             placeholder="Buscar destinatário"
-            className="mb-1.5 h-8 w-full rounded border border-divider bg-background px-2 text-xs font-normal outline-none focus:border-p-purple focus:ring-2 focus:ring-p-purple-500/20"
+            className="mb-1.5"
+            inputClassName="text-xs"
           />
           <div role="listbox" aria-label="Destinatários disponíveis" className="flex max-h-52 flex-col gap-0.5 overflow-y-auto">
             {available.map((option) => (
@@ -595,6 +602,7 @@ function conditionColumn(columnId: string, columns: readonly HeaderCol[]): Heade
 function operatorsFor(type: ColumnDataType | undefined) {
   const allowed = type === 'numeric'
     ? ['equals', 'not_equals', 'greater_than', 'less_than', 'is_empty', 'is_not_empty']
+    : type === 'multi-select' ? ['is_empty', 'is_not_empty']
     : type === 'select' || type === 'date'
       ? ['equals', 'not_equals', 'is_empty', 'is_not_empty']
       : type === 'checkbox'
@@ -729,8 +737,8 @@ interface ActionButtonsProps {
 function ActionButtons({ onAdd }: ActionButtonsProps) {
   return <div className="flex flex-wrap items-center gap-2">
     <span className="mr-1 text-xs font-medium opacity-55">Adicionar ação</span>
-    {(['email', 'set_value', 'switch'] as const).map((type) => (
-      <button key={type} type="button" onClick={() => onAdd(type)} className="inline-flex items-center gap-1.5 rounded-full border border-divider bg-background px-3 py-1.5 text-xs font-medium hover:border-p-purple/50 hover:text-p-purple">
+    {(['email', 'create_alert', 'set_value', 'switch'] as const).map((type) => (
+      <button key={type} type="button" onClick={() => onAdd(type)} className="inline-flex items-center gap-1.5 rounded-full border border-divider bg-background px-3 py-1.5 text-xs font-medium hover:border-primary-ring/50 hover:text-primary-ink">
         <Icon icon={NODE_ICONS[type]} fontSize={14} />
         {NODE_LABELS[type]}
       </button>
@@ -763,13 +771,13 @@ function BranchSequence({ label, path, steps, editable, depth, columns, macroSec
     disabled: !editable,
     data: { kind: 'flow-branch', path } satisfies FlowDroppableData,
   })
-  return <section className={cn(label && 'border-l-2 border-p-purple-500/25', label && depth <= 3 && 'pl-3')}>
+  return <section className={cn(label && 'border-l-2 border-primary-ring/25', label && depth <= 3 && 'pl-3')}>
     {label && <button type="button" onClick={() => setCollapsed((value) => !value)} className="mb-2 flex w-full items-center gap-2 text-left text-xs font-semibold">
       <Icon icon={collapsed ? 'lucide:chevron-right' : 'lucide:chevron-down'} />
       <span>{label}</span>
       <span className="font-normal opacity-45">{countSteps(steps)} ação(ões)</span>
     </button>}
-    {!collapsed && <div ref={setNodeRef} className={cn('grid min-h-12 gap-2 rounded-lg', isOver && 'bg-p-purple-500/5 ring-1 ring-p-purple-500/25')}>
+    {!collapsed && <div ref={setNodeRef} className={cn('grid min-h-12 gap-2 rounded-lg', isOver && 'bg-primary-500/5 ring-1 ring-primary-ring/25')}>
       <SortableContext items={steps.map((step) => step.id)} strategy={verticalListSortingStrategy}>
         {steps.map((step) => <Fragment key={step.id}>
           {targetId === step.id && placeholder}
@@ -849,14 +857,14 @@ function SortableFlowCard({ node, path, editable, depth, columns, macroSections,
     }}
     className={cn(
       'rounded-xl border bg-background p-3 shadow-sm shadow-dark-900/5 outline-none transition-[border-color,box-shadow,opacity]',
-      editable && 'cursor-grab touch-pan-y active:cursor-grabbing focus-visible:border-p-purple focus-visible:ring-2 focus-visible:ring-p-purple-500/25',
+      editable && 'cursor-grab touch-pan-y active:cursor-grabbing focus-visible:border-primary-ring focus-visible:ring-2 focus-visible:ring-primary-ring/25',
       invalid ? 'border-p-red/50' : 'border-divider',
       isDragging && 'relative z-30 [&>*:not([data-drag-placeholder])]:invisible',
     )}
   >
     {isDragging && <DragPlaceholder className="rounded-xl" />}
     <header className="flex items-center gap-2">
-      <span className="flex size-7 items-center justify-center rounded-lg bg-p-purple-500/10 text-p-purple"><Icon icon={NODE_ICONS[node.type]} fontSize={15} /></span>
+      <span className="flex size-7 items-center justify-center rounded-lg bg-primary-500/10 text-primary-ink"><Icon icon={NODE_ICONS[node.type]} fontSize={15} /></span>
       <div className="min-w-0 flex-1"><div className="text-sm font-semibold">{NODE_LABELS[node.type]}</div><div className="text-[11px] opacity-50">{node.type === 'switch' ? 'Ramifica e volta à sequência comum' : 'Ação do fluxo'}</div></div>
       {editable && <>
         <button type="button" onClick={() => node.type === 'switch' && (node.config.whenTrue.length || node.config.whenFalse.length) ? setConfirmingRemoval(true) : onRemove()} aria-label="Remover ação" className="rounded p-1 opacity-45 hover:bg-p-red-500/10 hover:text-p-red hover:opacity-100"><Icon icon="lucide:trash-2" fontSize={15} /></button>
@@ -874,33 +882,45 @@ function SortableFlowCard({ node, path, editable, depth, columns, macroSections,
       {node.config.attachPagePdf && <p className="text-xs opacity-60">O PDF usa o editor de blocos da página pai como template.</p>}
     </div>}
 
+    {editable && node.type === 'create_alert' && <div className="mt-3 grid gap-2">
+      <RecipientField label="Pessoas que receberão o alerta" value={node.config.recipientIds.join(', ')}
+        options={recipientOptions.filter((option) => option.canReceiveAlert && isPersonRecipientOption(option))
+          .map((option) => ({ ...option, token: option.token.split('.')[1]! }))}
+        onChange={(value) => onChange({ ...node, config: { ...node.config, recipientIds: parseRecipientTokens(value) } })} />
+      <MacroField label="Título do alerta" value={node.config.title}
+        onChange={(title) => onChange({ ...node, config: { ...node.config, title } })} sections={macroSections} />
+      <MacroField label="Mensagem do alerta" value={node.config.message} multiline
+        onChange={(message) => onChange({ ...node, config: { ...node.config, message } })} sections={macroSections} />
+    </div>}
     {editable && node.type === 'set_value' && <div className="mt-3 grid gap-2">
-      <Select label="Propriedade" aria-label="Propriedade a atualizar" value={node.config.columnId} onValueChange={(columnId) => onChange({ ...node, config: { columnId, value: '' } })} options={setValueColumns.map((column) => ({ value: column.id, label: column.title || 'Sem nome' }))} placeholder="Selecione uma propriedade" />
+      <SelectInput label="Propriedade" aria-label="Propriedade a atualizar" value={node.config.columnId} onValueChange={(columnId) => onChange({ ...node, config: { columnId, value: '' } })} options={setValueColumns.map((column) => ({ value: column.id, label: column.title || 'Sem nome' }))} placeholder="Selecione uma propriedade" />
       {setValueColumn?.type === 'text' && <MacroField label="Novo valor" value={String(node.config.value ?? '')} onChange={(value) => onChange({ ...node, config: { ...node.config, value } })} sections={macroSections} placeholder="Valor ou @macro" />}
-      {setValueColumn?.type === 'numeric' && <label className="flex flex-col gap-1 text-xs font-medium">Novo valor<input aria-label="Novo valor" type="number" inputMode="decimal" value={String(node.config.value ?? '')} onChange={(event) => onChange({ ...node, config: { ...node.config, value: event.target.value } })} className="h-9 w-full rounded border border-divider bg-background px-2.5 text-sm font-normal outline-none focus:border-p-purple" placeholder="0" /></label>}
-      {setValueColumn?.type === 'select' && <Select label="Novo valor" aria-label="Novo valor" value={String(node.config.value ?? '')} onValueChange={(value) => onChange({ ...node, config: { ...node.config, value } })} options={(setValueColumn.options ?? []).map((option) => ({ value: option.id, label: option.label }))} placeholder="Selecione uma opção" disabled={!setValueColumn.options?.length} />}
-      {setValueColumn?.type === 'checkbox' && <Select label="Novo valor" aria-label="Novo valor" value={String(node.config.value ?? '')} onValueChange={(value) => onChange({ ...node, config: { ...node.config, value } })} options={[{ value: 'true', label: 'Sim' }, { value: 'false', label: 'Não' }]} placeholder="Selecione Sim ou Não" />}
+      {setValueColumn?.type === 'numeric' && <TextInput label="Novo valor" type="number" inputMode="decimal" value={String(node.config.value ?? '')} onChange={(event) => onChange({ ...node, config: { ...node.config, value: event.target.value } })} placeholder="0" />}
+      {setValueColumn?.type === 'select' && <SelectInput label="Novo valor" aria-label="Novo valor" value={String(node.config.value ?? '')} onValueChange={(value) => onChange({ ...node, config: { ...node.config, value } })} options={(setValueColumn.options ?? []).map((option) => ({ value: option.id, label: option.label }))} placeholder="Selecione uma opção" disabled={!setValueColumn.options?.length} />}
+      {setValueColumn?.type === 'checkbox' && <SelectInput label="Novo valor" aria-label="Novo valor" value={String(node.config.value ?? '')} onValueChange={(value) => onChange({ ...node, config: { ...node.config, value } })} options={[{ value: 'true', label: 'Sim' }, { value: 'false', label: 'Não' }]} placeholder="Selecione Sim ou Não" />}
       {!setValueColumn && node.config.columnId && <div className="rounded-lg border border-divider bg-contrast px-2.5 py-2 text-[11px] opacity-70">Essa propriedade não existe mais ou não pode ser atualizada.</div>}
     </div>}
 
     {node.type === 'switch' && <div className="mt-3 grid gap-3">
       {editable && <div className="grid gap-2 sm:grid-cols-2">
-        <Select label="Propriedade" aria-label="Propriedade da condição" value={node.config.columnId} onValueChange={(columnId) => {
+        <SelectInput label="Propriedade" aria-label="Propriedade da condição" value={node.config.columnId} onValueChange={(columnId) => {
           const nextColumn = conditionColumn(columnId, columns)
-          onChange({ ...node, config: { ...node.config, columnId, operator: 'equals', value: nextColumn?.type === 'checkbox' ? true : nextColumn?.type === 'numeric' ? 0 : '' } })
+          onChange({ ...node, config: { ...node.config, columnId, ...(nextColumn?.type === 'multi-select'
+            ? { operator: 'is_empty', value: undefined }
+            : { operator: 'equals', value: nextColumn?.type === 'checkbox' ? true : nextColumn?.type === 'numeric' ? 0 : '' }) } })
         }} options={conditionColumns.map((column) => ({ value: column.key === 'title' ? 'page_title' : column.id, label: column.title || 'Sem nome' }))} placeholder="Selecione uma propriedade" />
-        <Select label="Operador" aria-label="Operador da condição" value={node.config.operator} onValueChange={(operator) => onChange({ ...node, config: { ...node.config, operator: operator as FlowConditionOperator, ...(EMPTY_OPERATORS.has(operator as FlowConditionOperator) ? { value: undefined } : {}) } })} options={operatorsFor(selectedConditionColumn?.type)} />
+        <SelectInput label="Operador" aria-label="Operador da condição" value={node.config.operator} onValueChange={(operator) => onChange({ ...node, config: { ...node.config, operator: operator as FlowConditionOperator, ...(EMPTY_OPERATORS.has(operator as FlowConditionOperator) ? { value: undefined } : {}) } })} options={operatorsFor(selectedConditionColumn?.type)} />
         {!EMPTY_OPERATORS.has(node.config.operator) && <div className="sm:col-span-2">
-          {selectedConditionColumn?.type === 'select' ? <Select label="Comparar com" aria-label="Comparar com" value={String(node.config.value ?? '')} onValueChange={(value) => onChange({ ...node, config: { ...node.config, value } })} options={(selectedConditionColumn.options ?? []).map((option) => ({ value: option.id, label: option.label }))} placeholder="Selecione uma opção" />
-            : selectedConditionColumn?.type === 'checkbox' ? <Select label="Comparar com" aria-label="Comparar com" value={String(node.config.value ?? '')} onValueChange={(value) => onChange({ ...node, config: { ...node.config, value: value === 'true' } })} options={[{ value: 'true', label: 'Sim' }, { value: 'false', label: 'Não' }]} />
+          {selectedConditionColumn?.type === 'select' ? <SelectInput label="Comparar com" aria-label="Comparar com" value={String(node.config.value ?? '')} onValueChange={(value) => onChange({ ...node, config: { ...node.config, value } })} options={(selectedConditionColumn.options ?? []).map((option) => ({ value: option.id, label: option.label }))} placeholder="Selecione uma opção" />
+            : selectedConditionColumn?.type === 'checkbox' ? <SelectInput label="Comparar com" aria-label="Comparar com" value={String(node.config.value ?? '')} onValueChange={(value) => onChange({ ...node, config: { ...node.config, value: value === 'true' } })} options={[{ value: 'true', label: 'Sim' }, { value: 'false', label: 'Não' }]} />
               : selectedConditionColumn?.type === 'date' ? <label className="grid gap-1 text-xs font-medium">Comparar com<DatePicker aria-label="Comparar com" value={typeof node.config.value === 'string' ? node.config.value : null} onValueChange={(value) => onChange({ ...node, config: { ...node.config, value: value ?? '' } })} selectionMode="optional-range" size="sm" /></label>
-                : <label className="grid gap-1 text-xs font-medium">Comparar com<input aria-label="Comparar com" type={selectedConditionColumn?.type === 'numeric' ? 'number' : 'text'} value={String(node.config.value ?? '')} onChange={(event) => onChange({ ...node, config: { ...node.config, value: selectedConditionColumn?.type === 'numeric' ? (event.target.value === '' ? Number.NaN : Number(event.target.value)) : event.target.value } })} className="h-9 rounded border border-divider bg-background px-2.5 text-sm font-normal outline-none focus:border-p-purple" /></label>}
+                : <TextInput label="Comparar com" type={selectedConditionColumn?.type === 'numeric' ? 'number' : 'text'} value={String(node.config.value ?? '')} onChange={(event) => onChange({ ...node, config: { ...node.config, value: selectedConditionColumn?.type === 'numeric' ? (event.target.value === '' ? Number.NaN : Number(event.target.value)) : event.target.value } })} />}
         </div>}
       </div>}
       {invalid && <div role="alert" className="rounded-lg bg-p-red-500/10 px-3 py-2 text-xs text-p-red">{invalid}</div>}
       <BranchSequence label="Se sim" path={`${node.id}:true`} steps={node.config.whenTrue} editable={editable} depth={depth + 1} columns={columns} macroSections={macroSections} recipientOptions={recipientOptions} onChange={onChange} onRemove={onRemove} onAdd={onAdd} />
       <BranchSequence label="Se não" path={`${node.id}:false`} steps={node.config.whenFalse} editable={editable} depth={depth + 1} columns={columns} macroSections={macroSections} recipientOptions={recipientOptions} onChange={onChange} onRemove={onRemove} onAdd={onAdd} />
-      <div className="flex items-center gap-2 rounded-lg bg-contrast px-2.5 py-2 text-[11px] font-medium"><Icon icon="lucide:merge" className="text-p-purple" />Depois da condição</div>
+      <div className="flex items-center gap-2 rounded-lg bg-contrast px-2.5 py-2 text-[11px] font-medium"><Icon icon="lucide:merge" className="text-primary-ink" />Depois da condição</div>
     </div>}
   </article>
 }
@@ -909,10 +929,10 @@ function FlowCardDragOverlay({ node }: { node: FlowStepV2 }) {
   return <article
     data-flow-drag-overlay
     aria-hidden="true"
-    className="pointer-events-none w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-p-purple-500/55 bg-background p-3 shadow-xl shadow-p-purple-500/15 ring-1 ring-p-purple-500/25"
+    className="pointer-events-none w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-primary-ring/55 bg-background p-3 shadow-xl shadow-primary-500/15 ring-1 ring-primary-ring/25"
   >
     <header className="flex items-center gap-2">
-      <span className="flex size-7 items-center justify-center rounded-lg bg-p-purple-500/15 text-p-purple">
+      <span className="flex size-7 items-center justify-center rounded-lg bg-primary-500/15 text-primary-ink">
         <Icon icon={NODE_ICONS[node.type]} fontSize={15} />
       </span>
       <div className="min-w-0 flex-1">
@@ -956,6 +976,10 @@ export function FlowEditorDialog({ open, mode, column, row, columns, onOpenChang
   const [error, setError] = useState<string | null>(null)
   const [activeDragId, setActiveDragId] = useState<string | null>(null)
   const draftSourceRef = useRef<string | null>(null)
+  const pendingRef = useRef(false)
+  const [macroLoadError, setMacroLoadError] = useState(false)
+  const [macroLoadAttempt, setMacroLoadAttempt] = useState(0)
+  const macroRowId = row?.id
   const buttonColumnId = column?.id
   const savedButtonLabel = column?.flowButton?.label ?? ''
   const sensors = useSortableSensors()
@@ -988,17 +1012,16 @@ export function FlowEditorDialog({ open, mode, column, row, columns, onOpenChang
   }, [buttonColumnId, savedButtonLabel, open])
 
   useEffect(() => {
-    if (!open || !column) return
-    if (!loadMacros) {
-      setMacros([])
-      return
-    }
+    setMacros([])
+    setMacroLoadError(false)
+    if (!open || !buttonColumnId || !loadMacros) return
+
     let current = true
-    void loadMacros({ columnId: column.id, ...(row && { rowId: row.id }) })
+    void loadMacros({ columnId: buttonColumnId, ...(macroRowId && { rowId: macroRowId }) })
       .then((loaded) => { if (current) setMacros(loaded) })
-      .catch(() => { if (current) setMacros([]) })
+      .catch(() => { if (current) setMacroLoadError(true) })
     return () => { current = false }
-  }, [column, columns, loadMacros, open, row])
+  }, [buttonColumnId, macroRowId, loadMacros, open, macroLoadAttempt])
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     setActiveDragId(null)
@@ -1034,7 +1057,8 @@ export function FlowEditorDialog({ open, mode, column, row, columns, onOpenChang
   })
 
   const save = async () => {
-    if (!column || !onSave) return
+    if (!column || !onSave || pendingRef.current) return
+    pendingRef.current = true
     setPending(true)
     setError(null)
     try {
@@ -1044,12 +1068,14 @@ export function FlowEditorDialog({ open, mode, column, row, columns, onOpenChang
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Não foi possível salvar o flow.')
     } finally {
+      pendingRef.current = false
       setPending(false)
     }
   }
 
   const execute = async () => {
-    if (!column || !row || !onExecute) return
+    if (!column || !row || !onExecute || pendingRef.current) return
+    pendingRef.current = true
     setPending(true)
     setError(null)
     setResult(null)
@@ -1058,6 +1084,7 @@ export function FlowEditorDialog({ open, mode, column, row, columns, onOpenChang
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Não foi possível executar o flow.')
     } finally {
+      pendingRef.current = false
       setPending(false)
     }
   }
@@ -1071,16 +1098,16 @@ export function FlowEditorDialog({ open, mode, column, row, columns, onOpenChang
   const activeDragStep = findStep(flowSteps, activeDragId)
 
   return (
-    <Dialog.Root open={open} onOpenChange={(nextOpen) => { if (!pending) onOpenChange(nextOpen) }}>
+    <Dialog.Root open={open} onOpenChange={(nextOpen) => { if (!pendingRef.current) onOpenChange(nextOpen) }}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-dark-900/35 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <Dialog.Content
           ref={setPopoverContainer}
           onEscapeKeyDown={(event) => { if (activeDragId) event.preventDefault() }}
-          className="fixed left-1/2 top-1/2 z-50 flex max-h-[88dvh] w-[min(94vw,720px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-visible rounded-2xl border border-divider bg-background shadow-2xl shadow-dark-900/20 focus:outline-none"
+          className="fixed z-50 flex flex-col overflow-visible bg-background focus:outline-none max-md:inset-0 max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)] md:left-1/2 md:top-1/2 md:max-h-[88dvh] md:w-[min(94vw,720px)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:border md:border-divider md:shadow-2xl md:shadow-dark-900/20"
         >
           <header className="flex shrink-0 items-start gap-3 border-b border-divider px-5 py-4">
-            <span className="mt-0.5 flex size-9 items-center justify-center rounded-xl bg-p-purple-500/10 text-p-purple">
+            <span className="mt-0.5 flex size-9 items-center justify-center rounded-xl bg-primary-500/10 text-primary-ink">
               <Icon icon="lucide:workflow" fontSize={19} />
             </span>
             <div className="min-w-0 flex-1">
@@ -1096,9 +1123,9 @@ export function FlowEditorDialog({ open, mode, column, row, columns, onOpenChang
             </Dialog.Close>
           </header>
 
-          <div className="min-h-0 flex-1 overflow-y-auto bg-contrast/45 px-5 py-4">
+          <div inert={pending} className="min-h-0 flex-1 overflow-y-auto bg-contrast/45 px-5 py-4">
             {canEdit && onButtonChange && column ? <div className="mb-4 grid gap-3 rounded-xl border border-divider bg-background p-3">
-              <TextField label="Texto do botão Flow" placeholder="Vazio: somente ícone" value={buttonLabel} maxLength={80} disabled={pending}
+              <TextInput label="Texto do botão Flow" placeholder="Vazio: somente ícone" value={buttonLabel} maxLength={80} disabled={pending}
                 onChange={(event) => setButtonLabel(event.target.value)}
                 onBlur={() => {
                   const label = buttonLabel.trim() || null
@@ -1108,6 +1135,10 @@ export function FlowEditorDialog({ open, mode, column, row, columns, onOpenChang
                 labels={{ choose: 'Escolher ícone', search: 'Buscar ícone', empty: 'Nenhum ícone encontrado', loading: 'Carregando ícones…', loadMore: 'Carregar mais' }}
                 onValueChange={(icon) => onButtonChange(column.id, { flowButton: { label: buttonLabel.trim() || null, icon: icon || 'lucide:play' } })} />
             </div> : null}
+            {canEdit && macroLoadError && <div role="alert" className="mb-3 flex items-center justify-between gap-2 text-sm">
+              <span>Não foi possível carregar os destinatários e as variáveis.</span>
+              <Button type="button" variant="text" onClick={() => setMacroLoadAttempt((attempt) => attempt + 1)}>Tentar novamente</Button>
+            </div>}
             <DndContext
               sensors={sensors}
               collisionDetection={flowCollisionDetection}
@@ -1139,6 +1170,8 @@ export function FlowEditorDialog({ open, mode, column, row, columns, onOpenChang
                 <div className="font-semibold">{result.status === 'succeeded' ? 'Flow executado' : 'Flow interrompido'}</div>
                 {(result.callback || result.error) && <div className="mt-1 opacity-70">{result.callback ?? result.error}</div>}
                 <div className="mt-2 text-xs opacity-55">{result.executedNodeIds.length} etapa(s) · {result.effects.valuesUpdated} valor(es) atualizado(s) · {result.effects.emailsQueued} e-mail(s) enfileirado(s)</div>
+                {Boolean(result.effects.alertsCreated) && <div className="mt-1 text-xs">{result.effects.alertsCreated} alerta(s) criado(s)</div>}
+                {Boolean(result.effects.alertRecipientsSkipped) && <div className="mt-1 text-xs text-p-red">{result.effects.alertRecipientsSkipped} destinatário(s) sem acesso à origem</div>}
                 {hasEmail(flowSteps) && (
                   <div className={cn('mt-2 rounded-lg border px-2.5 py-2 text-xs', result.effects.emailsQueued > 0 ? 'border-p-yellow/30 bg-p-yellow-500/10' : 'border-p-red/30 bg-p-red-500/10 text-p-red')}>
                     {result.effects.emailsQueued > 0
@@ -1156,7 +1189,7 @@ export function FlowEditorDialog({ open, mode, column, row, columns, onOpenChang
               <Button type="button" variant="text" disabled={pending}>Cancelar</Button>
             </Dialog.Close>
             {canEdit ? (
-              <Button type="button" color="purple" onClick={() => { void save() }} disabled={pending || !onSave || invalidConditions}>
+              <Button type="button" color="primary" onClick={() => { void save() }} disabled={pending || !onSave || invalidConditions}>
                 {pending ? 'Salvando…' : 'Salvar flow'}
               </Button>
             ) : (
@@ -1165,8 +1198,8 @@ export function FlowEditorDialog({ open, mode, column, row, columns, onOpenChang
                 onClick={() => { void execute() }}
                 disabled={pending || !onExecute || !row}
                 className={cn(
-                  'inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-p-purple bg-p-purple-500/5 px-4 text-sm font-semibold text-foreground transition-[background-color,color,box-shadow,filter] hover:bg-p-purple hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-p-purple-500/40 disabled:cursor-not-allowed disabled:opacity-55',
-                  pending && 'bg-p-purple text-white shadow-lg shadow-p-purple-500/30 [filter:drop-shadow(0_0_8px_rgb(147_51_234_/_0.3))]',
+                  'inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-primary-ring bg-primary-500/5 px-4 text-sm font-semibold text-foreground transition-[background-color,color,box-shadow,filter] hover:bg-primary-hover hover:text-on-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring/40 disabled:cursor-not-allowed disabled:opacity-55',
+                  pending && 'bg-primary text-on-primary shadow-lg shadow-primary-500/30 [filter:drop-shadow(0_0_8px_color-mix(in_srgb,var(--primary)_30%,transparent))]',
                 )}
               >
                 <Icon icon={pending ? 'lucide:loader-circle' : 'lucide:play'} className={cn(pending && 'animate-spin')} />

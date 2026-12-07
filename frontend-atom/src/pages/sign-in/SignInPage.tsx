@@ -4,7 +4,8 @@ import { FormProvider, useForm } from 'react-hook-form'
 import { useMutation } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Icon } from '@iconify/react'
-import { Button, TextField } from 'cubs-components'
+import { Button } from 'cubs-components'
+import { TextInput } from 'cubs-components/forms'
 import { useAuth } from '@contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { i18n } from '@/lib/i18n'
@@ -62,7 +63,7 @@ export function SignInPage() {
               onSubmit={form.handleSubmit((values) => signIn.mutate(values))}
               noValidate
             >
-              <TextField
+              <TextInput
                 name="email"
                 label={i18n('pages.sign-in.campo-email')}
                 type="email"
@@ -75,7 +76,7 @@ export function SignInPage() {
                 errorClassName="text-p-red-300"
                 errorInputClassName="border-p-red-300 focus-visible:border-p-red-300 focus-visible:ring-p-red-300/30"
               />
-              <TextField
+              <TextInput
                 name="password"
                 label={i18n('pages.sign-in.campo-senha')}
                 type="password"

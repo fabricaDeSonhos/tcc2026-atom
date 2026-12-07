@@ -199,12 +199,13 @@ describe('mappedFilters', () => {
       'extract_as',
       'flow',
       'formula',
+      'multi-select',
       'numeric',
       'relation',
       'select',
       'text',
     ])
-    expect(mappedFilters.text.conditions.map(({ id }) => id)).toEqual(['equals', 'contains'])
+    expect(mappedFilters.text.conditions.map(({ id }) => id)).toEqual(['equals', 'contains', 'isNotEmpty'])
     expect(mappedFilters.numeric.conditions.map(({ id }) => id)).toEqual([
       'equals',
       'greaterThan',
@@ -214,11 +215,18 @@ describe('mappedFilters', () => {
     expect(mappedFilters.date.conditions.map(({ id }) => id)).toEqual(['equals', 'between'])
     expect(mappedFilters.checkbox.conditions.map(({ id }) => id)).toEqual(['equals'])
     expect(mappedFilters.flow.conditions).toEqual([])
-    expect(mappedFilters.relation.conditions).toEqual([])
-    expect(mappedFilters.extract_as.conditions).toEqual([])
+    expect(mappedFilters.relation.conditions.map(({ id }) => id)).toEqual(['contains'])
+    expect(mappedFilters.extract_as.conditions).toBe(mappedFilters.numeric.conditions)
     expect(mappedFilters.formula.conditions).toEqual([])
     expect(getFilterCondition('numeric', 'contains')).toBeUndefined()
   })
+})
+
+it('filters a formatted total by its raw number and excludes missing, zero and error values', () => {
+  const formula: HeaderCol = {id:'total', title:'Total', type:'formula', formula:{version:1,source:'1',resultType:{kind:'number'}}}
+  const values = [null, 0, {kind:'formula-error'}, {kind:'formatted-number',value:7000,format:'currency',currency:'BRL'}]
+  const rows = values.map((value, index) => ({id:String(index),cells:{total:{value}}}))
+  expect(applyViewFilters(rows, [formula], [{columnId:'total',condition:'greaterThan',values:['0']}])).toEqual([rows[3]])
 })
 
 const columns: HeaderCol[] = [
@@ -400,4 +408,26 @@ describe('view filter predicates', () => {
       ),
     ).toBe(true)
   })
+
+describe('condição "Não vazio" (texto)', () => {
+  const notes: HeaderCol = { id: 'notes', title: 'Notas', type: 'text' }
+  const title: HeaderCol = { id: 'page_title', key: 'title', title: 'Título', type: 'text' }
+  const row = (id: string, cells: RowData['cells']): RowData => ({ id, cells })
+  const clause = (columnId: string) => ({ columnId, condition: 'isNotEmpty' as const, values: [] })
+
+  it('é oferecida só para texto, sem valor, e ignora conteúdo só de espaços', () => {
+    expect(mappedFilters.text.conditions.map((condition) => condition.id)).toContain('isNotEmpty')
+    expect(mappedFilters.numeric.conditions.map((condition) => condition.id)).not.toContain('isNotEmpty')
+    expect(getFilterCondition('text', 'isNotEmpty')).toMatchObject({ input: 'none', arity: 0 })
+    expect(getFilterCondition('text', 'isNotEmpty')?.accepts(['x'])).toBe(false)
+    const rows = [
+      row('a', { notes: { value: 'Algo' }, page_title: { value: 'A' } }),
+      row('b', { notes: { value: '   ' }, page_title: { value: '' } }),
+      row('c', { notes: { value: null }, page_title: { value: null } }),
+      row('d', {}),
+    ]
+    expect(rows.filter((candidate) => matchesViewFilter(candidate, notes, 'text', clause('notes'))).map(({ id }) => id)).toEqual(['a'])
+    expect(rows.filter((candidate) => matchesViewFilter(candidate, title, 'text', clause('page_title'))).map(({ id }) => id)).toEqual(['a'])
+  })
+})
 })

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const dependencies = vi.hoisted(() => ({ update: vi.fn(), navigate: vi.fn() }))
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => dependencies.navigate }))
-vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'user-1', name: 'Helder', email: 'helder@example.test' } }) }))
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'user-1', name: 'Alex', email: 'alex@example.test' } }) }))
 vi.mock('@/services/WorkspaceService', () => ({ workspaceService: { update: dependencies.update } }))
 vi.mock('@/components/IconPicker', () => ({ IconPicker: (props: { name: string; label: string; disabled: boolean; onValueChange: (value: string) => void }) => {
   const form = useFormContext()
@@ -21,8 +21,8 @@ import { WorkspaceSettingsHeader } from './Layout/WorkspaceSettingsHeader'
 import { WorkspaceGeneralSettingsPage } from './WorkspaceGeneralSettingsPage'
 
 const workspace = {
-  id: 'workspace-1', name: 'Meu espaço', icon: 'lucide:smile', isPersonal: false, organizationId: 'org-1', organizationName: 'IFC',
-  data: {}, owner: { id: 'user-1', name: 'Helder', email: 'helder@example.test' }, role: null, pageRootId: 'root-1', createdByUserId: 'user-1',
+  id: 'workspace-1', name: 'Meu espaço', icon: 'lucide:smile', isPersonal: false, organizationId: 'org-1', organizationName: 'Acme',
+  data: {}, owner: { id: 'user-1', name: 'Alex', email: 'alex@example.test' }, role: null, pageRootId: 'root-1', createdByUserId: 'user-1',
   permissions: { read: ['view'], write: ['update'] },
 } satisfies ApiWorkspace
 
@@ -39,6 +39,15 @@ const name = () => screen.getByRole('textbox', { name: i18n('pages.workspaces.se
 beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); dependencies.update.mockImplementation(async (_id, input) => ({ ...workspace, ...input })) })
 
 describe('configurações do espaço de trabalho', () => {
+  it('abre diretamente a organização vinculada', () => {
+    mount()
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir organização' }))
+    expect(dependencies.navigate).toHaveBeenCalledWith({ to: '/$lang/organizations/$organizationId', params: { lang: 'pt-br', organizationId: 'org-1' } })
+  })
+  it('omite o atalho em espaços sem organização', () => {
+    mount(undefined, { ...workspace, isPersonal: true, organizationId: null, organizationName: null })
+    expect(screen.queryByRole('button', { name: 'Abrir organização' })).toBeNull()
+  })
   it('salva no blur e atualiza contexto, seleção e organização sem botão de salvar', async () => {
     const client = mount()
     fireEvent.change(name(), { target: { value: ' Novo nome ' } })

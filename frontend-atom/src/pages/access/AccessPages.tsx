@@ -2,7 +2,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { FormProvider, useForm } from 'react-hook-form'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Button, Select, TextField } from 'cubs-components'
+import { Button } from 'cubs-components'
+import { SelectInput, TextInput } from 'cubs-components/forms'
 import { Typography } from '@/components/Typography'
 import { AccessMembersPanel } from './AccessMembersPanel'
 import { useScopeData } from './useScopeData'
@@ -61,14 +62,14 @@ export function MemberPermissionsPage({ memberId }: { memberId: string }) {
     {member.isPending?<Feedback/>:member.isError?<Feedback error/>:<>
       <Typography variant="body" as="p" className="text-foreground/60">{member.data.email}</Typography>
       {member.data.access?.isOwner?<Feedback message={i18n('access.owner-help')}/>:<FormProvider {...form}><form className="my-6 flex items-end gap-3" onSubmit={form.handleSubmit(value=>assign.mutate(value))}>
-        <Select name="roleId" label={i18n('access.role')} className="flex-1" options={(roles.data??[]).filter(role=>canDelegate(access.data,role.roles)).map(role=>({value:role.id,label:roleLabel(role)}))} rules={validators.required()} disabled={!can(access.data,'write','promote_members')}/>
-        {can(access.data,'write','promote_members')&&<Button type="submit" variant="filled" color="purple" disabled={assign.isPending}>{i18n('access.save')}</Button>}
+        <SelectInput name="roleId" label={i18n('access.role')} className="flex-1" options={(roles.data??[]).filter(role=>canDelegate(access.data,role.roles)).map(role=>({value:role.id,label:roleLabel(role)}))} rules={validators.required()} disabled={!can(access.data,'write','promote_members')}/>
+        {can(access.data,'write','promote_members')&&<Button type="submit" variant="filled" color="primary" disabled={assign.isPending}>{i18n('access.save')}</Button>}
       </form></FormProvider>}
       <Typography variant="h3" className="mt-6">{i18n(editLinkedRole?'access.template-permissions':'access.effective-permissions')}</Typography>
       {catalog.data && (editLinkedRole && access.data
         ? <RoleEditor key={linkedRole.id} scope={scope} id={id} role={linkedRole} access={access.data} catalog={catalog.data[scope]} queryKey={key}/>
         : <ReadPermissions key={JSON.stringify(member.data.access?.permissions)} scope={scope} catalog={catalog.data[scope]} permissions={member.data.access?.permissions??empty}/>)}
-      {!member.data.access?.isOwner&&member.data.roleId&&can(access.data,'write',rolePermission[scope])&&<Button variant="text" color="purple" onClick={()=>navigate({href:'/'+lang+'/access/'+scope+'/'+id+'/roles?role='+member.data.roleId})}>{i18n('access.edit-template')}</Button>}
+      {!member.data.access?.isOwner&&member.data.roleId&&can(access.data,'write',rolePermission[scope])&&<Button variant="text" color="primary" onClick={()=>navigate({href:'/'+lang+'/access/'+scope+'/'+id+'/roles?role='+member.data.roleId})}>{i18n('access.edit-template')}</Button>}
       {assign.isError&&<Feedback error/>}{assign.isSuccess&&<Feedback message={i18n('access.saved')}/>}
     </>}
   </AccessFrame>
@@ -88,9 +89,9 @@ export function RolesPage({ embedded = false }: { embedded?: boolean } = {}) {
   const copy=useMutation({mutationFn:(roleId:string)=>accessService.copyWorkspaceRole(id,roleId),onSuccess:async saved=>{await queryClient.invalidateQueries({queryKey:[...key,'roles']});query.set('role',saved.id)}})
   const content = <>
     {roles.isError?<Feedback error/>:!access.data||!catalog.data?<Feedback/>:<>
-      <div className="flex items-end gap-2"><Select className="flex-1" label={i18n('access.template')} value={query.get('role')??'new'} options={[{value:'new',label:i18n('access.new-role')},...(roles.data??[]).map(role=>({value:role.id,label:roleLabel(role)}))]} onValueChange={value=>query.set('role',value)}/>
+      <div className="flex items-end gap-2"><SelectInput className="flex-1" label={i18n('access.template')} value={query.get('role')??'new'} options={[{value:'new',label:i18n('access.new-role')},...(roles.data??[]).map(role=>({value:role.id,label:roleLabel(role)}))]} onValueChange={value=>query.set('role',value)}/>
         {canShowOrganizationRoles&&<Button variant="outlined" color="from-theme" onClick={()=>setShowOrganizationRoles(value=>!value)}>{showOrganizationRoles?i18n('access.hide-org-roles'):i18n('access.show-org-roles')}</Button>}</div>
-      {canShowOrganizationRoles&&showOrganizationRoles&&<div className="mt-4 rounded-xl border border-divider p-4"><Typography variant="subtitle" as="h3">{i18n('access.organization-workspace-roles')}</Typography><p className="mt-1 text-sm text-foreground/60">{i18n('access.organization-workspace-roles-help')}</p><ul className="mt-3 divide-y divide-divider">{organizationRoles.data?.filter(role=>role.workspaceId!==id).map(role=><li key={role.id} className="flex items-center justify-between gap-3 py-3"><span className="text-sm">{roleLabel(role)} · {role.workspaceName}</span><Button variant="text" color="purple" disabled={copy.isPending} onClick={()=>copy.mutate(role.id)}>{i18n('access.copy-to-workspace')}</Button></li>)}</ul></div>}
+      {canShowOrganizationRoles&&showOrganizationRoles&&<div className="mt-4 rounded-xl border border-divider p-4"><Typography variant="subtitle" as="h3">{i18n('access.organization-workspace-roles')}</Typography><p className="mt-1 text-sm text-foreground/60">{i18n('access.organization-workspace-roles-help')}</p><ul className="mt-3 divide-y divide-divider">{organizationRoles.data?.filter(role=>role.workspaceId!==id).map(role=><li key={role.id} className="flex items-center justify-between gap-3 py-3"><span className="text-sm">{roleLabel(role)} · {role.workspaceName}</span><Button variant="text" color="primary" disabled={copy.isPending} onClick={()=>copy.mutate(role.id)}>{i18n('access.copy-to-workspace')}</Button></li>)}</ul></div>}
       <RoleEditor key={selected?.id??'new'} scope={scope} id={id} role={selected} access={access.data} catalog={catalog.data[scope]} queryKey={key}/>
     </>}
   </>
@@ -104,10 +105,10 @@ function RoleEditor({scope,id,role,access,catalog,queryKey}:{scope:AccessScope;i
     onSuccess:async saved=>{await queryClient.invalidateQueries({queryKey});query.set('role',saved.id)}})
   const remove=useMutation({mutationFn:()=>accessService.removeRole(scope,id,role!.id),onSuccess:async()=>{await queryClient.invalidateQueries({queryKey});query.set('role','new')}})
   return <FormProvider {...form}><form className="mt-6" onSubmit={form.handleSubmit(value=>save.mutate(value))}>
-    <TextField name="name" label={i18n('access.role-name')} rules={{...validators.required(),maxLength:120}} disabled={!editable}/>
+    <TextInput name="name" label={i18n('access.role-name')} rules={{...validators.required(),maxLength:120}} disabled={!editable}/>
     {role&&<Feedback message={i18n('access.shared-template-help')}/>}
     <PermissionFields scope={scope} catalog={catalog} ceiling={access.permissions} disabled={!editable}/>
-    {editable&&<div className="mt-6 flex gap-3"><Button type="submit" variant="filled" color="purple" disabled={save.isPending}>{i18n('access.save')}</Button>{role&&!role.isDefault&&!role.systemKey&&<Button variant="text" color="red" disabled={remove.isPending} onClick={()=>remove.mutate()}>{i18n('access.delete-role')}</Button>}</div>}
+    {editable&&<div className="mt-6 flex gap-3"><Button type="submit" variant="filled" color="primary" disabled={save.isPending}>{i18n('access.save')}</Button>{role&&!role.isDefault&&!role.systemKey&&<Button variant="text" color="red" disabled={remove.isPending} onClick={()=>remove.mutate()}>{i18n('access.delete-role')}</Button>}</div>}
     {role?.isDefault&&<Feedback message={i18n('access.default-role-help')}/>} {(save.isError||remove.isError)&&<Feedback error/>}{save.isSuccess&&<Feedback message={i18n('access.saved')}/>}
   </form></FormProvider>
 }
@@ -122,13 +123,13 @@ export function RequestsPage({ requestId }: { requestId?: string } = {}) {
     onSuccess:()=>queryClient.invalidateQueries({queryKey:key})})
   return <AccessFrame scope={scope} id={id} title={i18n('access.requests')}>
     {requests.isPending?<Feedback/>:requests.isError?<Feedback error/>:<FormProvider {...form}>
-      {can(access.data,'write','add_members')&&<Select name="roleId" label={i18n('access.role-on-accept')} options={availableRoles.map(role=>({value:role.id,label:roleLabel(role)}))}/>}
+      {can(access.data,'write','add_members')&&<SelectInput name="roleId" label={i18n('access.role-on-accept')} options={availableRoles.map(role=>({value:role.id,label:roleLabel(role)}))}/>}
       <ul className="mt-5 divide-y divide-divider">{requests.data.filter(row=>!requestId||row.id===requestId).map(row=><li key={row.id} className="py-5">
         <Typography variant="subtitle" as="p">{row.requesterName||row.requesterEmail}</Typography>
         <Typography variant="body" as="p" className="text-foreground/60">{row.requesterEmail} · {i18n('access.status.'+row.status)}</Typography>
         {row.decidedAt&&<Typography variant="caption" as="p">{i18n('access.decided-at',{date:new Date(row.decidedAt).toLocaleString('pt-BR')})}</Typography>}
         {row.status==='pending'&&can(access.data,'write','add_members')&&<div className="mt-3 flex gap-3">
-          <Button variant="filled" color="purple" disabled={decision.isPending||!form.watch('roleId')} onClick={()=>decision.mutate({id:row.id,decision:'accepted'})}>{i18n('access.accept')}</Button>
+          <Button variant="filled" color="primary" disabled={decision.isPending||!form.watch('roleId')} onClick={()=>decision.mutate({id:row.id,decision:'accepted'})}>{i18n('access.accept')}</Button>
           <Button variant="text" color="from-theme" disabled={decision.isPending} onClick={()=>decision.mutate({id:row.id,decision:'rejected'})}>{i18n('access.reject')}</Button>
         </div>}
       </li>)}</ul>{!requests.data.length&&<Feedback message={i18n('access.empty-requests')}/>}

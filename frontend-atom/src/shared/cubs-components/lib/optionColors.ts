@@ -37,7 +37,7 @@ export const OPTION_COLOR_CLASSES: Record<OptionColor, string> = {
   grey: 'bg-p-grey-600/15 text-p-grey-600 dark:bg-p-grey-500/20 dark:text-p-grey-400',
 }
 
-/** Amostra SÓLIDA (o bolinha do ColorPicker) — tom cheio da cor. */
+/** Amostra sólida do gatilho do ColorPicker. */
 export const OPTION_COLOR_SWATCH: Record<OptionColor, string> = {
   red: 'bg-p-red-500',
   pink: 'bg-p-pink-500',

@@ -56,13 +56,16 @@ export function CalendarDetailsDialog<M extends object = mappedItemsTypes>({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/25 backdrop-blur-[2px]" />
         <Dialog.Content
-          className={cn('fixed left-1/2 top-1/2 z-50 max-h-[min(760px,calc(100dvh-24px))] w-[min(520px,calc(100vw-24px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-divider bg-background p-4 shadow-xl outline-none', className)}
+          className={cn('fixed z-50 overflow-y-auto bg-background p-4 outline-none',
+            'max-md:inset-0 max-md:pt-[calc(1rem+env(safe-area-inset-top))] max-md:pb-[calc(1rem+env(safe-area-inset-bottom))]',
+            'md:left-1/2 md:top-1/2 md:max-h-[min(760px,calc(100dvh-24px))] md:w-[min(520px,calc(100vw-24px))] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:border md:border-divider md:shadow-xl',
+            className)}
         >
           <Dialog.Title className="pr-9 text-base font-bold leading-6">
             {item?.title ?? labels.description}
           </Dialog.Title>
           <Dialog.Description className="sr-only">{labels.description}</Dialog.Description>
-          <Dialog.Close className="absolute right-3 top-3 rounded-md p-1.5 outline-none hover:bg-active focus-visible:ring-2 focus-visible:ring-p-purple" aria-label={labels.close}>
+          <Dialog.Close className="absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] rounded-md p-1.5 outline-none hover:bg-active focus-visible:ring-2 focus-visible:ring-primary-ring md:top-3" aria-label={labels.close}>
             <Icon icon="lucide:x" className="size-4" />
           </Dialog.Close>
           {item ? (

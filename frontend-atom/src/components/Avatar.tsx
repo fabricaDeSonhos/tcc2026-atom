@@ -28,7 +28,7 @@ export function Avatar({ slug, color, label, active = false, className, ...props
         'flex h-7 w-7 shrink-0 select-none items-center justify-center rounded-full text-xs font-semibold ring-4 ring-background',
         OPTION_COLOR_SWATCH[color],
         color === 'yellow' ? 'text-dark-900' : 'text-light-100',
-        active && 'border-2 outline-2 outline-p-purple-500',
+        active && 'border-2 outline-2 outline-primary-ring',
         className,
       )}
     >

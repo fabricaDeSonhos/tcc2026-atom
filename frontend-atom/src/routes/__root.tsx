@@ -1,5 +1,4 @@
 import { Outlet, createRootRouteWithContext } from '@tanstack/react-router'
-import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
 
 import type { AuthState } from '@/contexts/AuthContext'
 
@@ -12,11 +11,5 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 })
 
 function RootComponent() {
-  return (
-    <>
-      <Outlet />
-      {/* Excluído automaticamente dos builds de produção. */}
-      <TanStackRouterDevtools position="bottom-right" />
-    </>
-  )
+  return <Outlet />
 }

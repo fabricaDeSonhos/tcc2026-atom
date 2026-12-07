@@ -15,6 +15,27 @@ afterEach(cleanup)
 const column: HeaderCol={id:'relation',title:'Pedidos',type:'relation',relation:{version:1,targetDatabaseId:'target',cardinality:'one'}}
 
 describe('Relation settings and cells',()=>{
+  it('offers numeric summaries from the related database as aggregation sources', async () => {
+    api.getColumns.mockResolvedValue([
+      { id: 'description', name: 'Descrição', type: 'text' },
+      { id: 'missing', name: 'Resumo indisponível', type: 'extract_as' },
+      { id: 'price', name: 'Preço Unitário', type: 'extract_as', data: {rollupResult: {type: 'numeric', format: 'currency', currency: 'BRL'}} },
+    ])
+    const save = vi.fn().mockResolvedValue(undefined)
+    render(<ColumnRelationRollupDialog target={{mode: 'create', type: 'extract_as'}}
+      columns={[{...column, title: 'Estoque'}]} onSave={save} onClose={vi.fn()} />)
+    fireEvent.click(screen.getByRole('combobox', {name: 'Cálculo'}))
+    fireEvent.click(await screen.findByRole('option', {name: 'Soma'}))
+    const source = screen.getByRole('combobox', {name: 'Propriedade numérica'})
+    await waitFor(() => expect(source.textContent).toContain('Preço Unitário'))
+    fireEvent.click(source)
+    expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['Preço Unitário'])
+    fireEvent.click(screen.getByRole('option', {name: 'Preço Unitário'}))
+    fireEvent.click(screen.getByRole('button', {name: 'Salvar'}))
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.anything(), {rollup: {
+      version: 1, relationColumnId: column.id, operation: 'sum', targetColumnId: 'price',
+    }}))
+  })
   it('preserves the current destination and limit when reopening or searching other databases',async()=>{
     api.listRelationDatabases.mockResolvedValue({items:[{id:'another',title:'Outra base'}],nextCursor:null})
     const save=vi.fn().mockResolvedValue(undefined)
@@ -37,6 +58,24 @@ describe('Relation settings and cells',()=>{
     fireEvent.click(screen.getByRole('button',{name:'Salvar'}))
     await waitFor(()=>expect(save).toHaveBeenCalled())
     expect(save.mock.calls[0][1]).toEqual({relation:{version:1,targetDatabaseId:'target',cardinality:'many',bidirectional:true,inverseName:'Clientes',inverseCardinality:'many'}})
+  })
+  it.each([
+    ['origem', 'destino', 'property-a', 'property-b'],
+    ['destino', 'origem', 'property-b', 'property-a'],
+  ])('lets the %s editor rename the paired property', async (_side, targetDatabaseId, columnId, inverseColumnId) => {
+    api.getColumns.mockResolvedValue([{ id: inverseColumnId, name: 'Nome atual', data: {relation: {cardinality: 'one'}} }])
+    const save = vi.fn().mockResolvedValue(undefined)
+    render(<ColumnRelationRollupDialog target={{mode: 'update', type: 'relation', columnId}} workspaceId="workspace"
+      columns={[{...column, id: columnId, relation: {version: 1, targetDatabaseId, cardinality: 'many', inverseColumnId}}]}
+      onSave={save} onClose={vi.fn()} />)
+    const name = screen.getByRole<HTMLInputElement>('textbox', {name: 'Propriedade no destino'})
+    await waitFor(() => expect(name.value).toBe('Nome atual'))
+    expect(name.disabled || name.readOnly).toBe(false)
+    fireEvent.change(name, {target: {value: 'Nome atualizado'}})
+    fireEvent.click(screen.getByRole('button', {name: 'Salvar'}))
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({columnId}), {relation: {
+      version: 1, targetDatabaseId, cardinality: 'many', bidirectional: true, inverseName: 'Nome atualizado',
+    }}))
   })
   it('keeps the editor open with the server error if existing values prevent a limit change',async()=>{
     const close=vi.fn(), save=vi.fn().mockRejectedValue(new Error('Existem células com várias páginas.'))

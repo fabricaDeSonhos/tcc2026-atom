@@ -1,5 +1,6 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { ColumnLayoutRules, MAX_COLUMNS } from './columnLayoutRules'
+import { isFormBlockKind, isFormPair } from './formBlockPair'
 export { MAX_COLUMNS } from './columnLayoutRules'
 
 export type EditorDropTarget =
@@ -42,12 +43,30 @@ export function moveBlockToDrop(doc: ProseMirrorNode, activeBlockId: string, tar
   if (target.type === 'row' && (!targetRow || targetRow === source.column.parent && targetRow.columns.length === 1 && source.column.items.length === 1)) return null
   if (target.type === 'column' && (!targetColumn || targetColumn === source.column && source.column.items.length === 1)) return null
   if (target.type === 'item' && !targetBlock) return null
-  source.column.items.splice(source.index, 1)
+  let sourceIndex = source.index
+  let count = 1
+  if (isFormBlockKind(source.node.attrs.kind)) {
+    const partner = findBlock(source.node.attrs.formPartnerId)
+    if (!partner || partner.column !== source.column) return null
+    const body = source.node.attrs.kind === 'form' ? source : partner
+    const submit = source.node.attrs.kind === 'formSubmit' ? source : partner
+    if (body.index >= submit.index || !isFormPair(body.node, submit.node)) return null
+    sourceIndex = body.index
+    count = submit.index - body.index + 1
+    if (targetBlock?.column === source.column && targetBlock.index >= sourceIndex && targetBlock.index < sourceIndex + count) return null
+    if (count === source.column.items.length && (targetColumn === source.column
+      || targetRow === source.column.parent && targetRow.columns.length === 1)) return null
+  }
+  const movedItems = source.column.items.slice(sourceIndex, sourceIndex + count)
+  const containsTarget = (item: LayoutItem): boolean => isRow(item) && (item === targetRow || item.columns.some((column) =>
+    column === targetColumn || column === targetBlock?.column || column.items.some(containsTarget)))
+  if (movedItems.some(containsTarget)) return null
+  source.column.items.splice(sourceIndex, count)
   if (target.type === 'item' && targetBlock) {
     const index = targetBlock.column.items.indexOf(targetBlock.node)
-    targetBlock.column.items.splice(index + (target.edge === 'after' ? 1 : 0), 0, source.node)
+    targetBlock.column.items.splice(index + (target.edge === 'after' ? 1 : 0), 0, ...movedItems)
   } else {
-    const newColumn = (parent: LayoutRow): LayoutColumn => ({ node: source.column.node.type.create({ ...source.column.node.attrs, id: crypto.randomUUID(), span: 100 }, source.node), items: [source.node], parent })
+    const newColumn = (parent: LayoutRow): LayoutColumn => ({ node: source.column.node.type.create({ ...source.column.node.attrs, id: crypto.randomUUID(), span: 100 }), items: movedItems, parent })
     if (target.type === 'column' && targetColumn) {
       const row = targetColumn.parent
       row.columns = row.columns.filter((column) => column.items.length > 0)

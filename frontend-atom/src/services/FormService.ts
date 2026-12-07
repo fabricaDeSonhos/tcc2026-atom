@@ -1,17 +1,19 @@
-import type { CatalogIcon, ColumnMask, CurrencyCode, HeaderCol, NumberFormat, RelationTarget } from 'cubs-database'
+import type { CatalogIcon, ColumnMask, CurrencyCode, FormFieldPresentation, FormVisibilityRule, HeaderCol, NumberFormat, OptionColor, RelationTarget } from 'cubs-database'
 
 import { apiService } from '@/services/ApiService'
 
 export interface PublicFormField {
   readOnly?: boolean
+  required?: boolean
   key: string
   label: string
-  type: 'text' | 'numeric' | 'select' | 'date' | 'checkbox' | 'relation'
-  relation?: HeaderCol['relation']
+  type: 'text' | 'numeric' | 'select' | 'multi-select' | 'date' | 'checkbox' | 'relation'
+  relation?: Omit<NonNullable<HeaderCol['relation']>, 'targetDatabaseId'> & { targetDatabaseId?: string }
   mask?: ColumnMask
   format?: NumberFormat
   currency?: CurrencyCode
-  options?: Array<{ key: string; label: string; color?: string }>
+  options?: Array<{ key: string; label: string; color?: OptionColor }>
+  presentation?: FormFieldPresentation
 }
 
 export interface PublicFormDefinition {
@@ -21,7 +23,10 @@ export interface PublicFormDefinition {
   name: string
   submitButton: { label: string; icon: CatalogIcon | null }
   fields: PublicFormField[]
+  visibilityRules?: FormVisibilityRule[]
 }
+
+export type DocumentFormDefinition = Omit<PublicFormDefinition, 'publicationId'> & { submitDisabled?: boolean }
 
 export interface FormPublicationStatus {
   publicationId: string

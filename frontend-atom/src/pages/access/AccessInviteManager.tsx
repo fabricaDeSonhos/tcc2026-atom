@@ -2,7 +2,8 @@ import { Icon } from '@iconify/react'
 import { useMutation } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
-import { Button, Select, TextField } from 'cubs-components'
+import { Button } from 'cubs-components'
+import { SelectInput, TextInput } from 'cubs-components/forms'
 import { i18n } from '@/lib/i18n'
 import { validators } from '@/lib/validators'
 import { accessService, can, canDelegate, type AccessRole, type AccessScope, type ScopeAccess } from '@/services/AccessService'
@@ -45,7 +46,7 @@ export function AccessInviteManager({ scope, id, access, roles, onSearchChange, 
   return <FormProvider {...form}>
     <form onSubmit={(event) => { event.preventDefault(); if (canInvite) find() }} className="mb-4">
       <div className="flex items-start gap-2">
-        <TextField name="query" type="search" aria-label={i18n('access.search-collaborators')} placeholder={i18n('access.search-placeholder')} className="min-w-0 flex-1"
+        <TextInput name="query" type="search" aria-label={i18n('access.search-collaborators')} placeholder={i18n('access.search-placeholder')} className="min-w-0 flex-1"
           startAdornment={<Icon icon="lucide:search" className="size-4 text-foreground/60" />}
           disabled={create.isPending} onChange={(event) => change(event.target.value)}
           endAdornment={query && <Button type="button" variant="text" color="from-theme" aria-label={i18n('access.clear-search')} disabled={create.isPending} onClick={() => change('')} className="p-0.5"><Icon icon="lucide:x" className="size-4" /></Button>} />
@@ -59,9 +60,9 @@ export function AccessInviteManager({ scope, id, access, roles, onSearchChange, 
       <div className="flex flex-wrap items-center gap-3">
         <AccessMemberIdentity id={recipient.user?.id ?? recipient.email} name={recipient.user?.name ?? null} email={recipient.email} />
         <div className="flex w-full flex-wrap items-end gap-2 sm:w-auto">
-          <Select name="roleId" aria-label={i18n('access.role')} className="w-36" options={roleOptions(available)} rules={validators.required()} disabled={create.isPending} />
-          <Select name="expiresIn" aria-label={i18n('access.expiration')} className="w-32" options={expirationOptions()} disabled={create.isPending} />
-          <Button type="button" variant="filled" color="purple" disabled={create.isPending || !available.some((role) => role.id === selectedId)} onClick={() => { if (!create.isPending) void form.handleSubmit((values) => create.mutate(values))() }}><Icon icon="lucide:mail" className="size-4" />{i18n('access.send-invite')}</Button>
+          <SelectInput name="roleId" aria-label={i18n('access.role')} className="w-36" options={roleOptions(available)} rules={validators.required()} disabled={create.isPending} />
+          <SelectInput name="expiresIn" aria-label={i18n('access.expiration')} className="w-32" options={expirationOptions()} disabled={create.isPending} />
+          <Button type="button" variant="filled" color="primary" disabled={create.isPending || !available.some((role) => role.id === selectedId)} onClick={() => { if (!create.isPending) void form.handleSubmit((values) => create.mutate(values))() }}><Icon icon="lucide:mail" className="size-4" />{i18n('access.send-invite')}</Button>
         </div>
       </div>
       <p className="mt-2 text-xs text-foreground/60">{i18n('access.invite-accept-help')}</p>

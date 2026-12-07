@@ -1,0 +1,76 @@
+/*
+ * Scrollbar do Cub's, aplicada globalmente a todo elemento rolável (página,
+ * modais, popovers, tabela, quadros do Kanban...).
+ *
+ * Segue apenas o tema light/dark: é neutra (preto/branco translúcidos), não
+ * usa a cor de destaque da marca. Por ser translúcida, funciona sobre qualquer
+ * superfície, inclusive as colunas coloridas do Kanban.
+ *
+ * Continua sendo a scrollbar NATIVA do navegador (só estilizada): rolagem,
+ * inércia, acessibilidade e as listas virtualizadas seguem intactas.
+ *
+ * Variantes pontuais sobrescrevem os tokens abaixo no próprio elemento, por
+ * exemplo `[--scrollbar-size:8px]`, ou `--scrollbar-thumb: transparent` com
+ * `var(--scrollbar-thumb-base)` no hover para revelar a barra só ao passar o
+ * mouse (veja a sidebar). Para esconder a barra use `[scrollbar-width:none]`.
+ *
+ * Chromium e Safari usam ::-webkit-scrollbar (thumb arredondado com hover).
+ * O Firefox, que não tem esses pseudo-elementos, usa scrollbar-color e
+ * scrollbar-width. Não declare scrollbar-color em componentes: no Chromium,
+ * ele desliga os ::-webkit-scrollbar daquele elemento.
+ */
+:root {
+  --scrollbar-size: 10px;
+  --scrollbar-thumb-base: rgb(0 0 0 / 22%);
+  --scrollbar-thumb: var(--scrollbar-thumb-base);
+  --scrollbar-thumb-hover: rgb(0 0 0 / 36%);
+  --scrollbar-thumb-active: rgb(0 0 0 / 48%);
+}
+
+.dark {
+  --scrollbar-thumb-base: rgb(255 255 255 / 20%);
+  --scrollbar-thumb-hover: rgb(255 255 255 / 34%);
+  --scrollbar-thumb-active: rgb(255 255 255 / 46%);
+}
+
+@layer base {
+  @supports selector(::-webkit-scrollbar) {
+    ::-webkit-scrollbar {
+      width: var(--scrollbar-size);
+      height: var(--scrollbar-size);
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-button {
+      display: none;
+    }
+
+    /* A borda transparente cria o respiro entre o thumb e a borda do trilho. */
+    ::-webkit-scrollbar-thumb {
+      border: 2px solid transparent;
+      border-radius: 9999px;
+      background-color: var(--scrollbar-thumb);
+      background-clip: padding-box;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background-color: var(--scrollbar-thumb-hover);
+    }
+
+    ::-webkit-scrollbar-thumb:active {
+      background-color: var(--scrollbar-thumb-active);
+    }
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
+  }
+}

@@ -39,7 +39,7 @@ describe('Collaborators', () => {
     expect(trigger.dataset.participants).toBe('2')
     expect(trigger.dataset.viewers).toBe('7')
     expect(screen.getByRole('img', { name: 'Pessoa Atual' }).className).toContain(
-      'outline-p-purple-500',
+      'outline-primary-ring',
     )
 
     fireEvent.click(trigger)

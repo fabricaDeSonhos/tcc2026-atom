@@ -3,21 +3,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { VirtualInfiniteList } from './VirtualInfiniteList'
 import { GraphView } from './GraphView'
 import { CalendarView } from './CalendarView'
+import { GridView } from './GridView'
 import { TableView } from './TableView'
 import { CubsDatabase } from '../CubsDatabase'
+import { createDefaultFlowDefinition } from '../flowDefinition'
 import type { DatabasePagination, DatabasePageStream } from '../pagination'
+import { pageViewScopeKey } from '../pageViewQueryContract'
 import type { HeaderCol, RowData } from '../types'
 import { emptyViewFilters } from '../viewFilters'
 
 const rows: RowData[] = Array.from({ length: 100 }, (_, index) => ({ id: `row-${index}`, cells: { page_title: { value: `Página ${index}` } } }))
 const title: HeaderCol = { id: 'page_title', key: 'title', title: 'Nome', type: 'text' }
-function pagination(kind: 'table' | 'graph' | 'calendar' = 'table'): DatabasePagination {
+function pagination(kind: 'table' | 'graph' | 'calendar' | 'grid' = 'table'): DatabasePagination {
   const stream: DatabasePageStream = { scope: { type: 'root' }, rows, total: 10000, hasNextPage: true, hasPreviousPage: false, isFetching: false, beforeHeight: 0, afterHeight: 0 }
   return { projection: { version: 1, kind, pageId: 'root', viewId: 'view', queryKey: 'query', orderRevision: 1, total: 10000, windows: [] },
     streams: { root: stream }, loadNext: vi.fn(), loadPrevious: vi.fn(), ensureScope: vi.fn(), setScope: vi.fn(), pinRow: vi.fn(), onInteractionChange: vi.fn(), reportWindow: vi.fn(), loading: false }
 }
 
 beforeEach(() => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) { return this.hasAttribute('data-infinite-list') ? 320 : 80 })
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800)
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(320)
@@ -45,6 +49,36 @@ describe('paginated renderers', () => {
     expect(bridge.loadNext).not.toHaveBeenCalled()
     fireEvent.scroll(container.querySelector('[data-infinite-list]')!, { target: { scrollTop: 7700 } })
     await waitFor(() => expect(bridge.loadNext).toHaveBeenCalledWith({ type: 'root' }))
+  })
+
+  it('does not request more pages when a row is added after scrolling', () => {
+    const bridge = pagination()
+    const scope = { type: 'root' } as const
+    const props = { itemKey: (row: RowData) => row.id, renderItem: (row: RowData) => <span>{row.id}</span>, scope, pagination: bridge }
+    const { container, rerender } = render(<VirtualInfiniteList {...props} items={rows.slice(0, 2)} stream={bridge.streams.root} />)
+    const viewport = container.querySelector('[data-infinite-list]')!
+    fireEvent.wheel(viewport, { deltaY: 100 })
+    expect(bridge.loadNext).toHaveBeenCalledOnce()
+    rerender(<VirtualInfiniteList {...props} items={rows.slice(0, 3)} stream={{ ...bridge.streams.root }} />)
+    expect(bridge.loadNext).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('renders configured formats in paginated Grid cards, including legacy unmasked text', async () => {
+    const bridge = pagination('grid')
+    const columns: HeaderCol[] = [title,
+      { id: 'price', title: 'Preço', type: 'numeric', format: 'currency' },
+      { id: 'discount', title: 'Desconto', type: 'numeric', format: 'percentage' },
+      { id: 'cpf', title: 'CPF', type: 'text', mask: 'cpf' },
+    ]
+    const formatted = [{ id: 'product', cells: { ...rows[0].cells,
+      price: { value: 2500 }, discount: { value: 12.5 }, cpf: { value: '12345678901' },
+    } }]
+    bridge.streams.root.rows = formatted
+    render(<GridView rows={formatted} columns={columns} pagination={bridge} tileSize="small" />)
+    expect(await screen.findByText('R$ 25,00')).toBeTruthy()
+    expect(screen.getByText('12.5%')).toBeTruthy()
+    expect(screen.getByText('123.456.789-01')).toBeTruthy()
   })
 
   it('pins the focused editor and defers reconciliation until focus leaves', async () => {
@@ -88,6 +122,54 @@ describe('paginated renderers', () => {
     await waitFor(() => expect(selection).toHaveBeenLastCalledWith(['row-0', 'row-10', 'row-11']))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar todas' }))
     await waitFor(() => expect(selection).toHaveBeenLastCalledWith(['row-0']))
+  })
+
+  it('restores selected Grid cards after window eviction and clears them after a realtime deletion', async () => {
+    const bridge = pagination('grid')
+    const onDeleteRows = vi.fn()
+    const props = { columns: [title], tileSize: 'medium' as const, onDeleteRows }
+    const firstWindow = rows.slice(0, 2)
+    const { rerender } = render(<GridView {...props} rows={firstWindow} pagination={bridge} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ações da página: Página 0' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Selecionar' }))
+    expect(screen.getByRole('button', { name: 'Enviar para lixeira (1)' })).toBeTruthy()
+
+    rerender(<GridView {...props} rows={rows.slice(10, 12)} pagination={bridge} />)
+    expect(screen.getByRole('button', { name: 'Enviar para lixeira (0)' }).hasAttribute('disabled')).toBe(true)
+    rerender(<GridView {...props} rows={firstWindow} pagination={bridge} />)
+    expect(screen.getByRole('checkbox', { name: 'Selecionar Página 0', checked: true })).toBeTruthy()
+
+    rerender(<GridView {...props} rows={[rows[1]]} pagination={{ ...bridge, deletedRowIds: ['row-0'] }} />)
+    rerender(<GridView {...props} rows={firstWindow} pagination={bridge} />)
+    expect(screen.queryByRole('checkbox', { name: 'Selecionar Página 0' })).toBeNull()
+  })
+
+  it('selects the whole filtered Grid projection and sends the all flag with exclusions', async () => {
+    const bridge = pagination('grid')
+    const onDeleteAllRows = vi.fn().mockResolvedValue(true)
+    const onDefaultPageTemplateChange = vi.fn(async () => true)
+    const filters = { ...emptyViewFilters(), clauses: [{ columnId: title.id, condition: 'contains' as const, values: ['Página'] }] }
+    const onConfirmRowsTrash = vi.fn(async () => true)
+    const props = { pageId: 'root', pagination: bridge, rows: rows.slice(0, 2), headerCols: [title], onDeleteAllRows, onDefaultPageTemplateChange, onConfirmRowsTrash }
+    const grid = { view: 'grid' as const, name: 'Grid', filters, orderedHeaderCols: [], urlKey: { key: 'grid', aliases: [] } }
+    const { rerender } = render(<CubsDatabase {...props} settings={{ grid }} />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Ações da página: Página 0' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Selecionar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Definir como padrão' }))
+    expect(onDefaultPageTemplateChange).toHaveBeenCalledExactlyOnceWith('grid', 'row-0')
+    rerender(<CubsDatabase {...props} settings={{ grid: { ...grid, defaultPageTemplateId: 'row-0' } }} />)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Definir como padrão' })).toHaveProperty('disabled', true))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar todos' }))
+    expect(screen.queryByRole('button', { name: 'Definir como padrão' })).toBeNull()
+    expect(screen.getByRole('checkbox', { name: 'Selecionar Página 1', checked: true })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Enviar para lixeira (10000)' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Página 1' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar para lixeira (9999)' }))
+    expect(onConfirmRowsTrash).toHaveBeenCalledExactlyOnceWith(9999)
+    await waitFor(() => expect(onDeleteAllRows).toHaveBeenCalledExactlyOnceWith('grid', { all: true, filters, excludedRowIds: ['row-1'], expectedCount: 9999 }))
+    await waitFor(() => expect(screen.queryByRole('checkbox')).toBeNull())
   })
 
   it('não reserva uma faixa vazia mínima no corpo paginado da Table', () => {
@@ -210,6 +292,33 @@ describe('paginated renderers', () => {
     expect(bridge.ensureScope).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: '+500 itens' }))
     expect(bridge.ensureScope).toHaveBeenCalledWith(expect.objectContaining({ type: 'calendar', day: '2026-10-05' }))
+  })
+
+  it('opens a Flow for a page loaded only in the Calendar day overflow', async () => {
+    const bridge = pagination('calendar')
+    bridge.projection!.initialDate = '2026-10-04'
+    bridge.projection!.days = { '2026-10-05': 1 }
+    bridge.streams.root.rows = []
+    const scope = { type: 'calendar', from: '2026-09-27', to: '2026-10-31', day: '2026-10-05' } as const
+    bridge.streams[pageViewScopeKey(scope)] = { ...bridge.streams.root, scope,
+      rows: [{ id: 'overflow', cells: { page_title: { value: 'Página adicional' }, date: { value: '2026-10-05T00:00:00.000Z' } } }],
+    }
+    const props = {
+      columns: [title, { id: 'date', title: 'Data', type: 'date' }, { id: 'flow', title: 'Aprovação', type: 'flow', flow: createDefaultFlowDefinition() }] satisfies HeaderCol[],
+      rows: [],
+      onFlowExecute: vi.fn(),
+      onEditRow: vi.fn(),
+    }
+    const { rerender } = render(<CalendarView {...props} pagination={bridge} />)
+    fireEvent.click(screen.getByRole('button', { name: '+1 itens' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Executar Aprovação' }))
+    expect(screen.getByText('Executar para Página adicional.')).toBeTruthy()
+    expect(bridge.pinRow).toHaveBeenCalledWith('overflow', true)
+    expect(props.onEditRow).not.toHaveBeenCalled()
+
+    rerender(<CalendarView {...props} pagination={{ ...bridge, deletedRowIds: ['overflow'] }} />)
+    expect(screen.queryByRole('dialog', { name: 'Aprovação' })).toBeNull()
+    expect(bridge.pinRow).toHaveBeenCalledWith('overflow', false)
   })
 
   it('adopts the server initial month after metadata arrives and preserves subsequent navigation', () => {

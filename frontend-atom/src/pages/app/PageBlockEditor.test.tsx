@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({ load: vi.fn(), save: vi.fn(), snapshot: vi.fn() 
 vi.mock('@/services/PageDocumentService', () => ({ pageDocumentService: api }))
 vi.mock('@/services/PagePdfService', () => ({ pagePdfService: { catalog: async () => ({ children: [], columns: [] }) } }))
 vi.mock('@/hooks/useModal', () => ({ useModal: () => ({ openModal: vi.fn() }) }))
+vi.mock('@/hooks/useSocket', () => ({ useSocket: () => ({ socket: null, status: 'disconnected' }) }))
 vi.mock('./block-editor/Editor', () => ({
   Editor: ({ onChange, onChangeDeferred }: { onChange: (content: JSONContent) => void; onChangeDeferred?: (read: () => JSONContent) => void }) => <>
     <button type="button" onClick={() => onChange({ type: 'doc', content: [{ type: 'paragraph' }] })}>Editar conteúdo</button>
@@ -49,7 +50,7 @@ afterEach(async () => {
 })
 
 describe('PageBlockEditor save feedback', () => {
-  it('flushes pending edits for the page menu export and propagates a save failure', async () => {
+  it('flushes pending edits once for the page menu export and propagates a save failure', async () => {
     const { editorRef } = await setup()
     expect(screen.queryByRole('button', { name: 'Gerar PDF' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Digitar conteúdo' }))
@@ -58,8 +59,10 @@ describe('PageBlockEditor save feedback', () => {
     expect(api.save).toHaveBeenCalledOnce()
     expect(editorRef.current!.pageId).toBe('page-1')
     await act(async () => vi.advanceTimersByTimeAsync(600))
+    await act(async () => { await editorRef.current!.flush() })
     expect(api.save).toHaveBeenCalledOnce()
     api.save.mockRejectedValueOnce(new Error('offline'))
+    fireEvent.click(screen.getByRole('button', { name: 'Digitar conteúdo' }))
     await act(async () => { await expect(editorRef.current!.flush()).rejects.toThrow('offline') })
   })
   it('waits for idle before reading the editor JSON and does not save it again on unmount', async () => {
@@ -73,6 +76,22 @@ describe('PageBlockEditor save feedback', () => {
     expect(api.snapshot).toHaveBeenCalledOnce(); expect(api.save).toHaveBeenCalledOnce()
     await act(async () => view.unmount())
     expect(api.save).toHaveBeenCalledOnce()
+  })
+
+  it('saves newer edits after the previous request finishes', async () => {
+    const first = deferred()
+    api.save.mockReturnValueOnce(first.promise)
+    await setup()
+    api.snapshot.mockReturnValueOnce({ type: 'doc', content: [] })
+    const type = screen.getByRole('button', { name: 'Digitar conteúdo' })
+    fireEvent.click(type)
+    await act(async () => vi.advanceTimersByTimeAsync(600))
+    fireEvent.click(type)
+    await act(async () => vi.advanceTimersByTimeAsync(600))
+    expect(api.save).toHaveBeenCalledOnce()
+    await act(async () => first.resolve({ revision: 2 }))
+    expect(api.save).toHaveBeenNthCalledWith(1, 'page-1', { type: 'doc', content: [] })
+    expect(api.save).toHaveBeenNthCalledWith(2, 'page-1', { type: 'doc', content: [{ type: 'paragraph' }] })
   })
   it('keeps the debounce and reports a successful save through the global toaster', async () => {
     await setup()

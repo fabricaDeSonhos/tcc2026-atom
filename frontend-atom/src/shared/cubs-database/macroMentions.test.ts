@@ -12,7 +12,7 @@ import {
 } from './macroMentions'
 
 const macros: FlowMacroOption[] = [
-  { token: '@people.user-1.email', label: 'Hélder Martins · e-mail', group: 'people' },
+  { token: '@people.user-1.email', label: 'Júlia Martins · e-mail', group: 'people' },
   { token: '@page.title', label: 'Título da página', group: 'page' },
   { token: '@workspace.name', label: 'Nome do workspace', group: 'workspace' },
   { token: '@columns.room', label: 'Sala disponível', group: 'columns' },
@@ -27,16 +27,16 @@ describe('macroMentions', () => {
   })
   it('codifica o rótulo em uma menção legível Pascal_Snake_Case', () => {
     expect(macroMentionSlug('  título da página  ')).toBe('Titulo_Da_Pagina')
-    expect(encodeMacroMention('Hélder Martins · e-mail')).toBe('@{Helder_Martins_E_Mail}')
+    expect(encodeMacroMention('Júlia Martins · e-mail')).toBe('@{Julia_Martins_E_Mail}')
   })
 
   it('projeta menções visuais sem alterar os tokens canônicos persistidos', () => {
     const canonical = 'Olá @people.user-1.email, página @page.title'
     const display = formatMacroMentions(canonical, macros)
 
-    expect(display).toBe('Olá @{Helder_Martins_E_Mail}, página @{Titulo_Da_Pagina}')
+    expect(display).toBe('Olá @{Julia_Martins_E_Mail}, página @{Titulo_Da_Pagina}')
     expect(extractMacroMentions(display)).toEqual([
-      '@{Helder_Martins_E_Mail}',
+      '@{Julia_Martins_E_Mail}',
       '@{Titulo_Da_Pagina}',
     ])
     expect(parseMacroMentions(display, macros)).toBe(canonical)

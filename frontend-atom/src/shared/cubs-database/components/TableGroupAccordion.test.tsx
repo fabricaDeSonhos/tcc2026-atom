@@ -7,7 +7,7 @@ import { TableGroupAccordion } from './TableGroupAccordion'
 afterEach(() => cleanup())
 
 describe('TableGroupAccordion', () => {
-  it('usa faixa neutra, etiqueta roxa deslocada e preserva o accordion', () => {
+  it('usa faixa neutra, etiqueta na cor primária deslocada e preserva o accordion', () => {
     render(
       <TableGroupAccordion
         rows={[{ id: '1', cells: { area: { value: 'Administração' } } }]}
@@ -25,12 +25,12 @@ describe('TableGroupAccordion', () => {
     )
 
     const button = screen.getByRole('button', { expanded: true })
-    const tag = button.querySelector('.bg-p-purple') as HTMLElement
+    const tag = button.querySelector('.bg-primary') as HTMLElement
     const count = screen.getByText('1 linha')
 
     expect(button.className).toContain('bg-contrast')
     expect(button.className).toContain('hover:bg-active')
-    expect(button.className).not.toContain('bg-p-purple ')
+    expect(button.className).not.toContain('bg-primary ')
     expect(button.style.paddingLeft).toBe('16px')
     expect(tag.className).toContain('-translate-x-1')
     expect(tag.className).toContain('whitespace-nowrap')

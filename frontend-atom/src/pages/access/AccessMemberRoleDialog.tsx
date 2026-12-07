@@ -24,7 +24,7 @@ export function AccessMemberRoleDialog({ scope, id, access, member, roles, onClo
     <fieldset disabled={assign.isPending} className="grid gap-1"><legend className="sr-only">{i18n('access.role')}</legend>
       {available.map((role) => <label key={role.id} className={cn('flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-3 text-sm font-medium hover:bg-active', selected === role.id && SOFT_SELECTION_CLASSES)}>
         {role.isDefault ? i18n('access.default-role') : role.name}
-        <input type="radio" value={role.id} {...form.register('roleId', { onChange: () => { if (!assign.isPending && form.getValues('roleId') !== member.roleId) void form.handleSubmit((values) => assign.mutate(values))() } })} className="accent-p-purple" />
+        <input type="radio" value={role.id} {...form.register('roleId', { onChange: () => { if (!assign.isPending && form.getValues('roleId') !== member.roleId) void form.handleSubmit((values) => assign.mutate(values))() } })} className="accent-primary-ring" />
       </label>)}
     </fieldset>
     {!available.length && <AccessFeedback message={i18n('access.create-role-first')} />}

@@ -10,6 +10,35 @@ beforeEach(()=>{vi.clearAllMocks();api.get.mockResolvedValue(catalog);api.post.m
 afterEach(cleanup)
 const editor=()=>screen.getByRole('textbox',{name:'Expressão da fórmula'}) as HTMLTextAreaElement
 describe('Formula drawer',()=>{
+  it('uses an empty price as null, preserves zero, and formats the replacement in the preview', async () => {
+    api.get.mockResolvedValue([
+      {id:propertyId,name:'Produto',type:'extract_as',format:'currency',databaseId:'base'},
+      {id:'01M00000000000000000000003',name:'Serviço',type:'extract_as',format:'currency',databaseId:'base'},
+    ])
+    render(<FormulaDrawer pageId="base" target={{}} onClose={vi.fn()} onSaved={vi.fn()}/>)
+    await waitFor(() => expect(editor().disabled).toBe(false))
+    fireEvent.change(editor(),{target:{value:'coalesce(@Produto, @Serviço) * 2'}})
+    expect(screen.getByRole('button',{name:/^format\(valor, "currency", "BRL"\)/})).toBeTruthy()
+    fireEvent.change(screen.getByRole('textbox',{name:'Serviço'}),{target:{value:'3500'}})
+    const result = screen.getByLabelText('Resultado da prévia')
+    expect(result.textContent).toMatch(/R\$\s70,00/)
+    fireEvent.change(screen.getByRole('textbox',{name:'Produto'}),{target:{value:'0'}})
+    expect(result.textContent).toMatch(/R\$\s0,00/)
+    fireEvent.change(editor(),{target:{value:'format(@Serviço * 2, "currency", "EUR")'}})
+    expect(result.textContent).toMatch(/€\s70,00/)
+    expect(result.closest('[data-drawer-scroll]')?.className).toContain('overflow-auto')
+    expect(screen.getByLabelText('Referências disponíveis').className).not.toContain('overflow-y-scroll')
+  })
+  it('opens a blank expression after switching from editing to a new column', async () => {
+    const onClose = vi.fn(), onSaved = vi.fn()
+    const {rerender} = render(<FormulaDrawer pageId="base" target={{column:{id:columnId,title:'Existente',type:'formula',formula:{version:1,source:'5',revision:1}}}} onClose={onClose} onSaved={onSaved}/>)
+    await waitFor(() => expect(editor().value).toBe('5'))
+    rerender(<FormulaDrawer pageId="base" target={{}} onClose={onClose} onSaved={onSaved}/>)
+    expect(editor().value).toBe('')
+    await waitFor(() => expect(editor().disabled).toBe(false))
+    expect(editor().value).toBe('')
+    expect(api.post).not.toHaveBeenCalled()
+  })
   it('flushes valid code on blur immediately without waiting for the debounce',async()=>{
     render(<FormulaDrawer pageId="base" target={{}} onClose={vi.fn()} onSaved={vi.fn()}/>)
     await waitFor(()=>expect(editor().disabled).toBe(false))
@@ -59,6 +88,33 @@ describe('Formula drawer',()=>{
     expect(api.post.mock.calls[0][1].formula.source).toBe('index()')
     await waitFor(()=>expect(screen.getByRole('status').textContent).toBe('Salva automaticamente'))
   })
+  it('offers date properties and previews and saves diffDays with times',async()=>{
+    const startId='01M00000000000000000000003', endId='01M00000000000000000000004'
+    api.get.mockResolvedValue([
+      {id:startId,name:'Início',type:'date',databaseId:'base'},
+      {id:endId,name:'Fim',type:'date',databaseId:'base'},
+    ])
+    render(<FormulaDrawer pageId="base" target={{}} onClose={vi.fn()} onSaved={vi.fn()}/>)
+    await waitFor(()=>expect(editor().disabled).toBe(false))
+    fireEvent.click(screen.getByRole('button',{name:/^diffDays\(start, end\)/}))
+    expect(editor().value).toBe('diffDays()')
+    await waitFor(()=>expect(editor().selectionStart).toBe(9))
+    fireEvent.click(screen.getByRole('button',{name:/^@\{Início\}/}))
+    expect(editor().value).toBe('diffDays(@Início)')
+    fireEvent.change(editor(),{target:{value:'diffDays(@Início, @Fim)'}})
+
+    for(const [label,date,time] of [['Início','15112026','09:15'],['Fim','15112026','15:15']]){
+      fireEvent.click(screen.getByRole('button',{name:label}))
+      fireEvent.click(screen.getByRole('switch',{name:'Incluir horário'}))
+      fireEvent.change(screen.getByLabelText('Data'),{target:{value:date}})
+      fireEvent.change(screen.getByLabelText('Horário'),{target:{value:time}})
+      fireEvent.click(screen.getByRole('button',{name:'Aplicar'}))
+    }
+    expect(screen.getByLabelText('Resultado da prévia').textContent).toBe('6h')
+    fireEvent.blur(editor())
+    expect(api.post.mock.calls[0][1].formula.source).toBe(`diffDays(@columns.${startId}, @columns.${endId})`)
+    await waitFor(()=>expect(screen.getByRole('status').textContent).toBe('Salva automaticamente'))
+  })
   it('keeps invalid drafts from replacing the saved definition and allows closing',async()=>{
     const close=vi.fn();render(<FormulaDrawer pageId="base" target={{column:{id:columnId,title:'Fórmula',type:'formula',formula:{version:1,source:'1',revision:1}}}} onClose={close} onSaved={vi.fn()}/>)
     await waitFor(()=>expect(editor().value).toBe('1'))
@@ -87,10 +143,20 @@ describe('Formula drawer',()=>{
     fireEvent.change(editor(),{target:{value:'2'}});fireEvent.click(screen.getByRole('button',{name:'Fechar editor'}))
     await waitFor(()=>expect(screen.getByRole('status').textContent).toBe('Falha de rede'))
     expect(close).not.toHaveBeenCalled();expect(editor().value).toBe('2')
-    fireEvent.click(screen.getByRole('button',{name:'Fechar e manter rascunho'}));expect(close).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button',{name:'Descartar rascunho'}));expect(close).toHaveBeenCalledOnce()
   })
   it('renders markup as escaped text, never HTML',()=>{
     const {container}=render(<FormulaResult value={{kind:'markup',value:'<img src=x onerror=alert(1)>',color:'purple'}} />)
     expect(container.querySelector('img')).toBeNull();expect(container.textContent).toContain('<img')
+  })
+  it.each([
+    [7_442/1_440, '5d 4h 2m'],
+    [1, '1d'],
+    [4, '4d'],
+    [-2/1_440, '-2m'],
+    [0, '0m'],
+  ])('renders the duration from a saved formula value %s as %s',(value,expected)=>{
+    render(<FormulaResult value={{kind:'formatted-number',value,format:'duration-days'}} />)
+    expect(screen.getByText(expected)).toBeTruthy()
   })
 })

@@ -5,11 +5,13 @@ export type EditorBlockKind =
   | 'bulletList'
   | 'enumerateList'
   | 'checkList'
-  | 'image'
+  | 'linkCard'
   | 'mathBlock'
   | 'codeBlock'
   | 'tableRecursive'
   | 'calendarRecursive'
+  | 'form'
+  | 'formSubmit'
 
 export interface EditorBlockActionProps {
   editor: Editor

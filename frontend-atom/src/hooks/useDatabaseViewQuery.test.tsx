@@ -89,7 +89,7 @@ function makeSettings(
     [VIEW_A]: {
       view: 'table',
       name: 'Tabela',
-      urlKey: { key: 'tabela', aliases: ['docentes'] },
+      urlKey: { key: 'tabela', aliases: ['gestores'] },
       filters: filtersA,
       orderedHeaderCols: [],
       title: {
@@ -183,7 +183,7 @@ describe('useDatabaseViewQuery', () => {
   })
 
   it('aceita alias antigo e pede canonicalização com replace', async () => {
-    queryState.values = { view: 'docentes', fv: 2, group: 'departamento' }
+    queryState.values = { view: 'gestores', fv: 2, group: 'departamento' }
     render(<Probe onPersist={() => undefined} />)
 
     expect(screen.getByTestId('active').textContent).toBe(VIEW_A)

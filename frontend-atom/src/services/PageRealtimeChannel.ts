@@ -1,6 +1,8 @@
 import type { DatabaseRealtimeEvent } from '@/lib/databaseRealtime'
 import type { CubsSocket } from '@/services/SocketService'
 import type {
+  CellAddress,
+  CellEditingPresence,
   CellUpdatedPayload,
   ColumnCreatedPayload,
   ColumnPayload,
@@ -9,6 +11,7 @@ import type {
   DatabaseUpdatedPayload,
   PageUpdatedPayload,
   ProjectionInvalidatedPayload,
+  RowOrderUpdatedPayload,
   RowPayload,
   RowUpdatedPayload,
   ViewUpdatedPayload,
@@ -21,12 +24,13 @@ export type PageStructureEvent =
 
 export interface PageRealtimeChannelCallbacks {
   onAccessDenied?: () => void
-  onRowOrder?: (payload: import('@/services/realtime-contract-v1').RowOrderUpdatedPayload) => void
+  onRowOrder?: (payload: RowOrderUpdatedPayload) => void
   onEvent?: (event: DatabaseRealtimeEvent) => void
   onStructureChanged?: (event: PageStructureEvent) => void
   onPageUpdated?: (payload: PageUpdatedPayload) => void
   onDatabaseUpdated?: (payload: DatabaseUpdatedPayload) => void
   onColumnResize?: (payload: ColumnResizingPayload) => void
+  onCellEditingPresence?: (payload: CellEditingPresence) => void
   onPresenceChanged?: (viewers: number) => void
   onJoinedChanged?: (joined: boolean) => void
   onProjectionInvalidated?: () => void
@@ -48,6 +52,10 @@ export interface ColumnResizePreview {
  */
 export class PageRealtimeChannel {
   private subscribed = false
+  private joined = false
+  private activeCell: CellAddress | null = null
+  private cellTimer: ReturnType<typeof setTimeout> | undefined
+  private lastCellAnnouncement = 0
   private readonly socket: CubsSocket
   readonly pageId: string
   private readonly callbacks: PageRealtimeChannelCallbacks
@@ -80,6 +88,7 @@ export class PageRealtimeChannel {
     this.socket.on('projection-invalidated', this.handleProjectionInvalidated)
     this.socket.on('column-updated', this.handleColumnUpdated)
     this.socket.on('column-resizing', this.handleColumnResize)
+    this.socket.on('cell-editing-presence', this.handleCellEditingPresence)
     this.socket.on('view-updated', this.handleViewUpdated)
     this.socket.on('row-created', this.handleRowCreated)
     this.socket.on('row-deleted', this.handleRowDeleted)
@@ -96,6 +105,9 @@ export class PageRealtimeChannel {
   dispose(): void {
     if (!this.subscribed) return
     this.subscribed = false
+    this.joined = false
+    this.activeCell = null
+    clearTimeout(this.cellTimer)
 
     this.socket.off('connect', this.handleConnect)
     this.socket.off('disconnect', this.handleDisconnect)
@@ -110,6 +122,7 @@ export class PageRealtimeChannel {
     this.socket.off('projection-invalidated', this.handleProjectionInvalidated)
     this.socket.off('column-updated', this.handleColumnUpdated)
     this.socket.off('column-resizing', this.handleColumnResize)
+    this.socket.off('cell-editing-presence', this.handleCellEditingPresence)
     this.socket.off('view-updated', this.handleViewUpdated)
     this.socket.off('row-created', this.handleRowCreated)
     this.socket.off('row-deleted', this.handleRowDeleted)
@@ -129,6 +142,31 @@ export class PageRealtimeChannel {
     this.socket.volatile.emit('resize-column', { pageId: this.pageId, ...payload })
   }
 
+  setEditingCell(cell: CellAddress | null): void {
+    if (cell?.rowId === this.activeCell?.rowId && cell?.columnId === this.activeCell?.columnId) return
+    this.activeCell = cell
+    clearTimeout(this.cellTimer)
+    if (!this.joined || !this.socket.connected) return
+    if (!cell) {
+      this.socket.emit('cell-editing', { pageId: this.pageId, cell: null })
+      return
+    }
+    const delay = Math.max(0, 350 - (Date.now() - this.lastCellAnnouncement))
+    if (delay) this.cellTimer = setTimeout(this.announceCell, delay)
+    else this.announceCell()
+  }
+
+  private readonly announceCell = () => {
+    if (!this.joined || !this.socket.connected || !this.activeCell) return
+    this.lastCellAnnouncement = Date.now()
+    this.socket.emit('cell-editing', { pageId: this.pageId, cell: this.activeCell })
+    this.cellTimer = setTimeout(this.announceCell, 20_000)
+  }
+
+  private readonly handleCellEditingPresence = (payload: CellEditingPresence) => {
+    if (this.joined && this.belongsHere(payload)) this.callbacks.onCellEditingPresence?.(payload)
+  }
+
   private readonly join = () => {
     this.socket.emit('join-page-database', { pageId: this.pageId })
   }
@@ -141,12 +179,17 @@ export class PageRealtimeChannel {
   }
 
   private readonly handleDisconnect = () => {
+    this.joined = false
+    clearTimeout(this.cellTimer)
     this.callbacks.onJoinedChanged?.(false)
     this.callbacks.onPresenceChanged?.(0)
   }
 
   private readonly handleJoined = (payload: { pageId: string }) => {
     if (!this.belongsHere(payload)) return
+    this.joined = true
+    clearTimeout(this.cellTimer)
+    this.announceCell()
     this.callbacks.onJoinedChanged?.(true)
     // A membresia só existe depois do ACK. O refetch neste ponto fecha a
     // janela de eventos perdida entre a leitura anterior e o novo join.
@@ -155,13 +198,21 @@ export class PageRealtimeChannel {
 
   private readonly handleDenied = (payload: { pageId: string }) => {
     if (!this.belongsHere(payload)) return
+    this.joined = false
+    this.activeCell = null
+    clearTimeout(this.cellTimer)
     this.callbacks.onJoinedChanged?.(false)
     this.callbacks.onPresenceChanged?.(0)
     this.callbacks.onAccessDenied?.()
   }
 
-  private readonly handleRowOrder = (payload: import('@/services/realtime-contract-v1').RowOrderUpdatedPayload) => {
-    if (this.belongsHere(payload)) this.callbacks.onRowOrder?.(payload)
+  private readonly handleRowOrder = (payload: RowOrderUpdatedPayload) => {
+    if (!this.belongsHere(payload)) return
+    this.callbacks.onRowOrder?.(payload)
+    if (payload.databaseUpdatedAt) {
+      const { pageId, originUserId, databaseUpdatedAt: updatedAt } = payload
+      this.callbacks.onDatabaseUpdated?.({ pageId, originUserId, updatedAt })
+    }
   }
 
   private readonly handlePresence = (payload: { pageId: string; count: number }) => {

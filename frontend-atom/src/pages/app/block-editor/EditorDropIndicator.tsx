@@ -1,18 +1,24 @@
-import { useEditorInteractions } from './EditorInteractionContext'
+import { useDroppable } from '@dnd-kit/core'
+import type { ReactNode } from 'react'
+import type { EditorDropTarget } from './blockLayout'
 
-/** Absolute hit area; CSS draws only the insertion line or lateral highlight. */
-export function EditorDropIndicator({ id, className, setNodeRef }: {
+export function EditorDropIndicator({ id, className, target, disabled, children }: {
   id: string
   className: string
-  setNodeRef: (node: HTMLElement | null) => void
+  target: EditorDropTarget
+  disabled: boolean
+  children?: ReactNode
 }) {
-  const { activeDropId } = useEditorInteractions()
-  const targeted = activeDropId === id
-  return <div
-    ref={setNodeRef}
-    contentEditable={false}
-    className={`${className}${targeted ? ' is-over' : ''}`}
-    aria-hidden="true"
-    data-editor-drop-active={targeted || undefined}
-  />
+  const { isOver, setNodeRef } = useDroppable({ id, data: target, disabled })
+  return (
+    <div
+      ref={setNodeRef}
+      contentEditable={false}
+      className={`${className}${isOver ? ' is-over' : ''}`}
+      aria-hidden={children ? undefined : true}
+      data-editor-drop-active={isOver || undefined}
+    >
+      {children}
+    </div>
+  )
 }

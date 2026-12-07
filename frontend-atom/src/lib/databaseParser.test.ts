@@ -35,9 +35,9 @@ describe('databaseParser — coluna mestra de título', () => {
         data: {
           [VIEW_ID]: {
             view: 'table',
-            name: 'Docentes',
+            name: 'Gestores',
             filters: '',
-            title: { key: 'title', column_name: 'Docente', mask: 'cpf' },
+            title: { key: 'title', column_name: 'Gestor', mask: 'cpf' },
             orderedHeaderCols: ['page_title'],
           },
         },
@@ -56,9 +56,9 @@ describe('databaseParser — coluna mestra de título', () => {
     })
     expect(parsed.settings[VIEW_ID].title).toEqual({
       key: 'title',
-      column_name: 'Docente',
+      column_name: 'Gestor',
       mask: 'cpf',
-      publicKey: { key: 'docente', aliases: [] },
+      publicKey: { key: 'gestor', aliases: [] },
     })
   })
 
@@ -117,6 +117,19 @@ describe('databaseParser — coluna mestra de título', () => {
 })
 
 describe('databaseParser — tipos de view', () => {
+  it.each(['Nova tarefa', '', undefined])('lê o texto %j do botão de criar página', (createPageButtonLabel) => {
+    const parsed = parseViewSettings({ [VIEW_ID]: { view: 'table', name: 'Tabela', createPageButtonLabel } })
+    expect(parsed[VIEW_ID].createPageButtonLabel).toBe(createPageButtonLabel)
+  })
+
+  it('recupera a referência de criação do snapshot por view, inclusive ao desvincular', () => {
+    const id = '01M00000000000000000000001'
+    const table = {view: 'table', name: 'Estoque'}
+    expect(parseViewSettings({[VIEW_ID]: {...table, defaultPageTemplateId: id}})[VIEW_ID].defaultPageTemplateId).toBe(id)
+    expect(parseViewSettings({[VIEW_ID]: {...table, defaultPageTemplateId: null}})[VIEW_ID].defaultPageTemplateId).toBeNull()
+    expect(parseViewSettings({[VIEW_ID]: {...table, defaultPageTemplateId: 'inválido'}})[VIEW_ID].defaultPageTemplateId).toBeUndefined()
+  })
+
   it.each(['small', 'medium', 'large'] as const)('preserva tamanho %s da Grade salvo no snapshot', (tileSize) => {
     const parsed = parseViewSettings({ [VIEW_ID]: { view: 'grid', name: 'Grade', tileSize } })
     expect(parsed[VIEW_ID].tileSize).toBe(tileSize)
@@ -128,6 +141,11 @@ describe('databaseParser — tipos de view', () => {
 
     expect(visible[VIEW_ID].gridPropertyIds).toEqual(['status', 'owner'])
     expect(hidden[VIEW_ID].gridPropertyIds).toEqual([])
+  })
+
+  it.each([true, false, undefined])('lê a visibilidade %s dos nomes das propriedades da Grade', (gridShowPropertyLabels) => {
+    const parsed = parseViewSettings({ [VIEW_ID]: { view: 'grid', name: 'Grade', gridShowPropertyLabels } })
+    expect(parsed[VIEW_ID].gridShowPropertyLabels).toBe(gridShowPropertyLabels)
   })
 
   it.each([undefined, null, 'enorme', 240, ['small'], { size: 'small' }])('ignora tamanho inválido ou legado (%j)', (tileSize) => {
@@ -279,10 +297,33 @@ describe('databaseParser — flow', () => {
         { id: 'start', type: 'start', config: {} },
         { id: 'condition', type: 'switch', config: {
           columnId: 'status', operator: 'equals', value: 'approved',
-          whenTrue: [{ id: 'email', type: 'email', config: { to: '@page.title', subject: 'Oi', body: 'Oi' } }],
+          whenTrue: [
+            { id: 'email', type: 'email', config: {
+              to: '@page.title', subject: 'Oi', body: 'Oi', attachPagePdf: true, pdfTemplate: 'parent', pdfIncludePageTitle: false,
+            } },
+            { id: 'alert', type: 'create_alert', config: { recipientIds: ['person-id'], title: 'Oi', message: '@page.title' } },
+          ],
           whenFalse: [{ id: 'nested', type: 'switch', config: { columnId: 'score', operator: 'greater_than', value: 5, whenTrue: [], whenFalse: [] } }],
         } },
         { id: 'done', type: 'callback', config: { message: 'Fim' } },
+      ],
+    }
+
+    expect(parseFlowDefinition(flow)).toEqual(flow)
+  })
+
+  it('preserva valores tipados, opções de PDF e retorno opcional de uma definição v1', () => {
+    const flow = {
+      version: 1, trigger: { type: 'manual' }, nodes: [
+        { id: 'start', type: 'start', config: { nextNodeId: 'decision' } },
+        { id: 'decision', type: 'switch', config: {
+          left: '@columns.score', operator: 'equals', right: 42, trueTargetId: 'edit', falseTargetId: 'done',
+        } },
+        { id: 'edit', type: 'set_value', config: { columnId: 'score', value: 84, nextNodeId: 'mail' } },
+        { id: 'mail', type: 'email', config: {
+          to: '@page.title', subject: 'Oi', body: 'Oi', attachPagePdf: true, pdfIncludePageTitle: false, nextNodeId: 'done',
+        } },
+        { id: 'done', type: 'callback', config: {} },
       ],
     }
 
@@ -338,12 +379,12 @@ describe('databaseParser — reconcile de filter keys', () => {
     data: {
       [VIEW_ID]: {
         view: 'table',
-        name: 'Docentes',
-        urlKey: { key: 'docentes', aliases: [] },
+        name: 'Gestores',
+        urlKey: { key: 'gestores', aliases: [] },
         title: {
           key: 'title',
-          column_name: 'Docente',
-          publicKey: { key: 'docente', aliases: [] },
+          column_name: 'Gestor',
+          publicKey: { key: 'gestor', aliases: [] },
         },
         filters: {
           version: 2,
@@ -429,5 +470,21 @@ describe('databaseParser — escopo público da coluna sintética', () => {
 
     expect(parsed[1].publicKey).toEqual({ key: 'titulo', aliases: [] })
     expect(parsed[0].publicKey).toEqual({ key: 'titulo_2', aliases: [] })
+  })
+})
+
+describe('parseViewSettings — Quem pode ver?', () => {
+  const VIEWERS_VIEW_ID = '01KXVZ0000VIEW00000000009'
+  const parse = (viewers: unknown) => parseViewSettings({ [VIEWERS_VIEW_ID]: { view: 'table', name: 'Tabela', viewers } })[VIEWERS_VIEW_ID]?.viewers
+
+  it('preserva a allowlist sem duplicatas e descarta formatos inválidos', () => {
+    expect(parse({ userIds: ['a', 'b', 'a', 3] })).toEqual({ userIds: ['a', 'b'] })
+    expect(parse({ userIds: [] })).toBeUndefined()
+    expect(parse(['a'])).toBeUndefined()
+    expect(parse(undefined)).toBeUndefined()
+  })
+
+  it('não transforma a chave `columnLocks` do snapshot em view', () => {
+    expect(Object.keys(parseViewSettings({ columnLocks: { title: { userIds: ['a'] } } }))).toEqual([])
   })
 })

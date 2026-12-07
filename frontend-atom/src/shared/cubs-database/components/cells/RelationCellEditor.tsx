@@ -1,9 +1,11 @@
 import { Icon } from '@iconify/react'
-import { Popover, TextField, cn } from 'cubs-components'
+import { Popover, cn } from 'cubs-components'
+import { TextInput } from 'cubs-components/forms'
 import { memo, useEffect, useRef, useState } from 'react'
 
 import type { CellEditorProps, HeaderCol, RelationTarget } from '../../types'
 import { DatabaseMentionText } from '../../mentions'
+import { TEXT_APPEARANCE_TRIGGER } from './appearance'
 
 const idsOf = (value: unknown): string[] => Array.isArray(value)
   ? value.filter((id): id is string => typeof id === 'string')
@@ -22,17 +24,26 @@ export function RelationChips({ column, value, compact = true }: { column: Heade
   if (!ids.length) return <span className="opacity-60">—</span>
   const limit = compact ? 2 : ids.length
   return <span className="flex min-w-0 items-center gap-1 overflow-hidden">
-    {ids.slice(0, limit).map((id) => <span key={id} className="max-w-32 truncate rounded-md bg-p-purple-500/10 px-1.5 py-0.5 text-xs text-p-purple-700 dark:text-p-purple-300">
-      <DatabaseMentionText value={column.relationTargets?.[id] ? column.relationTargets[id].title || 'Sem título' : 'Carregando…'} />
-    </span>)}
+    {ids.slice(0, limit).map((id) => {
+      const target = column.relationTargets?.[id]
+      return <span key={id} className="max-w-32 truncate rounded-md bg-primary-500/10 px-1.5 py-0.5 text-xs text-primary-ink dark:text-primary-ink">
+        {target?.displayTitle ?? <DatabaseMentionText value={target ? target.title || 'Sem título' : 'Carregando…'} />}
+      </span>
+    })}
     {ids.length > limit ? <span className="shrink-0 text-xs opacity-60">+{ids.length - limit}</span> : null}
   </span>
 }
 
-export const RelationCellEditor = memo(function RelationCellEditor({ column, value, onCommit, inputId, disabled = false }: CellEditorProps & { inputId?: string; disabled?: boolean }) {
+export const RelationCellEditor = memo(function RelationCellEditor({ column, value, onCommit, onEditingChange, inputId, disabled = false, triggerClassName, multiple, inline, appearance = 'cell' }: CellEditorProps & {
+  inputId?: string; disabled?: boolean; triggerClassName?: string; multiple?: boolean; inline?: boolean
+}) {
   const selected = idsOf(value)
   const [requestedOpen, setOpen] = useState(false)
-  const open = requestedOpen && !disabled
+  const open = Boolean(inline || requestedOpen) && !disabled
+  useEffect(() => {
+    if (open) onEditingChange?.(true)
+    return () => { if (open) onEditingChange?.(false) }
+  }, [onEditingChange, open])
   useEffect(() => { if (disabled) setOpen(false) }, [disabled])
   const [search, setSearch] = useState('')
   const [options, setOptions] = useState<OptionsState | null>(null)
@@ -60,7 +71,7 @@ export const RelationCellEditor = memo(function RelationCellEditor({ column, val
     const session = { active: true, paging: false }
     request.current = session
     setOptions({ scope, items: [], nextCursor: null, loading: true, error: null })
-    const timer = setTimeout(() => {
+    const load = () => {
       void loadOptions({ search: query, limit: 50 })
         .then((page) => {
           if (!session.active) return
@@ -71,14 +82,17 @@ export const RelationCellEditor = memo(function RelationCellEditor({ column, val
             scope, items: [], nextCursor: null, loading: false, error: 'Não foi possível carregar as páginas.',
           })
         })
-    }, 180)
+    }
+    // Opening the picker can load immediately. Only typed searches debounce.
+    const timer = query ? setTimeout(load, 180) : undefined
+    if (!query) load()
     return () => { session.active = false; clearTimeout(timer) }
   }, [hasLoader, open, query, scope])
 
   const toggle = (target: RelationTarget) => {
     const { id } = target
     const next = selected.includes(id) ? selected.filter((candidate) => candidate !== id)
-      : column.relation?.cardinality === 'one' ? [id] : [...selected, id]
+      : !multiple && column.relation?.cardinality === 'one' ? [id] : [...selected, id]
     // Keep display metadata through search/close while the authoritative
     // projection catches up. It must never become the selectable catalog.
     setSelectedTitles((previous) => {
@@ -112,34 +126,38 @@ export const RelationCellEditor = memo(function RelationCellEditor({ column, val
       })
   }
 
-  return <Popover open={open} onOpenChange={setOpen} className="w-72" trigger={
-    <button id={inputId} type="button" disabled={disabled} aria-label={column.title} className="flex h-full w-full items-center px-2.5 py-1.5 text-left disabled:cursor-not-allowed disabled:opacity-50">
-      <RelationChips column={{
-        ...column,
-        relationTargets: { ...(selectedTitles.destination === destination ? selectedTitles.targets : {}), ...column.relationTargets },
-      }} value={value} />
-    </button>
-  }>
+  const chips = <RelationChips column={{
+    ...column,
+    relationTargets: { ...(selectedTitles.destination === destination ? selectedTitles.targets : {}), ...column.relationTargets },
+  }} value={value} />
+  const picker = (
     <div className="grid gap-2">
-      <TextField autoFocus size="sm" aria-label="Buscar páginas" placeholder="Buscar páginas" value={search}
+      {inline && selected.length > 0 && chips}
+      <TextInput autoFocus={!inline} size="sm" aria-label="Buscar páginas" placeholder="Buscar páginas" value={search}
         onChange={(event) => setSearch(event.target.value)} />
       <div className="max-h-64 overflow-y-auto">
         {items.map((target) => {
           const checked = selected.includes(target.id)
           return <button key={target.id} type="button" onClick={() => toggle(target)}
-            className={cn('flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-active', checked && 'bg-p-purple-500/10')}>
-            <span className="truncate"><DatabaseMentionText value={target.title || 'Sem título'} /></span>
-            {checked ? <Icon icon="lucide:check" className="size-4 shrink-0 text-p-purple" /> : null}
+            className={cn('flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-active', checked && 'bg-primary-500/10')}>
+            <span className="truncate">{target.displayTitle ?? <DatabaseMentionText value={target.title || 'Sem título'} />}</span>
+            {checked ? <Icon icon="lucide:check" className="size-4 shrink-0 text-primary-ink" /> : null}
           </button>
         })}
-        {!loading && !error && items.length === 0 ? <p className="px-2 py-4 text-center text-xs opacity-60">Nenhuma página encontrada</p> : null}
+        {!loading && !error && items.length === 0 && !nextCursor ? <p className="px-2 py-4 text-center text-xs opacity-60">Nenhuma página encontrada</p> : null}
         {loading ? <p className="px-2 py-3 text-center text-xs opacity-60">Carregando…</p> : null}
         {error ? <p role="alert" className="px-2 py-2 text-center text-xs text-p-red">{error}</p> : null}
         {!loading && nextCursor ? <button type="button" onClick={loadMore}
-          className="mt-1 w-full rounded px-2 py-2 text-center text-xs font-medium text-p-purple hover:bg-active">
+          className="mt-1 w-full rounded px-2 py-2 text-center text-xs font-medium text-primary-ink hover:bg-active">
           Carregar mais
         </button> : null}
       </div>
     </div>
-  </Popover>
+  )
+  if (inline) return picker
+  return <Popover open={open} onOpenChange={setOpen} className="w-72" trigger={
+    <button id={inputId} type="button" disabled={disabled} aria-label={column.title} className={cn('flex h-full w-full items-center px-2.5 py-1.5 text-left disabled:cursor-not-allowed disabled:opacity-50', appearance === 'text' && TEXT_APPEARANCE_TRIGGER, triggerClassName)}>
+      {chips}
+    </button>
+  }>{picker}</Popover>
 })

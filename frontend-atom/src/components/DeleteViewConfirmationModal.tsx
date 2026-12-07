@@ -33,10 +33,10 @@ export function DeleteViewConfirmationContent({
       </Typography>
 
       <div className="mt-5 flex justify-end gap-2">
-        <Button variant="text" color="red" disabled={pending} onClick={() => void confirm()}>
+        <Button variant="filled" color="red" disabled={pending} onClick={() => void confirm()}>
           {i18n('pages.app.cubs-database.delete-view.confirm')}
         </Button>
-        <Button variant="filled" color="purple" disabled={pending} autoFocus onClick={onClose}>
+        <Button variant="text" color="from-theme" disabled={pending} autoFocus onClick={onClose}>
           {i18n('pages.app.cubs-database.delete-view.cancel')}
         </Button>
       </div>

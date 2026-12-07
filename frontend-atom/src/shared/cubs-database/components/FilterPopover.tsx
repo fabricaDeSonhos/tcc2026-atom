@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState, type ComponentType } from 'react'
 import { Icon } from '@iconify/react'
-import { Button, Checkbox, Popover, Select, TextField } from 'cubs-components'
+import { applyMask, Button, Checkbox, Popover } from 'cubs-components'
+import { SelectInput, SelectTrigger, TextInput } from 'cubs-components/forms'
 
 import type { ColumnDataType, HeaderCol } from '../types'
+import { serializeFormValue } from '../formView'
+import { RelationCellEditor } from './cells/RelationCellEditor'
 import {
   mappedFilters,
   type FilterCondition,
@@ -31,12 +34,14 @@ interface ValueEditorProps {
   values: string[]
   onChange: (values: string[]) => void
   column: HeaderCol
-  labels: FilterPopoverLabels
+  labels: Pick<FilterPopoverLabels, 'value' | 'valueFrom' | 'valueTo' | 'selectedOption' | 'selectedOptions' | 'true' | 'false'>
+  singleOption?: boolean
+  useColumnNumberFormat?: boolean
 }
 
 function SingleTextValue({ values, onChange, labels }: ValueEditorProps) {
   return (
-    <TextField
+    <TextInput
       aria-label={labels.value}
       value={values[0] ?? ''}
       onChange={(event) => onChange([event.target.value])}
@@ -44,14 +49,19 @@ function SingleTextValue({ values, onChange, labels }: ValueEditorProps) {
   )
 }
 
-function NumericValue(props: ValueEditorProps) {
-  const { values, onChange, labels } = props
+function NumericValue({ values, onChange, labels, column, useColumnNumberFormat }: ValueEditorProps) {
+  const format = useColumnNumberFormat ? column.format : undefined
   return (
-    <TextField
-      type="number"
+    <TextInput
+      type={format ? 'text' : 'number'}
+      inputMode={format ? 'numeric' : undefined}
+      mask={format}
       aria-label={labels.value}
-      value={values[0] ?? ''}
-      onChange={(event) => onChange([event.target.value])}
+      value={format ? applyMask(format, values[0] ?? '') : values[0] ?? ''}
+      onChange={(event) => {
+        const value = event.target.value
+        onChange([format ? String(serializeFormValue('numeric', value, format) ?? '') : value])
+      }}
     />
   )
 }
@@ -75,7 +85,7 @@ function fromDateTimeLocal(value: string): string {
 
 function DateValue({ values, onChange, labels }: ValueEditorProps) {
   return (
-    <TextField
+    <TextInput
       type="datetime-local"
       aria-label={labels.value}
       value={toDateTimeLocal(values[0] ?? '')}
@@ -87,13 +97,13 @@ function DateValue({ values, onChange, labels }: ValueEditorProps) {
 function DateRangeValue({ values, onChange, labels }: ValueEditorProps) {
   return (
     <div className="grid grid-cols-2 gap-2">
-      <TextField
+      <TextInput
         type="datetime-local"
         aria-label={labels.valueFrom}
         value={toDateTimeLocal(values[0] ?? '')}
         onChange={(event) => onChange([fromDateTimeLocal(event.target.value), values[1] ?? ''])}
       />
-      <TextField
+      <TextInput
         type="datetime-local"
         aria-label={labels.valueTo}
         value={toDateTimeLocal(values[1] ?? '')}
@@ -103,11 +113,21 @@ function DateRangeValue({ values, onChange, labels }: ValueEditorProps) {
   )
 }
 
-function SelectValue({ values, onChange, column, labels }: ValueEditorProps) {
+function SelectValue({ values, onChange, column, labels, singleOption }: ValueEditorProps) {
   const [open, setOpen] = useState(false)
   const options = useMemo(() => column.options ?? [], [column.options])
   const validOptionIds = useMemo(() => new Set(options.map((option) => option.id)), [options])
   const selectedValues = values.filter((value) => validOptionIds.has(value))
+  if (singleOption) {
+    return <SelectInput
+      aria-label={labels.value}
+      value={selectedValues[0] ?? ''}
+      placeholder={labels.value}
+      disabled={!options.length}
+      onValueChange={(value) => onChange([value])}
+      options={options.map((option) => ({ value: option.id, label: option.label }))}
+    />
+  }
   const selectedCountLabel =
     selectedValues.length === 0
       ? labels.value
@@ -124,25 +144,17 @@ function SelectValue({ values, onChange, column, labels }: ValueEditorProps) {
       align="start"
       className="w-[var(--radix-popover-trigger-width)] p-1"
       trigger={
-        <Button
-          variant="outlined"
-          color="from-theme"
+        <SelectTrigger
           role="combobox"
           aria-label={labels.value}
           aria-haspopup="listbox"
           aria-expanded={open}
           disabled={options.length === 0}
-          className="h-9 w-full min-w-0 justify-between px-2.5 font-normal"
         >
           <span className="min-w-0 flex-1 truncate text-left whitespace-nowrap">
             {selectedCountLabel}
           </span>
-          <Icon
-            icon="lucide:chevron-down"
-            fontSize={16}
-            className={open ? 'shrink-0 rotate-180 opacity-60' : 'shrink-0 opacity-60'}
-          />
-        </Button>
+        </SelectTrigger>
       }
     >
       <div
@@ -182,7 +194,7 @@ function SelectValue({ values, onChange, column, labels }: ValueEditorProps) {
 
 function CheckboxValue({ values, onChange, labels }: ValueEditorProps) {
   return (
-    <Select
+    <SelectInput
       aria-label={labels.value}
       value={values[0] ?? ''}
       onValueChange={(value) => onChange([value])}
@@ -194,14 +206,28 @@ function CheckboxValue({ values, onChange, labels }: ValueEditorProps) {
   )
 }
 
+function RelationValue({ values, onChange, column }: ValueEditorProps) {
+  return <RelationCellEditor
+    column={column} rowId="" value={values} multiple inline
+    onCommit={value => onChange(Array.isArray(value) ? value : [])} />
+}
+
 const VALUE_EDITORS = {
   text: SingleTextValue,
   number: NumericValue,
   select: SelectValue,
+  relation: RelationValue,
   date: DateValue,
   dateRange: DateRangeValue,
   checkbox: CheckboxValue,
+  // Condição sem valor ("Não vazio"): só coluna + condição.
+  none: () => null,
 } satisfies Record<FilterValueInput, ComponentType<ValueEditorProps>>
+
+export function FilterValueEditor({ input, ...props }: ValueEditorProps & { input: FilterValueInput }) {
+  const Editor = VALUE_EDITORS[input]
+  return <Editor {...props} />
+}
 
 export interface FilterPopoverProps {
   columns: HeaderCol[]
@@ -225,10 +251,10 @@ export function FilterPopover({
 }: FilterPopoverProps) {
   const [open, setOpen] = useState(false)
   const filterableColumns = useMemo(
-    () => columns.filter((column) => columnTypes[column.id] !== 'flow'),
+    () => columns.filter(column => mappedFilters[columnTypes[column.id]]?.conditions.length),
     [columns, columnTypes],
   )
-  const [columnId, setColumnId] = useState(() => columns.find((column) => columnTypes[column.id] !== 'flow')?.id ?? '')
+  const [columnId, setColumnId] = useState(() => filterableColumns[0]?.id ?? '')
   const selectedColumn = filterableColumns.find((column) => column.id === columnId) ?? filterableColumns[0]
   const selectedType = selectedColumn ? columnTypes[selectedColumn.id] : undefined
   const defaultCondition = selectedType ? mappedFilters[selectedType].defaultCondition : 'equals'
@@ -260,7 +286,6 @@ export function FilterPopover({
     ? mappedFilters[selectedType].conditions.find((candidate) => candidate.id === condition) ??
       mappedFilters[selectedType].conditions[0]
     : undefined
-  const ValueEditor = definition ? VALUE_EDITORS[definition.input] : null
   const canAdd = Boolean(selectedColumn && definition?.accepts(values))
 
   const columnOptions = useMemo(
@@ -311,28 +336,25 @@ export function FilterPopover({
       align="start"
       className="w-[min(36rem,calc(100vw-2rem))] p-3"
       trigger={
-        <Button
-          variant="outlined"
-          color="from-theme"
+        <SelectTrigger
           disabled={disabled || filterableColumns.length === 0}
           aria-expanded={open}
-          className="h-8 gap-1.5 px-2 font-normal"
+          className="w-auto"
         >
-          <Icon icon="cuida:filter-outline" fontSize={17} />
-          {labels.trigger}
+          <Icon icon="cuida:filter-outline" aria-hidden="true" fontSize={16} className="shrink-0" />
+          <span>{labels.trigger}</span>
           {filterCount > 0 ? (
-            <span className="rounded-full bg-p-purple-500/15 px-1.5 text-xs font-semibold text-p-purple">
+            <span className="rounded-full bg-primary-500/15 px-1.5 text-xs font-semibold text-primary-ink">
               {filterCount}
             </span>
           ) : null}
-          <Icon icon="lucide:chevron-down" fontSize={14} className="opacity-60" />
-        </Button>
+        </SelectTrigger>
       }
     >
       <p className="mb-2 text-sm font-semibold">{labels.where}</p>
       <div className="grid min-w-0 grid-cols-2 gap-2">
         <div className="min-w-0">
-          <Select
+          <SelectInput
             aria-label={labels.column}
             value={selectedColumn?.id ?? ''}
             onValueChange={resetForColumn}
@@ -341,7 +363,7 @@ export function FilterPopover({
           />
         </div>
         <div className="min-w-0">
-          <Select
+          <SelectInput
             aria-label={labels.condition}
             value={definition?.id ?? ''}
             onValueChange={resetForCondition}
@@ -349,9 +371,11 @@ export function FilterPopover({
             className="min-w-0"
           />
         </div>
-        {selectedColumn && ValueEditor ? (
+        {selectedColumn && definition && definition.input !== 'none' ? (
           <div className="col-span-2 min-w-0">
-            <ValueEditor
+            <FilterValueEditor
+              key={selectedColumn.id}
+              input={definition.input}
               values={values}
               onChange={setValues}
               column={selectedColumn}
@@ -369,7 +393,7 @@ export function FilterPopover({
         >
           {labels.clear ?? 'Limpar filtros'}
         </Button>
-        <Button variant="filled" color="purple" disabled={!canAdd} onClick={handleAdd}>
+        <Button variant="filled" color="primary" disabled={!canAdd} onClick={handleAdd}>
           {labels.add}
         </Button>
       </div>

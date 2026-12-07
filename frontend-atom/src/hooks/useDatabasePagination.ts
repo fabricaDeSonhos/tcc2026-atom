@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import { replaceEqualDeep, useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import type { CellChange, DatabasePagination, DatabaseRowMove, DataViewType, HeaderCol, RowData, ViewFiltersV2 } from 'cubs-database'
-import { isRealtimeCellValue, type DatabaseRealtimeEvent } from '@/lib/databaseRealtime'
+import { isRealtimeCellValue, rowOrderCellEvent, type DatabaseRealtimeEvent } from '@/lib/databaseRealtime'
 import { parseRows, TITLE_COLUMN_ID } from '@/lib/databaseParser'
 import { databaseService } from '@/services/DatabaseService'
 import { PageRealtimeChannel, type PageStructureEvent } from '@/services/PageRealtimeChannel'
@@ -24,16 +24,23 @@ export interface DatabaseProjectionBridge {
   onAccessDenied(): void
   onRowOrder(payload: RowOrderUpdatedPayload): void
   onLocalMutation(changes: CellChange[], move?: DatabaseRowMove): LocalDatabaseMutation
-  onCreatedRow(row: RowData): void
+  onCreatedRow(row: RowData, parentId?: string): void
+  onDeletedRows(rowIds: readonly string[]): void
   orderRevision: number
 }
 interface PaginationOptions {
   pageId: string; viewId: string; view?: DataViewType; columns?: HeaderCol[]
   filters: ViewFiltersV2; enabled: boolean; onRows(rows: RowData[]): void
+  /**
+   * Relê os metadados da view (tipo, filtros, colunas). Chamado quando o backend
+   * responde VIEW_CHANGED: a configuração local ficou atrás da salva e repetir a
+   * mesma consulta nunca passaria — antes, só um F5 tirava a view do erro.
+   */
+  onReloadMetadata?(): void
 }
-interface FetchParam extends PageViewQueryRequest { replaceId?: number; recovery?: boolean }
+interface FetchParam extends PageViewQueryRequest { replaceId?: number; recovery?: boolean; background?: boolean; attempt?: number }
 interface FetchEnvelope { projection: PageViewQueryProjection; param: FetchParam; generation: number; identity: string }
-interface CreatedRow { row: RowData; scope: PageViewQueryScope; wasPinned: boolean; released?: boolean }
+interface CreatedRow { row: RowData; scope: PageViewQueryScope; wasPinned: boolean; released?: boolean; remote?: boolean }
 interface Failure { param: FetchParam; error: unknown }
 interface CacheState {
   projection: PageViewQueryProjection | null; windows: CachedDatabaseWindow[]
@@ -44,6 +51,8 @@ interface CacheState {
 }
 const EMPTY_CACHE: CacheState = { projection: null, windows: [], gaps: {}, created: {}, failures: {}, deletedRowIds: [], navigation: {} }
 const ROOT: PageViewQueryScope = { type: 'root' }
+/** Views cujo `groupBy` é aplicado no servidor (árvore de grupos + streams por grupo). */
+const isGroupedView = (kind: string | undefined) => kind === 'table' || kind === 'grid'
 interface Session {
   identity: string; owner: string; cache: CacheState; generation: number; denied: boolean
   queue: FetchParam[]; active: FetchParam | null; next: FetchParam | undefined; running: boolean
@@ -53,13 +62,29 @@ interface Session {
   clocks: Map<string, string>; interactions: number; dirty: boolean; timer?: ReturnType<typeof setTimeout>
   revokedBranches: Set<string>
   mutations: Map<string, number>; mutationRevision: number; pendingWrites: number
+  notifiedOrderRevision?: number
+  /** Novas tentativas da carga inicial após 409 (ver CONFLICT_RETRIES). */
+  initialConflicts: number
 }
-const newSession = (identity: string, owner: string): Session => ({ identity, owner, cache: EMPTY_CACHE, generation: 0, denied: false, queue: [], active: null, activeGeneration: -1, next: undefined, running: false, consumed: null, completed: new Map(), pins: new Map(), viewports: new Map(), averageHeight: new Map(), clocks: new Map(), interactions: 0, dirty: false, revokedBranches: new Set(), mutations: new Map(), mutationRevision: 0, pendingWrites: 0 })
-const hasCalculatedColumns = (columns?: HeaderCol[]) => columns?.some((column) => column.type === 'formula' || column.type === 'extract_as')
+const newSession = (identity: string, owner: string): Session => ({ identity, owner, cache: EMPTY_CACHE, generation: 0, denied: false, queue: [], active: null, activeGeneration: -1, next: undefined, running: false, consumed: null, completed: new Map(), pins: new Map(), viewports: new Map(), averageHeight: new Map(), clocks: new Map(), interactions: 0, dirty: false, revokedBranches: new Set(), mutations: new Map(), mutationRevision: 0, pendingWrites: 0, initialConflicts: 0 })
+const isCalculatedColumn = (column: HeaderCol) => column.type === 'formula' || column.type === 'extract_as'
+const hasCalculatedColumns = (columns?: HeaderCol[]) => columns?.some(isCalculatedColumn)
 const requestKey = (param: FetchParam) => JSON.stringify(param)
+/**
+ * 409 da consulta é transitório (a view/seleção mudou entre a leitura e a
+ * consulta). Algumas tentativas com espera crescente dão tempo para a escrita
+ * pendente ou a releitura de metadados chegar; só depois a falha vira erro.
+ */
+const CONFLICT_RETRIES = 3
+const conflictDelay = (attempt: number, code?: string) =>
+  code === 'VIEW_CHANGED' ? 400 * attempt : attempt === 1 ? 0 : 250 * 2 ** (attempt - 1)
+const errorInfo = (error: unknown) => error as { status?: number; code?: string } | null
 const streamKey = (param: FetchParam) => pageViewScopeKey(param.scope ?? ROOT)
+const sameItems = <T,>(previous: readonly T[], next: readonly T[]) =>
+  previous.length === next.length && previous.every((item, index) => item === next[index])
 const affectsMembership = (options: PaginationOptions, projection: PageViewQueryProjection | null, columnId: string) =>
   options.filters.clauses.some(clause => clause.columnId === columnId) ||
+  options.columns?.some(column => isCalculatedColumn(column) && options.filters.clauses.some(clause => clause.columnId === column.id)) ||
   (options.view?.view !== 'board' && options.filters.groupBy.includes(columnId)) ||
   columnId === options.view?.board?.selectColumnId || columnId === projection?.selectColumnId ||
   columnId === options.view?.dateColumnId || columnId === projection?.dateColumnId ||
@@ -69,21 +94,18 @@ const affectsMembership = (options: PaginationOptions, projection: PageViewQuery
 /** One transport, bounded view-wide cache, and independently scrollable streams. */
 export function useDatabasePagination(options: PaginationOptions): { pagination: DatabasePagination; bridge: DatabaseProjectionBridge; loadRelationOptions: typeof databaseService.listRelationOptions; error: unknown } {
   const client = useQueryClient()
-  const owner = JSON.stringify([options.pageId, options.viewId, options.view?.view])
-  const [requestedScope, updateScope] = useState<{ owner: string; scope: PageViewQueryScope }>({ owner, scope: ROOT })
-  const calendarDateColumn = options.view?.view === 'calendar'
-    ? options.view.dateColumnId === undefined
-      ? options.columns?.find((column) => column.type === 'date')
-      : options.columns?.find((column) => column.id === options.view?.dateColumnId && column.type === 'date')
+  const kind = options.view?.view
+  const usesCalendarScope = kind === 'calendar' || kind === 'timeline'
+  const dateColumn = usesCalendarScope
+    ? options.columns?.find((column) => column.type === 'date' && (options.view?.dateColumnId === undefined || column.id === options.view.dateColumnId))
     : undefined
-  // Calendar's period belongs to that view. Changing views starts at root on
-  // the very first request, before cleanup effects from the previous owner.
-  // An unconfigured Calendar remains on root: its empty/configuration state is
-  // valid UI and must not issue invalid day/range queries to the API.
-  const scope = ((options.view?.view === 'calendar' && calendarDateColumn) || options.view?.view === 'heatmap') && requestedScope.owner === owner
+  const owner = JSON.stringify([options.pageId, options.viewId, kind, kind === 'timeline' ? dateColumn?.id : undefined])
+  const [requestedScope, updateScope] = useState<{ owner: string; scope: PageViewQueryScope }>({ owner, scope: ROOT })
+  // Start each view at root so the API can resolve its configuration and initial period.
+  const scope = (dateColumn || kind === 'heatmap') && requestedScope.owner === owner
     ? requestedScope.scope
     : ROOT
-  const enabled = options.enabled && Boolean(options.viewId) && options.view?.view !== 'form' && options.view?.view !== 'timeline'
+  const enabled = options.enabled && Boolean(options.viewId) && kind !== 'form'
   // Display preferences and filter ACK timestamps don't change SQL membership.
   // Every HTTP request still carries the full filter document.
   const identity = JSON.stringify([owner, enabled, options.filters.clauses, options.view?.view === 'board' ? [] : options.filters.groupBy, options.view?.board?.selectColumnId, options.view?.dateColumnId, options.view?.heatmap, scope])
@@ -121,7 +143,13 @@ export function useDatabasePagination(options: PaginationOptions): { pagination:
   const commit = useCallback((current: Session, next: CacheState) => {
     if (current !== sessionRef.current || current.denied) return
     // Scroll callbacks may run before React's next render. Publish atomically.
-    current.cache = next; renderCache(next)
+    const { windows, created, ...metadata } = next
+    const previous = current.cache
+    const sharedMetadata = replaceEqualDeep(previous, { ...metadata, windows: previous.windows, created: previous.created })
+    const sharedWindows = sameItems(previous.windows, windows) ? previous.windows : windows
+    if (sharedMetadata === previous && sharedWindows === previous.windows && created === previous.created) return
+    current.cache = { ...sharedMetadata, windows: sharedWindows, created }
+    renderCache(current.cache)
   }, [])
   const loadRelationOptions = useCallback<typeof databaseService.listRelationOptions>(async (databaseId, input) => {
     const generation = session.generation
@@ -151,9 +179,11 @@ export function useDatabasePagination(options: PaginationOptions): { pagination:
     queryKey: key, initialPageParam: initialParam,
     queryFn: async ({ pageParam, signal }): Promise<FetchEnvelope> => {
       const atStart = session.generation
-      const { replaceId: _replaceId, recovery: _recovery, ...input } = pageParam
+      const { replaceId: _replaceId, recovery: _recovery, background: _background, attempt: _attempt, ...input } = pageParam
       const view = optionsRef.current.view?.view
-      const includeRowIds = input.includeRowIds ?? (hasCalculatedColumns(optionsRef.current.columns) ? Object.keys(session.cache.created).slice(0, 50) : [])
+      const includeRowIds = input.includeRowIds ?? (hasCalculatedColumns(optionsRef.current.columns) ? Object.values(session.cache.created)
+        .filter((entry) => entry.scope.type !== 'graph' || entry.scope.parentId === (input.scope?.type === 'graph' ? input.scope.parentId : options.pageId))
+        .slice(0, 50).map((entry) => entry.row.id) : [])
       const projection = await databaseService.queryView(options.pageId, options.viewId, {
         ...input,
         ...(includeRowIds.length ? { includeRowIds } : {}),
@@ -165,7 +195,8 @@ export function useDatabasePagination(options: PaginationOptions): { pagination:
     },
     getNextPageParam: () => session.next, getPreviousPageParam: () => undefined,
     maxPages: 1, // Transport never becomes a second unbounded row cache.
-    enabled: enabled && !session.denied, retry: false, staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false,
+    enabled: enabled && !session.denied, retry: false, networkMode: 'always',
+    staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false,
   })
   const queryRef = useRef(query); queryRef.current = query
   const deny = useCallback(() => {
@@ -195,10 +226,20 @@ export function useDatabasePagination(options: PaginationOptions): { pagination:
     void queryRef.current.fetchNextPage({ cancelRefetch: false }).then((result) => {
       if (current !== sessionRef.current || current.denied) return
       if (result.error) {
-        const status = (result.error as { status?: number }).status
+        const { status, code } = errorInfo(result.error) ?? {}
+        const attempt = (param.attempt ?? 0) + 1
         if (status === 403) deny()
-        else if (status === 409 && !param.recovery) current.queue.unshift({ scope: param.scope, anchorId: current.cache.windows.find((window) => window.id === param.replaceId)?.rows[0]?.id, replaceId: param.replaceId, limit: 50, recovery: true })
-        else fail(current, param, result.error)
+        else if (status === 409 && attempt <= CONFLICT_RETRIES) {
+          if (code === 'VIEW_CHANGED') optionsRef.current.onReloadMetadata?.()
+          const recovery: FetchParam = { ...param, cursor: undefined, anchorId: current.cache.windows.find((window) => window.id === param.replaceId)?.rows[0]?.id, limit: 50, recovery: true, attempt }
+          const delay = conflictDelay(attempt, code)
+          if (!delay) current.queue.unshift(recovery)
+          else setTimeout(() => {
+            if (current !== sessionRef.current || current.denied) return
+            current.queue.unshift(recovery); pumpRef.current()
+          }, delay)
+        }
+        else if (!param.background || !current.cache.projection) fail(current, param, result.error)
       } else applyRef.current(result.data?.pages.at(-1))
     }).finally(() => {
       if (current !== sessionRef.current || current.denied) return
@@ -214,12 +255,26 @@ export function useDatabasePagination(options: PaginationOptions): { pagination:
     const windows = current.cache.windows
     if (!windows.length) {
       if (current.cache.failures[pageViewScopeKey(scopeRef.current)]) return
-      if (queryRef.current.data) enqueue(initialRef.current)
+      if (queryRef.current.data) enqueue({ ...initialRef.current, background: true })
       else void queryRef.current.refetch()
       return
     }
-    if (optionsRef.current.view?.view === 'table' && optionsRef.current.filters.groupBy.length) enqueue({ scope: ROOT, metadataOnly: true })
-    for (const window of windows) enqueue({ scope: window.scope, anchorId: window.rows[0]?.id, replaceId: window.id, limit: Math.max(1, window.rows.length) })
+    const initialTimelineWindow = windows[0]
+    if (optionsRef.current.view?.view === 'timeline' && scopeRef.current.type === 'root'
+      && windows.length === 1 && initialTimelineWindow.total === 0 && !initialTimelineWindow.rows.length) {
+      // The first dated page may belong to a different month than the empty default.
+      enqueue({ scope: ROOT, replaceId: initialTimelineWindow.id, limit: 50, background: true })
+      return
+    }
+    if (isGroupedView(optionsRef.current.view?.view) && optionsRef.current.filters.groupBy.length) enqueue({ scope: ROOT, metadataOnly: true, background: true })
+    for (const window of windows) {
+      // An anchor creates a previous cursor. Refresh the first batch from the
+      // beginning so adding a page cannot turn it into a backwards scroll target.
+      const anchorId = window.previousCursor ? window.rows[0]?.id : undefined
+      const completeWindow = !window.previousCursor && !window.nextCursor
+      const limit = completeWindow ? 50 : Math.max(1, Math.min(50, window.rows.length))
+      enqueue({ scope: window.scope, anchorId, replaceId: window.id, limit, background: true })
+    }
   }
   const invalidate = useCallback(() => {
     const current = sessionRef.current
@@ -238,7 +293,12 @@ export function useDatabasePagination(options: PaginationOptions): { pagination:
     const current = sessionRef.current
     if (!response || current.denied || response === current.consumed || response.identity !== current.identity) return
     current.consumed = response
-    if (response.generation !== current.generation || current.pendingWrites) { current.dirty = true; return }
+    if (response.generation !== current.generation || current.pendingWrites) {
+      const ids = response.param.metadataOnly ? response.param.includeRowIds?.filter((id) => current.cache.created[id]) : undefined
+      if (ids?.length) enqueue({ ...response.param, includeRowIds: ids })
+      else current.dirty = true
+      return
+    }
     const { projection, param } = response, before = current.cache
     if (param.scope?.type === 'graph' && current.revokedBranches.has(param.scope.parentId)) return
     const previous = new Map(before.windows.flatMap((window) => window.rows.map((row) => [row.id, row] as const)))
@@ -246,11 +306,16 @@ export function useDatabasePagination(options: PaginationOptions): { pagination:
     const created = { ...before.created }
     const unavailable = new Set(projection.includedRows === undefined ? [] : (param.includeRowIds ?? []).filter((id) => !projection.includedRows!.some((row) => row.page_id === id)))
     for (const id of unavailable) delete created[id]
-    const authoritative = (row: RowData) => {
+    const authoritative = (row: RowData, scope?: PageViewQueryScope) => {
       const entry = created[row.id]
       if (!entry) return row
       const merged = { ...entry.row, ...row, cells: { ...entry.row.cells, ...row.cells } }
-      created[row.id] = { ...entry, row: merged }
+      const selectId = projection.selectColumnId ?? before.projection?.selectColumnId
+      const value = selectId ? merged.cells[selectId]?.value : undefined
+      const rowScope = scope ?? (entry.scope.type === 'board' && selectId
+        ? { type: 'board' as const, optionId: typeof value === 'string' ? value : '__unassigned__' }
+        : entry.scope)
+      created[row.id] = { ...entry, row: merged, scope: rowScope }
       return merged
     }
     for (const row of parseRows(projection.includedRows ?? [])) authoritative(row)
@@ -262,7 +327,7 @@ export function useDatabasePagination(options: PaginationOptions): { pagination:
           delete created[row.id]
           return row
         }
-        return entry ? authoritative(row) : row
+        return entry ? authoritative(row, window.scope) : row
       })
       const incoming: CachedDatabaseWindow = { ...window, rows, id: param.replaceId ?? ++nextId.current }
       windows = mergeDatabaseWindow(windows, incoming, param.direction ?? 'next', param.replaceId)
@@ -333,15 +398,31 @@ export function useDatabasePagination(options: PaginationOptions): { pagination:
   }, [query.data, query.isFetching, session])
   useEffect(() => {
     if (!query.error || query.data || session.denied || session.active) return
-    if ((query.error as { status?: number }).status === 403) deny()
+    const { status, code } = errorInfo(query.error) ?? {}
+    if (status === 403) deny()
+    else if (status === 409 && session.initialConflicts < CONFLICT_RETRIES) {
+      // A carga inicial também é transitória em 409 (ex.: o tipo da view acabou
+      // de mudar). Sem isto o primeiro conflito já virava erro permanente.
+      const attempt = ++session.initialConflicts
+      if (code === 'VIEW_CHANGED') optionsRef.current.onReloadMetadata?.()
+      setTimeout(() => {
+        if (session !== sessionRef.current || session.denied || queryRef.current.data) return
+        void queryRef.current.refetch()
+      }, Math.max(150, conflictDelay(attempt, code)))
+    }
     else if (!session.cache.failures[pageViewScopeKey(scope)]) fail(session, initialRef.current, query.error)
   }, [query.error, query.data, session, scope, deny, fail])
+  const visibleCreated = useMemo(() => Object.values(cache.created).filter(({ row, remote, scope }) =>
+    !remote || (scope.type === 'graph' && scope.parentId !== options.pageId) ||
+    cache.windows.some((window) => window.rows.some((item) => item.id === row.id)) ||
+    applyViewFilters([row], options.columns ?? [], options.filters.clauses).length > 0),
+  [cache.created, cache.windows, options.columns, options.filters.clauses, options.pageId])
   const rows = useMemo(() => {
     const unique = new Map<string, RowData>()
     for (const window of cache.windows) for (const row of window.rows) unique.set(row.id, row)
-    for (const entry of Object.values(cache.created)) unique.set(entry.row.id, entry.row)
+    for (const entry of visibleCreated) unique.set(entry.row.id, entry.row)
     return [...unique.values()]
-  }, [cache.windows, cache.created])
+  }, [cache.windows, visibleCreated])
   useEffect(() => { optionsRef.current.onRows(rows) }, [rows])
   const applyChanges = useCallback((current: Session, changes: CellChange[], move?: DatabaseRowMove) => {
     const before = current.cache
@@ -402,16 +483,28 @@ export function useDatabasePagination(options: PaginationOptions): { pagination:
     }
     return { commit: (confirmed, orderRevision) => finish(confirmed, false, orderRevision), rollback: () => finish(undefined, true) }
   }, [applyChanges, commit, invalidate])
-  const refreshCreatedRows = useCallback(() => {
-    if (!hasCalculatedColumns(optionsRef.current.columns)) return
-    const ids = Object.keys(sessionRef.current.cache.created)
+  const refreshCreatedRows = useCallback((target = scopeRef.current, ids?: string[]) => {
+    if (!ids && !hasCalculatedColumns(optionsRef.current.columns)) return
+    const rowIds = ids ?? Object.values(sessionRef.current.cache.created).filter((entry) =>
+      entry.scope.type !== 'graph' || entry.scope.parentId === optionsRef.current.pageId).map((entry) => entry.row.id)
     // Hydrate cells without waiting for the editor to blur or moving its window.
-    for (let offset = 0; offset < ids.length; offset += 50) enqueue({ scope: scopeRef.current, metadataOnly: true, includeRowIds: ids.slice(offset, offset + 50) })
+    for (let offset = 0; offset < rowIds.length; offset += 50) enqueue({ scope: target, metadataOnly: true, includeRowIds: rowIds.slice(offset, offset + 50), background: true })
   }, [enqueue])
   const resync = useCallback(() => { invalidate(); refreshCreatedRows() }, [invalidate, refreshCreatedRows])
-  const onCreatedRow = useCallback((row: RowData) => {
+  const publishCreatedRow = useCallback((row: RowData, parentPageId?: string, remote = false) => {
     const current = sessionRef.current
     if (current.denied || !enabledRef.current) return
+    const opts = optionsRef.current
+    const kind = opts.view?.view
+    const parentId = parentPageId ?? opts.pageId
+    if (current.revokedBranches.has(parentId)) return
+    if (parentId !== opts.pageId && (kind !== 'graph' || (!current.cache.navigation[parentId] &&
+      !current.cache.windows.some((window) => (window.scope.type === 'graph' && window.scope.parentId === parentId) ||
+        window.rows.some((row) => row.id === parentId))))) return
+    if (kind === 'calendar' || kind === 'timeline' || kind === 'heatmap' || (isGroupedView(kind) && opts.filters.groupBy.length)) {
+      invalidate()
+      return
+    }
     const previousCreated = current.cache.created[row.id]
     const previousRow = previousCreated?.row
       ?? current.cache.windows.flatMap((window) => window.rows).find((candidate) => candidate.id === row.id)
@@ -419,16 +512,21 @@ export function useDatabasePagination(options: PaginationOptions): { pagination:
     // somente o id. Ele nunca pode empobrecer a versão que já recebeu título,
     // lane ou células por uma resposta HTTP/mutação local mais completa.
     if (previousRow && !previousCreated) return
-    if (previousRow && Object.keys(row.cells).every(key => key in previousRow.cells)) return
+    const localConfirmation = previousCreated?.remote && !remote
+    if (previousRow && !localConfirmation && Object.keys(row.cells).every(key => key in previousRow.cells)) return
     const mergedRow = previousRow
       ? { ...row, ...previousRow, cells: { ...row.cells, ...previousRow.cells } }
       : row
     const selectId = current.cache.projection?.selectColumnId ?? optionsRef.current.view?.board?.selectColumnId ?? optionsRef.current.columns?.find((column) => column.type === 'select')?.id
     const value = selectId ? mergedRow.cells[selectId]?.value : null
-    const createdScope: PageViewQueryScope = optionsRef.current.view?.view === 'board' ? { type: 'board', optionId: typeof value === 'string' ? value : '__unassigned__' } : scopeRef.current
-    commit(current, { ...current.cache, created: { ...current.cache.created, [row.id]: { row: mergedRow, scope: createdScope, wasPinned: previousCreated?.wasPinned ?? Boolean(current.pins.get(row.id)) } } })
-    if (!previousCreated) refreshCreatedRows()
-  }, [commit, refreshCreatedRows])
+    const createdScope: PageViewQueryScope = kind === 'board'
+      ? { type: 'board', optionId: typeof value === 'string' ? value : '__unassigned__' }
+      : kind === 'graph' ? { type: 'graph', parentId } : ROOT
+    commit(current, { ...current.cache, created: { ...current.cache.created, [row.id]: { row: mergedRow, scope: createdScope, remote: (previousCreated?.remote ?? true) && remote, wasPinned: previousCreated?.wasPinned ?? Boolean(current.pins.get(row.id)) } } })
+    if (!previousCreated && ((remote && opts.columns) || hasCalculatedColumns(opts.columns))) {
+      refreshCreatedRows(createdScope.type === 'graph' ? createdScope : ROOT, [row.id])
+    }
+  }, [commit, invalidate, refreshCreatedRows])
   const accepts = useCallback((pageId: string, entity: string, updatedAt: string) => {
     const current = sessionRef.current
     const belongs = pageId === optionsRef.current.pageId || current.cache.windows.some((window) => window.scope.type === 'graph' && window.scope.parentId === pageId)
@@ -449,13 +547,13 @@ export function useDatabasePagination(options: PaginationOptions): { pagination:
     }
     return true
   }, [])
-  const onEvent = useCallback((event: DatabaseRealtimeEvent) => {
+  const applyEvent = useCallback((event: DatabaseRealtimeEvent) => {
     const entity = event.type === 'cell-updated' ? `cell:${event.payload.rowId}:${event.payload.columnId}` : event.type === 'row-updated' ? `cell:${event.payload.rowId}:${TITLE_COLUMN_ID}` : event.type === 'view-updated' ? 'view' : `column:${event.payload.columnId}`
-    if (!accepts(event.payload.pageId, entity, event.payload.updatedAt)) return
+    if (!accepts(event.payload.pageId, entity, event.payload.updatedAt)) return false
     // A coluna recém-criada ainda não possui células: o header é mesclado em
     // usePageDatabase e a projeção das rows permanece exatamente a mesma.
-    if (event.type === 'column-created') return
-    if (event.type !== 'cell-updated' && event.type !== 'row-updated') { invalidate(); return }
+    if (event.type === 'column-created') return false
+    if (event.type !== 'cell-updated' && event.type !== 'row-updated') return true
     const current = sessionRef.current, columnId = event.type === 'row-updated' ? TITLE_COLUMN_ID : event.payload.columnId
     const value = event.type === 'row-updated' ? event.payload.title : event.payload.value
     if (event.type === 'cell-updated') {
@@ -463,47 +561,73 @@ export function useDatabasePagination(options: PaginationOptions): { pagination:
       if (
         !isRealtimeCellValue(value, event.payload.columnType) ||
         (column?.type !== undefined && column.type !== event.payload.columnType)
-      ) {
-        invalidate()
-        return
-      }
+      ) return true
     }
-    const loaded = current.cache.windows.some((window) => window.rows.some((row) => row.id === event.payload.rowId)) || Boolean(current.cache.created[event.payload.rowId])
+    const loaded = current.cache.created[event.payload.rowId]?.row ?? current.cache.windows
+      .find((window) => window.rows.some((row) => row.id === event.payload.rowId))?.rows.find((row) => row.id === event.payload.rowId)
     if (event.type === 'row-updated' && current.cache.navigation[event.payload.rowId]) commit(current, { ...current.cache, navigation: { ...current.cache.navigation, [event.payload.rowId]: { ...current.cache.navigation[event.payload.rowId], title: event.payload.title ?? '' } } })
-    if (loaded && !current.mutations.has(`${event.payload.rowId}:${columnId}`)) applyChanges(current, [{ rowId: event.payload.rowId, columnId, value, previousValue: undefined }])
+    const changes = [{ rowId: event.payload.rowId, columnId, value, previousValue: undefined }]
+    if (loaded && !current.mutations.has(`${event.payload.rowId}:${columnId}`) && patchRowCells(loaded, changes) !== loaded) applyChanges(current, changes)
     const opts = optionsRef.current
     const depends = affectsMembership(opts, current.cache.projection, columnId)
-    if (depends || (loaded && queryRef.current.isFetching)) invalidate()
-  }, [accepts, applyChanges, commit, invalidate])
+    return depends || Boolean(loaded && queryRef.current.isFetching)
+  }, [accepts, applyChanges, commit])
+  const onEvent = useCallback((event: DatabaseRealtimeEvent) => {
+    if (applyEvent(event)) invalidate()
+  }, [applyEvent, invalidate])
+  const onDeletedRows = useCallback((rowIds: readonly string[]) => {
+    if (!rowIds.length) return
+    const current = sessionRef.current
+    const previouslyDeleted = new Set(current.cache.deletedRowIds)
+    const removed = new Set(rowIds.filter(id => !previouslyDeleted.has(id)))
+    if (!removed.size) return
+    const created = { ...current.cache.created }
+    const navigation = { ...current.cache.navigation }
+    let grew = true
+    while (grew) {
+      grew = false
+      for (const node of Object.values(navigation)) if (removed.has(node.parentId) && !removed.has(node.id)) { removed.add(node.id); grew = true }
+      for (const window of current.cache.windows) if (window.scope.type === 'graph' && removed.has(window.scope.parentId)) for (const row of window.rows) if (!removed.has(row.id)) { removed.add(row.id); grew = true }
+      for (const entry of Object.values(created)) if (entry.scope.type === 'graph' && removed.has(entry.scope.parentId) && !removed.has(entry.row.id)) { removed.add(entry.row.id); grew = true }
+    }
+    for (const id of removed) { delete navigation[id]; delete created[id] }
+    commit(current, {
+      ...current.cache, created, navigation,
+      deletedRowIds: [...current.cache.deletedRowIds.filter(id => !removed.has(id)), ...removed].slice(-Math.max(256, removed.size)),
+      windows: current.cache.windows.filter(window => window.scope.type !== 'graph' || !removed.has(window.scope.parentId))
+        .map(window => ({ ...window, rows: window.rows.filter(row => !removed.has(row.id)) })),
+    })
+    invalidate()
+  }, [commit, invalidate])
   const onStructure = useCallback((event: PageStructureEvent) => {
     const entity = event.type === 'column-deleted' ? `column:${event.payload.columnId}` : `row:${event.payload.rowId}`
     if (!accepts(event.payload.pageId, entity, event.payload.updatedAt)) return
-    const current = sessionRef.current
     if (event.type === 'row-created') {
       // A criação já é um fato completo para a projeção local: a página existe,
       // mas ainda não possui células. Materializá-la aqui evita invalidar e
       // reler todas as janelas carregadas apenas para descobrir esse mesmo id.
       // A resposta HTTP passa pelo mesmo merge e pode enriquecer a linha depois.
-      onCreatedRow({ id: event.payload.rowId, cells: {} })
+      publishCreatedRow({ id: event.payload.rowId, cells: {} }, event.payload.pageId, true)
       return
     }
     if (event.type === 'row-deleted') {
-      const created = { ...current.cache.created }; delete created[event.payload.rowId]
-      const navigation = { ...current.cache.navigation }
-      const removed = new Set([event.payload.rowId])
-      let grew = true
-      while (grew) {
-        grew = false
-        for (const node of Object.values(navigation)) if (removed.has(node.parentId) && !removed.has(node.id)) { removed.add(node.id); grew = true }
-        for (const window of current.cache.windows) if (window.scope.type === 'graph' && removed.has(window.scope.parentId)) for (const row of window.rows) if (!removed.has(row.id)) { removed.add(row.id); grew = true }
-      }
-      for (const id of removed) delete navigation[id]
-      commit(current, { ...current.cache, created, navigation, deletedRowIds: [...current.cache.deletedRowIds.filter((id) => id !== event.payload.rowId), event.payload.rowId].slice(-256), windows: current.cache.windows.filter((window) => window.scope.type !== 'graph' || !removed.has(window.scope.parentId)).map((window) => ({ ...window, rows: window.rows.filter((row) => !removed.has(row.id)) })) })
+      onDeletedRows([event.payload.rowId])
+      return
     }
     invalidate()
-  }, [accepts, commit, invalidate, onCreatedRow])
-  const onRowOrder = useCallback((payload: RowOrderUpdatedPayload) => { if (payload.viewId === optionsRef.current.viewId && accepts(payload.pageId, `order:${payload.viewId}`, payload.updatedAt)) invalidate() }, [accepts, invalidate])
-  const bridge = useMemo<DatabaseProjectionBridge>(() => ({ orderRevision: cache.projection?.orderRevision ?? 0, onLocalMutation, onCreatedRow, onEvent, onStructure, onRowOrder, onResync: resync, onAccessDenied: deny }), [cache.projection?.orderRevision, onLocalMutation, onCreatedRow, onEvent, onStructure, onRowOrder, resync, deny])
+  }, [accepts, invalidate, onDeletedRows, publishCreatedRow])
+  const onRowOrder = useCallback((payload: RowOrderUpdatedPayload) => {
+    const options = optionsRef.current, current = sessionRef.current
+    if (current.denied || !enabledRef.current || current.revokedBranches.has(payload.pageId)) return
+    const root = payload.pageId === options.pageId
+    const sameView = root && payload.viewId === options.viewId
+    const orderChanged = sameView && payload.orderRevision > Math.max(current.notifiedOrderRevision ?? 0, current.cache.projection?.orderRevision ?? 0)
+    if (orderChanged) current.notifiedOrderRevision = payload.orderRevision
+    const cellEvent = rowOrderCellEvent(payload)
+    const cellNeedsRefresh = cellEvent ? applyEvent(cellEvent) : false
+    if (orderChanged || (!sameView && cellEvent && (cellNeedsRefresh || (root && hasCalculatedColumns(options.columns))))) invalidate()
+  }, [applyEvent, invalidate])
+  const bridge = useMemo<DatabaseProjectionBridge>(() => ({ orderRevision: cache.projection?.orderRevision ?? 0, onLocalMutation, onCreatedRow: publishCreatedRow, onDeletedRows, onEvent, onStructure, onRowOrder, onResync: resync, onAccessDenied: deny }), [cache.projection?.orderRevision, onLocalMutation, publishCreatedRow, onDeletedRows, onEvent, onStructure, onRowOrder, resync, deny])
   const bridgeRef = useRef(bridge); bridgeRef.current = bridge
   const branchIds = [...new Set(cache.windows.flatMap((window) => window.scope.type === 'graph' && window.scope.parentId !== options.pageId ? [window.scope.parentId] : []))].sort().join(',')
   const branchChannels = useRef(new Map<string, PageRealtimeChannel>())
@@ -519,24 +643,27 @@ export function useDatabasePagination(options: PaginationOptions): { pagination:
       if (branchChannels.current.has(parentId)) continue
       const channel = new PageRealtimeChannel(socket, parentId, {
         onEvent: (event) => { if (session === sessionRef.current) bridgeRef.current.onEvent(event) },
+        onRowOrder: (payload) => { if (session === sessionRef.current) bridgeRef.current.onRowOrder(payload) },
         onStructureChanged: (event) => { if (session === sessionRef.current) bridgeRef.current.onStructure(event) },
         onResync: () => { if (session === sessionRef.current) bridgeRef.current.onResync() },
         onProjectionInvalidated: () => { if (session === sessionRef.current) bridgeRef.current.onResync() },
         onAccessDenied: () => {
           if (session !== sessionRef.current) return
           const removed = new Set([parentId])
+          const created = { ...session.cache.created }
           let grew = true
           while (grew) {
             grew = false
             for (const node of Object.values(session.cache.navigation)) if (removed.has(node.parentId) && !removed.has(node.id)) { removed.add(node.id); grew = true }
             for (const window of session.cache.windows) if (window.scope.type === 'graph' && removed.has(window.scope.parentId)) for (const row of window.rows) if (!removed.has(row.id)) { removed.add(row.id); grew = true }
+            for (const entry of Object.values(created)) if (entry.scope.type === 'graph' && removed.has(entry.scope.parentId) && !removed.has(entry.row.id)) { removed.add(entry.row.id); grew = true }
           }
           for (const id of removed) session.revokedBranches.add(id)
           session.generation++
           session.queue = session.queue.filter((param) => param.scope?.type !== 'graph' || !removed.has(param.scope.parentId))
           const navigation = { ...session.cache.navigation }
-          for (const id of removed) delete navigation[id]
-          commit(session, { ...session.cache, navigation, windows: session.cache.windows.filter((window) => window.scope.type !== 'graph' || !removed.has(window.scope.parentId)) })
+          for (const id of removed) { delete navigation[id]; if (id !== parentId) delete created[id] }
+          commit(session, { ...session.cache, created, navigation, windows: session.cache.windows.filter((window) => window.scope.type !== 'graph' || !removed.has(window.scope.parentId)) })
         },
       })
       branchChannels.current.set(parentId, channel); channel.subscribe()
@@ -588,7 +715,8 @@ export function useDatabasePagination(options: PaginationOptions): { pagination:
       ensureScope(target)
       return
     }
-    if (optionsRef.current.view?.view !== 'calendar') return
+    const kind = optionsRef.current.view?.view
+    if ((kind !== 'calendar' && kind !== 'timeline') || target.type !== 'calendar') return
     // The initial API projection may already cover the requested visible days.
     // Keep that batch rather than recreating the query merely to adopt its scope.
     if (sessionRef.current.cache.windows.some((window) => window.scope.type === 'calendar' && !window.scope.day && pageViewScopeKey(window.scope) === pageViewScopeKey(target))) return
@@ -599,9 +727,16 @@ export function useDatabasePagination(options: PaginationOptions): { pagination:
     if (!failure || current.denied) return
     const failures = { ...current.cache.failures }; delete failures[id]
     commit(current, { ...current.cache, failures }); current.completed.clear()
+    // "Tentar novamente" faz o que o F5 fazia: relê a configuração da view
+    // antes de consultar, caso ela tenha mudado fora desta aba.
+    current.initialConflicts = 0
+    optionsRef.current.onReloadMetadata?.()
     if (!queryRef.current.data) void queryRef.current.refetch()
     else enqueue(failure.param)
   }, [commit, enqueue])
+  const streamCacheRef = useRef<{ session: Session; streams: DatabasePagination['streams'] } | null>(null)
+  const foregroundFetching = query.isFetching && !session.active?.background
+  const fetchingScope = foregroundFetching && session.active?.scope ? streamKey(session.active) : undefined
   const pagination = useMemo<DatabasePagination>(() => {
     const streams: DatabasePagination['streams'] = {}
     for (const window of cache.windows) {
@@ -609,18 +744,32 @@ export function useDatabasePagination(options: PaginationOptions): { pagination:
       streams[window.key] = {
         scope: window.scope, rows: [...(previous?.rows ?? []), ...window.rows], total: window.total,
         hasNextPage: Boolean(window.nextCursor), hasPreviousPage: previous?.hasPreviousPage ?? Boolean(window.previousCursor),
-        isFetching: query.isFetching && (!session.next?.scope || pageViewScopeKey(session.next.scope) === window.key), error: cache.failures[window.key]?.error,
-        isRefreshing: query.isFetching && (session.next?.replaceId !== undefined || Boolean(session.next?.metadataOnly)),
+        isFetching: foregroundFetching && (!fetchingScope || fetchingScope === window.key),
+        error: cache.failures[window.key]?.error,
         beforeHeight: cache.gaps[window.key]?.before ?? 0, afterHeight: cache.gaps[window.key]?.after ?? 0,
       }
     }
-    for (const entry of Object.values(cache.created)) {
+    for (const entry of visibleCreated) {
       const id = pageViewScopeKey(entry.scope), stream = streams[id] ?? { scope: entry.scope, rows: [], total: 0, hasNextPage: false, hasPreviousPage: false, isFetching: false, beforeHeight: 0, afterHeight: 0 }
-      streams[id] = { ...stream, rows: [...stream.rows.filter((row) => row.id !== entry.row.id), entry.row] }
+      const index = stream.rows.findIndex((row) => row.id === entry.row.id)
+      if (index < 0) streams[id] = { ...stream, rows: [...stream.rows, entry.row] }
+      else if (stream.rows[index] !== entry.row) streams[id] = { ...stream, rows: stream.rows.with(index, entry.row) }
     }
     for (const [id, failure] of Object.entries(cache.failures)) if (!streams[id]) streams[id] = { scope: failure.param.scope ?? ROOT, rows: [], total: 0, hasNextPage: false, hasPreviousPage: false, isFetching: false, beforeHeight: 0, afterHeight: 0, error: failure.error }
-    return { projection: cache.projection, streams, loading: enabled && !session.denied && query.isPending, error: cache.failures[pageViewScopeKey(scope)]?.error, deletedRowIds: cache.deletedRowIds, revoked: session.denied, navigation: cache.navigation,
+    const previous = streamCacheRef.current
+    if (previous?.session === session) for (const [id, stream] of Object.entries(streams)) {
+      const cached = previous.streams[id]
+      if (!cached) continue
+      const { rows, ...metadata } = stream
+      const shared = replaceEqualDeep(cached, { ...metadata, rows: cached.rows })
+      streams[id] = sameItems(cached.rows, rows) ? shared : { ...shared, rows }
+    }
+    const shared = previous?.session === session &&
+      Object.keys(previous.streams).length === Object.keys(streams).length &&
+      Object.entries(streams).every(([id, stream]) => stream === previous.streams[id]) ? previous.streams : streams
+    streamCacheRef.current = { session, streams: shared }
+    return { projection: cache.projection, streams: shared, loading: enabled && !session.denied && !cache.projection && foregroundFetching, error: cache.failures[pageViewScopeKey(scope)]?.error, deletedRowIds: cache.deletedRowIds, revoked: session.denied, navigation: cache.navigation,
       loadNext, loadPrevious, ensureScope, setScope, reportWindow, pinRow, onInteractionChange, loadGroups, retry }
-  }, [cache, enabled, loadNext, loadPrevious, ensureScope, setScope, reportWindow, pinRow, onInteractionChange, loadGroups, retry, query.isFetching, query.isPending, session, scope])
+  }, [cache, visibleCreated, enabled, loadNext, loadPrevious, ensureScope, setScope, reportWindow, pinRow, onInteractionChange, loadGroups, retry, foregroundFetching, fetchingScope, session, scope])
   return { pagination, bridge, loadRelationOptions, error: query.error }
 }

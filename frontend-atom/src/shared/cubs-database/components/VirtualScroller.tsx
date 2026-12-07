@@ -2,7 +2,6 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { RefObject, UIEvent } from 'react'
 import { cn } from 'cubs-components'
 
-import { CUBS_SCROLLBAR_CLASS_NAME } from './scrollbarStyles'
 
 export interface VirtualScrollerProps {
   /** Scroll horizontal real da tabela. */
@@ -173,7 +172,6 @@ export function VirtualScroller({
       }}
       className={cn(
         'fixed z-30 h-3 overflow-x-auto overflow-y-hidden rounded-full border border-divider bg-contrast/95 shadow-sm backdrop-blur-sm',
-        CUBS_SCROLLBAR_CLASS_NAME,
         className,
       )}
     >

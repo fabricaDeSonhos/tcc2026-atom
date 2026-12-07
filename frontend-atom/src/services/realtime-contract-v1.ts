@@ -30,6 +30,47 @@ export interface PresencePayload {
   count: number;
 }
 
+export type DocumentMode = 'legacy' | 'collaborative' | 'paused';
+
+export interface DocumentParticipant {
+  userId: string;
+  name: string;
+  color: string;
+}
+
+export interface DocumentPresence extends DocumentParticipant {
+  sessionId: string;
+  sequence: number;
+  blockId: string | null;
+  expiresAt: number;
+}
+
+export interface DocumentCursor extends DocumentParticipant {
+  sessionId: string;
+  sequence: number;
+  fragment: string;
+  cursor: { anchor: unknown; head: unknown } | null;
+  expiresAt: number;
+}
+
+export type DocumentReply<T> = { ok: true; data: T } | {
+  ok: false; reason: 'denied' | 'unavailable' | 'invalid' | 'conflict' | 'paused';
+};
+
+export interface DocumentDelta {
+  pageId: string;
+  revision: number;
+  update: string;
+}
+
+export interface DocumentOperation extends PageMembershipCommand {
+  operationId: string;
+  update: string;
+  fragment: string;
+  structure?: { expectedRevision: number };
+  tableVersion?: number;
+}
+
 /** Preview efemero; a largura persistida chega em `view-updated`. */
 export interface ColumnResizingPayload {
   pageId: string;
@@ -41,7 +82,23 @@ export interface ColumnResizingPayload {
 
 export type ResizeColumnCommand = Omit<ColumnResizingPayload, "originUserId">;
 
-export type CellColumnType = "text" | "numeric" | "select" | "date" | "checkbox" | "flow" | "relation" | "extract_as" | "formula";
+export interface CellAddress {
+  rowId: string;
+  columnId: string;
+}
+
+export interface CellEditingCommand extends PageMembershipCommand {
+  cell: CellAddress | null;
+}
+
+export interface CellEditingPresence extends CellEditingCommand, DocumentParticipant {
+  sessionId: string;
+  sequence: number;
+  expiresAt: number;
+  cleared?: boolean;
+}
+
+export type CellColumnType = "text" | "numeric" | "select" | "multi-select" | "date" | "checkbox" | "flow" | "relation" | "extract_as" | "formula";
 
 export interface CellUpdatedPayload extends RealtimePayload {
   rowId: string;
@@ -61,6 +118,8 @@ export interface RowOrderUpdatedPayload extends RealtimePayload {
   viewId: string;
   rowId: string;
   orderRevision: number;
+  selectChange?: { columnId: string; optionId: string | null };
+  databaseUpdatedAt?: string;
 }
 
 export interface PageUpdatedPayload extends RealtimePayload {
@@ -103,6 +162,10 @@ export interface RealtimeServerToClientEvents {
   "joined-page-database": (payload: PageMembershipCommand) => void;
   "page-database-denied": (payload: PageMembershipCommand) => void;
   "page-presence": (payload: PresencePayload) => void;
+  "document-presence": (payload: PageMembershipCommand & { presence: DocumentPresence }) => void;
+  "document-cursor": (payload: PageMembershipCommand & { cursor: DocumentCursor }) => void;
+  "document-delta": (payload: DocumentDelta) => void;
+  "document-access-denied": (payload: PageMembershipCommand) => void;
   "cell-updated": (payload: CellUpdatedPayload) => void;
   "row-updated": (payload: RowUpdatedPayload) => void;
   "row-order-updated": (payload: RowOrderUpdatedPayload) => void;
@@ -111,6 +174,7 @@ export interface RealtimeServerToClientEvents {
   "projection-invalidated": (payload: ProjectionInvalidatedPayload) => void;
   "column-updated": (payload: ColumnUpdatedPayload) => void;
   "column-resizing": (payload: ColumnResizingPayload) => void;
+  "cell-editing-presence": (payload: CellEditingPresence) => void;
   "view-updated": (payload: ViewUpdatedPayload) => void;
   "row-created": (payload: RowPayload) => void;
   "row-deleted": (payload: RowPayload) => void;
@@ -122,10 +186,20 @@ export interface RealtimeClientToServerEvents {
   "join-page-database": (payload: PageMembershipCommand) => void;
   "leave-page-database": (payload: PageMembershipCommand) => void;
   "resize-column": (payload: ResizeColumnCommand) => void;
+  "cell-editing": (payload: CellEditingCommand) => void;
+  "document-subscribe": (payload: PageMembershipCommand, ack: (reply: DocumentReply<{
+    participant: DocumentParticipant; presence: DocumentPresence[]; cursors: DocumentCursor[];
+  }>) => void) => void;
+  "document-unsubscribe": (payload: PageMembershipCommand) => void;
+  "document-activity": (payload: PageMembershipCommand & { blockId: string | null }) => void;
+  "document-awareness": (payload: PageMembershipCommand & Pick<DocumentCursor, 'fragment' | 'cursor'>) => void;
+  "document-sync": (payload: PageMembershipCommand & { vector: string }, ack: (reply: DocumentReply<DocumentDelta>) => void) => void;
+  "document-update": (payload: DocumentOperation, ack: (reply: DocumentReply<{ revision: number; update?: string }>) => void) => void;
 }
 
 /** Contrato completo usado pelo `Server` e copiado para o frontend. */
 export interface ServerToClientEvents extends RealtimeServerToClientEvents {
+  'chat-changed': (event: { conversationId: string }) => void;
   "presence:count": (count: number) => void;
   "echo:reply": (payload: EchoReply) => void;
 }
@@ -143,14 +217,26 @@ export const REALTIME_CLIENT_TO_SERVER_EVENT_NAMES = [
   "join-page-database",
   "leave-page-database",
   "resize-column",
+  "cell-editing",
+  "document-subscribe",
+  "document-unsubscribe",
+  "document-activity",
+  "document-awareness",
+  "document-sync",
+  "document-update",
 ] as const satisfies readonly (keyof ClientToServerEvents)[];
 
 export const REALTIME_SERVER_TO_CLIENT_EVENT_NAMES = [
+  'chat-changed',
   "presence:count",
   "echo:reply",
   "joined-page-database",
   "page-database-denied",
   "page-presence",
+  "document-presence",
+  "document-cursor",
+  "document-delta",
+  "document-access-denied",
   "cell-updated",
   "row-updated",
   "row-order-updated",
@@ -159,6 +245,7 @@ export const REALTIME_SERVER_TO_CLIENT_EVENT_NAMES = [
   "projection-invalidated",
   "column-updated",
   "column-resizing",
+  "cell-editing-presence",
   "view-updated",
   "row-created",
   "row-deleted",

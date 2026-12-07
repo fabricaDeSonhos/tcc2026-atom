@@ -10,7 +10,7 @@ const schema = new Schema({
     paragraph: { content: 'inline*' },
     editableBlock: {
       content: 'paragraph+',
-      attrs: { id: { default: null }, kind: { default: 'richText' } },
+      attrs: { id: { default: null }, kind: { default: 'richText' }, formPartnerId: { default: null } },
     },
     blockColumn: {
       content: '(editableBlock|blockRow)+',
@@ -40,6 +40,15 @@ function document(...rows: ReturnType<typeof row>[]) {
 }
 
 describe('moveBlockToDrop', () => {
+  it('aceita um bloco de Texto entre os dois blocos do formulário e arrasta o conjunto pela alça do botão', () => {
+    const body = schema.nodes.editableBlock.create({ id: 'form', kind: 'form', formPartnerId: 'submit' }, schema.nodes.paragraph.create())
+    const submit = schema.nodes.editableBlock.create({ id: 'submit', kind: 'formSubmit', formPartnerId: 'form' }, schema.nodes.paragraph.create())
+    const initial = document(row('form-row', column('form-col', 100, body, submit)), row('text-row', column('text-col', 100, block('texto'), block('outro'))))
+    const placed = moveBlockToDrop(initial, 'texto', { type: 'item', blockId: 'submit', edge: 'before' })!
+    expect(placed[0].firstChild?.content.content.map((node) => node.attrs.id)).toEqual(['form', 'texto', 'submit'])
+    const moved = moveBlockToDrop(document(...placed), 'submit', { type: 'item', blockId: 'outro', edge: 'after' })!
+    expect(moved[0].firstChild?.content.content.map((node) => node.attrs.id)).toEqual(['outro', 'form', 'texto', 'submit'])
+  })
   it.each([
     ['row-a', 'before', ['moving', 'row-a', 'row-b']],
     ['row-b', 'before', ['row-a', 'moving', 'row-b']],

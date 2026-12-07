@@ -25,7 +25,7 @@ export function DatabaseViewSyncStatus({ status }: DatabaseViewSyncStatusProps) 
       data-filter-sync-state={status.state}
       className={cn(
         'flex min-h-8 min-w-0 items-center gap-1.5 text-xs',
-        status.state === 'pending' && 'text-p-purple',
+        status.state === 'pending' && 'text-primary-ink',
         status.state === 'error' && 'text-p-red',
         (status.state === 'confirmed' || status.state === 'saving') &&
           'text-dark-100 dark:text-light-900',

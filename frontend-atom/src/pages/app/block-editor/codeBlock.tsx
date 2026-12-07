@@ -1,5 +1,6 @@
 import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react'
+import { SelectInput } from 'cubs-components/forms'
 import { all, createLowlight } from 'lowlight'
 
 import { i18n } from '@/lib/i18n'
@@ -10,15 +11,15 @@ export const CODE_LANGUAGES = [...new Set([...codeLowlight.listLanguages(), ...O
   .sort().map((value) => ({ value, label: LABELS[value] ?? value }))
 
 function CodeBlockView({ node, updateAttributes }: NodeViewProps) {
-  const language = typeof node.attrs.language === 'string' ? node.attrs.language : 'plaintext'
+  const language = typeof node.attrs.language === 'string' && node.attrs.language ? node.attrs.language : 'plaintext'
+  const options = CODE_LANGUAGES.some((option) => option.value === language)
+    ? CODE_LANGUAGES
+    : [{ value: language, label: language }, ...CODE_LANGUAGES]
   return <NodeViewWrapper className="cubs-editor-code-block">
     <div contentEditable={false} className="flex justify-end border-b border-divider px-3 py-1.5">
-      <select aria-label={i18n('pages.block-editor.code.language')} value={language}
-        className="max-w-full rounded bg-background px-2 py-1 text-xs"
-        onChange={(event) => updateAttributes({ language: event.target.value })}>
-        {!CODE_LANGUAGES.some((option) => option.value === language) && <option value={language}>{language}</option>}
-        {CODE_LANGUAGES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-      </select>
+      <SelectInput aria-label={i18n('pages.block-editor.code.language')} value={language} options={options}
+        size="sm" className="max-w-full" inputClassName="text-xs"
+        onValueChange={(value) => updateAttributes({ language: value })} />
     </div>
     <pre><NodeViewContent<'code'> as="code" className={`language-${language}`} style={{ whiteSpace: 'pre' }} /></pre>
   </NodeViewWrapper>

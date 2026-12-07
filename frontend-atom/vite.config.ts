@@ -4,6 +4,10 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+// Destino do proxy de dev. No host o backend está em localhost:3000; no compose
+// de dev (backend/docker/docker-compose.dev.yml) o container usa http://backend:3000.
+const apiProxyTarget = process.env.CUBS_DEV_API_PROXY_TARGET?.trim() || 'http://localhost:3000'
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
@@ -40,13 +44,13 @@ export default defineConfig({
       // Sem VITE_CUBS_API_URL, a base HTTP é /api/v1 e o Vite preserva esse
       // caminho ao encaminhá-lo para o backend Express.
       '/api/v1': {
-        target: 'http://localhost:3000',
+        target: apiProxyTarget,
         changeOrigin: true,
       },
       // WebSocket do socket.io: MESMO backend da API, com upgrade de
       // protocolo (ws) — não é um servidor separado.
       '/socket.io': {
-        target: 'http://localhost:3000',
+        target: apiProxyTarget,
         changeOrigin: true,
         ws: true,
       },

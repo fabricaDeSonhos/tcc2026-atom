@@ -41,13 +41,13 @@ function SwitchView({ checked, onCheckedChange, label, disabled, className, ...a
         className={cn(
           'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/20 cursor-pointer',
-          checked ? 'bg-p-purple' : 'bg-divider-contrast',
+          checked ? 'bg-primary' : 'bg-divider-contrast',
         )}
       >
         <span
           className={cn(
-            'size-4 rounded-full bg-light-100 shadow-sm transition-transform',
-            checked ? 'translate-x-4' : 'translate-x-0',
+            'size-4 rounded-full shadow-sm transition-transform',
+            checked ? 'translate-x-4 bg-on-primary' : 'translate-x-0 bg-light-100',
           )}
         />
       </button>

@@ -9,7 +9,6 @@ import {
   CalendarDetailsDialog,
   CalendarYearPicker,
   OPTION_COLOR_SWATCH,
-  Select,
   cn,
   formatCalendarDate,
   setCalendarYear,
@@ -19,6 +18,7 @@ import {
   type CalendarProperty,
   type CalendarRenderers,
 } from 'cubs-components'
+import { SelectInput } from 'cubs-components/forms'
 
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useWorkspace } from '@/contexts/WorkspaceContext'
@@ -52,7 +52,7 @@ const timeGridRenderers: CalendarRenderers<ScheduleItemTypes> = {
 }
 
 function IconButton({ icon, label, onClick, pressed }: { icon: string; label: string; onClick: () => void; pressed?: boolean }) {
-  return <button type="button" title={label} aria-label={label} aria-pressed={pressed} onClick={onClick} className={cn('flex size-8 shrink-0 items-center justify-center rounded-md outline-none hover:bg-active focus-visible:ring-2 focus-visible:ring-p-purple', pressed && 'bg-p-purple/10 text-p-purple')}><Icon icon={icon} className="size-4" /></button>
+  return <button type="button" title={label} aria-label={label} aria-pressed={pressed} onClick={onClick} className={cn('flex size-8 shrink-0 items-center justify-center rounded-md outline-none hover:bg-active focus-visible:ring-2 focus-visible:ring-primary-ring', pressed && 'bg-primary/10 text-primary-ink')}><Icon icon={icon} className="size-4" /></button>
 }
 
 interface ScheduleSurfaceProps {
@@ -108,7 +108,7 @@ export function ScheduleSurface({ items, pinnedIds, pendingPageId, onPin, onUnpi
           const index = event.key === 'Home' ? 0 : event.key === 'End' ? 2 : (modes.indexOf(mode) + (event.key === 'ArrowRight' ? 1 : 2)) % 3
           setMode(modes[index]); (event.currentTarget.children[index] as HTMLElement).focus()
         }}>
-          {modes.map((value) => <button key={value} id={`schedule-tab-${value}`} type="button" role="tab" aria-selected={mode === value} aria-controls="schedule-calendar" tabIndex={mode === value ? 0 : -1} className={cn('relative min-w-14 rounded-md px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-p-purple', mode === value ? 'font-semibold text-p-purple' : 'opacity-65')} onClick={() => setMode(value)}>
+          {modes.map((value) => <button key={value} id={`schedule-tab-${value}`} type="button" role="tab" aria-selected={mode === value} aria-controls="schedule-calendar" tabIndex={mode === value ? 0 : -1} className={cn('relative min-w-14 rounded-md px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary-ring', mode === value ? 'font-semibold text-primary-ink' : 'opacity-65')} onClick={() => setMode(value)}>
             {mode === value && <motion.span layoutId="schedule-active-mode" className="absolute inset-0 rounded-md border border-divider bg-background shadow-sm" transition={{ duration: reducedMotion ? 0 : 0.18 }} />}
             <span className="relative">{t(value)}</span>
           </button>)}
@@ -125,13 +125,13 @@ export function ScheduleSurface({ items, pinnedIds, pendingPageId, onPin, onUnpi
         <div className="space-y-2 px-2 pb-3">
           {pinnedPages.sort((left, right) => left.start.localeCompare(right.start) || left.title.localeCompare(right.title)).map((item) => {
             const status = item.data.properties.find((property) => property.type === 'select')
-            return <article key={item.id} data-pinned-page-card={item.id} className="relative min-w-0 rounded-lg border border-divider bg-background p-3 shadow-sm transition-colors hover:border-p-purple/30 hover:bg-contrast/40">
-              <button type="button" onClick={() => { setDate(item.start.slice(0, 10)); if (onEditPage) onEditPage(item); else setSelected(item) }} className="block w-full min-w-0 pr-8 text-left outline-none focus-visible:ring-2 focus-visible:ring-p-purple">
+            return <article key={item.id} data-pinned-page-card={item.id} className="relative min-w-0 rounded-lg border border-divider bg-background p-3 shadow-sm transition-colors hover:border-primary-ring/30 hover:bg-contrast/40">
+              <button type="button" onClick={() => { setDate(item.start.slice(0, 10)); if (onEditPage) onEditPage(item); else setSelected(item) }} className="block w-full min-w-0 pr-8 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary-ring">
                 <span className="block truncate text-xs font-semibold">{item.title}</span>
                 <span className={cn('mt-1 block text-[11px]', THEME.textMuted)}>{formatCalendarDate(item.start, locale, { day: 'numeric', month: 'short', ...(!item.allDay && { hour: '2-digit', minute: '2-digit' }) })}</span>
                 {status && <span className={cn('mt-2 flex min-w-0 items-center gap-1.5 text-[10px]', THEME.textMuted)}><span className={cn('size-1.5 shrink-0 rounded-full', OPTION_COLOR_SWATCH[item.color ?? 'purple'])} aria-hidden="true" /><span className="truncate">{status.value}</span></span>}
               </button>
-              <button type="button" aria-pressed aria-label={i18n('pages.app.schedule.unpinNamed', { title: item.title })} title={t('unpin')} disabled={pendingPageId === item.id} onClick={() => openUnpinConfirmation(item)} className={cn('absolute right-2.5 top-2.5 flex size-7 items-center justify-center rounded-md bg-transparent outline-none hover:bg-active hover:text-foreground focus-visible:ring-2 focus-visible:ring-p-purple disabled:opacity-45', THEME.textMuted)}>
+              <button type="button" aria-pressed aria-label={i18n('pages.app.schedule.unpinNamed', { title: item.title })} title={t('unpin')} disabled={pendingPageId === item.id} onClick={() => openUnpinConfirmation(item)} className={cn('absolute right-2.5 top-2.5 flex size-7 items-center justify-center rounded-md bg-transparent outline-none hover:bg-active hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary-ring disabled:opacity-45', THEME.textMuted)}>
                 <Icon icon={pendingPageId === item.id ? 'lucide:loader-circle' : 'solar:pin-bold'} className={cn('size-3.5', pendingPageId === item.id && 'animate-spin')} />
               </button>
             </article>
@@ -144,11 +144,11 @@ export function ScheduleSurface({ items, pinnedIds, pendingPageId, onPin, onUnpi
       renderDetails={(item) => <>
         {item.type === 'page' && item.data.properties.length ? <dl className="grid gap-3">{item.data.properties.map((property) => <div key={property.id} className="grid grid-cols-[minmax(90px,0.35fr)_1fr] gap-3"><dt className={cn('text-xs', THEME.textMuted)}>{property.label}</dt><dd className="min-w-0 text-sm">{property.value}</dd></div>)}</dl> : null}
         {item.type !== 'page' ? renderers[item.type](item.data as never, item as never) : null}
-        {item.type === 'page' && selectProperties.length ? <div className="mt-4"><Select label={t('colorProperty')} aria-label={t('colorProperty')} value={item.data.colorColumnId ?? selectProperties[0].id} options={selectProperties.map((property) => ({ value: property.id, label: property.label }))} onValueChange={(colorColumnId) => { void onPin(item, colorColumnId) }} /></div> : null}
+        {item.type === 'page' && selectProperties.length ? <div className="mt-4"><SelectInput label={t('colorProperty')} aria-label={t('colorProperty')} value={item.data.colorColumnId ?? selectProperties[0].id} options={selectProperties.map((property) => ({ value: property.id, label: property.label }))} onValueChange={(colorColumnId) => { void onPin(item, colorColumnId) }} /></div> : null}
       </>}
       renderActions={(item) => item.type === 'page' ? <>
         {onOpenPage ? <Button variant="text" color="from-theme" onClick={() => onOpenPage(item)}>{t('openPage')}</Button> : null}
-        <Button variant="filled" color="purple" disabled={pendingPageId === item.id} onClick={() => {
+        <Button variant="filled" color="primary" disabled={pendingPageId === item.id} onClick={() => {
           if (!pinnedIds.has(item.id)) {
             void onPin(item, item.data.colorColumnId)
             return
@@ -173,7 +173,7 @@ function UnpinConfirmation({ item, onClose, onUnpin }: {
     <p className={cn('mt-2 text-sm', THEME.textMuted)}>{i18n('pages.app.schedule.unpinDescription', { title: item.title })}</p>
     <div className="mt-4 flex justify-end gap-2">
       <Button variant="text" color="from-theme" autoFocus disabled={pending} onClick={onClose}>{t('cancel')}</Button>
-      <Button variant="filled" color="purple" disabled={pending} onClick={() => {
+      <Button variant="filled" color="primary" disabled={pending} onClick={() => {
         setPending(true)
         void Promise.resolve(onUnpin(item)).then((saved) => {
           if (saved !== false) onClose()
@@ -193,7 +193,7 @@ export function SchedulePage() {
   const pinnedIds = useMemo(() => new Set(schedule.pins.map((pin) => pin.pageId)), [schedule.pins])
   return <ScheduleSurface items={items} pinnedIds={pinnedIds} pendingPageId={schedule.mutating ? schedule.pendingPageId : null}
     onCreate={workspaceId ? selection => openCalendarPage({workspaceId, destinationLabel: workspace?.name || 'Espaço de trabalho', selection, pinOnCreate: true}) : undefined}
-    onEditPage={item => openCalendarPage({parentPageId: item.data.sourcePageId, rowId: item.id, dateColumnId: item.data.dateColumnId, destinationLabel: item.data.sourceTitle || workspace?.name || 'Espaço de trabalho', calendarActions: {pinned: pinnedIds.has(item.id), colorColumnId: item.data.colorColumnId, onPin: input => schedule.pin(input), onUnpin: schedule.unpin}})}
+    onEditPage={item => openCalendarPage({parentPageId: item.data.sourcePageId, workspaceId: workspaceId ?? undefined, rowId: item.id, dateColumnId: item.data.dateColumnId, destinationLabel: item.data.sourceTitle || workspace?.name || 'Espaço de trabalho', calendarActions: {pinned: pinnedIds.has(item.id), colorColumnId: item.data.colorColumnId, onPin: input => schedule.pin(input), onUnpin: schedule.unpin}})}
     onPin={(item, colorColumnId) => schedule.pin({ pageId: item.id, dateColumnId: item.data.dateColumnId, colorColumnId })} onUnpin={(item) => schedule.unpin(item.id)} onOpenPage={(item) => navigate({ to: '/$lang/page/$pageId', params: { lang, pageId: item.id }, search: {}, state: createPageNavigationState(item.id, item.title) })} />
 }
 

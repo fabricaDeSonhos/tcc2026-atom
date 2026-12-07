@@ -10,7 +10,7 @@ import { i18n } from '@/lib/i18n'
  * Uso — cada validator devolve um pedaço de `RegisterOptions`; combine com
  * `combineRules`:
  *
- *   <TextField name="cpf" mask="cpf"
+ *   <TextInput name="cpf" mask="cpf"
  *     rules={combineRules(validators.required(), validators.cpf())} />
  *
  * Convenção: validators de formato tratam vazio como válido — quem acusa

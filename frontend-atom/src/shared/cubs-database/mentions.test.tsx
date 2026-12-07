@@ -54,6 +54,17 @@ function paginated(view: 'table' | 'board' | 'grid', rows: RowData[]): DatabaseP
 }
 
 describe('page mention context', () => {
+  it('shows date property mentions in the same format as the date picker', () => {
+    const dateColumn: HeaderCol = { id: property, title: 'Data', type: 'date' }
+    const datetime = '2026-11-14T00:00:00.000Z'
+    const current = { ...row, cells: { ...row.cells, [property]: { value: datetime } } }
+    render(<DatabaseMentionProvider value={config}><RowMentionProvider row={current} columns={[columns[0], dateColumn]}>
+      <Probe column={columns[0]} text={token(`columns.${property}`)} />
+    </RowMentionProvider></DatabaseMentionProvider>)
+    expect(screen.getByRole('status').textContent).toBe('14/11/2026')
+    expect(current.cells[property]?.value).toBe(datetime)
+  })
+
   it('preserves global @hoje options and resolves old datetime tokens inside row titles', () => {
     const datetime = '2026-10-26T15:04:59.123Z', old = '2026-01-01T01:02:03.004Z'
     const global = { ...config, options: [...config.options, { id: datetime, label: 'hoje', value: '26/10/2026 às 12:04', section: 'Global' }], resolve: (text: string) => resolveMentionText(text, {}) }

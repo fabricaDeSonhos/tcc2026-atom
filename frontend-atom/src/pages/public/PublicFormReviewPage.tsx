@@ -1,10 +1,11 @@
 import { Icon } from '@iconify/react'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Button } from 'cubs-components'
+import { Button, RadioGroup } from 'cubs-components'
+import { formatNumericValue, formatTextValue, OptionChip, YES_NO_OPTIONS } from 'cubs-database'
 
 import { useFragmentCapability } from '@/hooks/useFragmentCapability'
-import { formService } from '@/services/FormService'
+import { formService, type PublicFormField } from '@/services/FormService'
 
 export function PublicFormReviewPage({ publicationId }: { publicationId: string }) {
   const { value: capability, revision: capabilityRevision } = useFragmentCapability()
@@ -38,7 +39,7 @@ export function PublicFormReviewPage({ publicationId }: { publicationId: string 
               const field = data.form.fields.find((candidate) => candidate.key === answer.key)
               return <div key={answer.key} className="rounded-lg bg-active px-3 py-2">
                 <dt className="text-xs opacity-55">{field?.label ?? answer.key}</dt>
-                <dd className="mt-1 break-words text-sm">{formatAnswer(answer.value, field?.options)}</dd>
+                <dd className="mt-1 whitespace-pre-wrap break-words text-sm"><ReviewAnswer value={answer.value} field={field} /></dd>
               </div>
             })}
           </dl>
@@ -50,10 +51,20 @@ export function PublicFormReviewPage({ publicationId }: { publicationId: string 
   </main>
 }
 
-function formatAnswer(value: unknown, options?: Array<{ key: string; label: string }>) {
+function ReviewAnswer({ value, field }: { value: unknown; field?: PublicFormField }) {
+  if (field?.type === 'checkbox') return <RadioGroup aria-label={field.label} inline disabled options={YES_NO_OPTIONS}
+    value={typeof value === 'boolean' ? (value ? 'yes' : 'no') : undefined} />
+  if (field?.type === 'multi-select' || field?.type === 'select') {
+    const keys = new Set(Array.isArray(value) ? value : [value])
+    const choices = field.options?.filter((option) => keys.has(option.key)) ?? []
+    return choices.length ? <span className="flex min-w-0 flex-wrap gap-1">
+      {choices.map(({ key, label, color }) => <OptionChip key={key} option={{ id: key, label, color }} className="min-w-0 max-w-full truncate" />)}
+    </span> : '—'
+  }
   if (value == null || value === '') return '—'
   if (typeof value === 'boolean') return value ? 'Sim' : 'Não'
-  if (typeof value === 'string') return options?.find((option) => option.key === value)?.label ?? value
+  if (field?.type === 'numeric' && field.format) return formatNumericValue(value, field.format)
+  if (field?.type === 'text') return formatTextValue(String(value), field.mask)
   return String(value)
 }
 

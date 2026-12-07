@@ -54,6 +54,61 @@ const row: RowData = {
 afterEach(() => cleanup())
 
 describe('FlowEditorDialog', () => {
+  it('salva alertas com pessoas fixas e preserva o rascunho se a API falhar', async () => {
+    const personId = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
+    const onSave = vi.fn().mockRejectedValueOnce(new Error('Falha no save')).mockResolvedValueOnce(undefined)
+    const onOpenChange = vi.fn()
+    const alertColumn: HeaderCol = { ...column, flow: {
+      version: 2, trigger: { type: 'manual' }, nodes: [
+        { id: 'start', type: 'start', config: {} },
+        { id: 'alert', type: 'create_alert', config: { recipientIds: [], title: '', message: '' } },
+        { id: 'done', type: 'callback', config: {} },
+      ],
+    } }
+    const loadMacros = vi.fn().mockResolvedValue([
+      { token: '@people.' + personId + '.email', label: 'Pessoa', group: 'people', valueType: 'email', canReceiveAlert: true },
+      { token: '@people.revoked.email', label: 'Sem acesso', group: 'people', valueType: 'email', canReceiveAlert: false },
+    ])
+    render(<FlowEditorDialog open mode="configure" column={alertColumn} columns={[alertColumn]}
+      onOpenChange={onOpenChange} onSave={onSave} loadMacros={loadMacros} />)
+
+    const add = screen.getByRole('button', { name: 'Adicionar destinatário' })
+    await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(add)
+    fireEvent.click(await screen.findByRole('option', { name: /Pessoa/ }))
+    expect(screen.queryByText('Sem acesso')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Título do alerta'), { target: { value: 'Revisar entrega' } })
+    fireEvent.change(screen.getByLabelText('Mensagem do alerta'), { target: { value: 'Confira a data da entrega.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar flow' }))
+    await screen.findByText('Falha no save')
+    expect((screen.getByLabelText('Título do alerta') as HTMLInputElement).value).toBe('Revisar entrega')
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar flow' }))
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(onSave.mock.lastCall?.[1].nodes[1].config).toEqual({
+      recipientIds: [personId], title: 'Revisar entrega', message: 'Confira a data da entrega.',
+    })
+  })
+
+  it('confirma uma única execução mesmo com dois cliques antes da resposta', async () => {
+    let finish!: (result: FlowExecutionResult) => void
+    const onExecute = vi.fn(() => new Promise<FlowExecutionResult>((resolve) => { finish = resolve }))
+    render(<FlowEditorDialog open mode="execute" column={column} row={row} columns={[column]}
+      onOpenChange={vi.fn()} onExecute={onExecute} />)
+    const button = screen.getByRole('button', { name: 'Executar' })
+    act(() => {
+      fireEvent.click(button)
+      fireEvent.click(button)
+    })
+    expect(onExecute).toHaveBeenCalledTimes(1)
+    await act(async () => finish({
+      executionId: 'test', status: 'succeeded', startedAt: '', finishedAt: '', executedNodeIds: [],
+      callback: null, effects: { valuesUpdated: 0, emailsQueued: 0, alertsCreated: 1 },
+    }))
+    expect(screen.getByText('1 alerta(s) criado(s)')).toBeTruthy()
+  })
+
   it('keeps the icon picker inside the dialog and allows focusing, searching and selecting', async () => {
     const change = vi.fn(), close = vi.fn()
     render(<FlowEditorDialog open mode="configure" column={column} columns={[column]} onOpenChange={close} onSave={vi.fn()} onButtonChange={change} />)
@@ -127,7 +182,7 @@ describe('FlowEditorDialog', () => {
     card.focus()
     fireEvent.keyDown(card, { key: ' ', code: 'Space' })
     await waitFor(() => expect(document.querySelector('[data-flow-drag-overlay]')).not.toBeNull())
-    expect(document.querySelector('[data-flow-drag-overlay]')?.className).toContain('border-p-purple-500/55')
+    expect(document.querySelector('[data-flow-drag-overlay]')?.className).toContain('border-primary-ring/55')
     expect(card.querySelector('[data-drag-placeholder]')).not.toBeNull()
     expect(card.style.width).toBe('620px')
     expect(card.style.height).toBe('216px')
@@ -147,7 +202,7 @@ describe('FlowEditorDialog', () => {
         columnId: 'page_title', operator: 'contains', value: 'Reserva',
         whenTrue: [{
           id: 'nested', type: 'switch', config: {
-            columnId: 'page_title', operator: 'contains', value: 'Professor',
+            columnId: 'page_title', operator: 'contains', value: 'Consultor',
             whenTrue: [{ id: 'email', type: 'email', config: { to: '@page.title', subject: 'Oi', body: 'Oi' } }],
             whenFalse: [],
           },
@@ -622,7 +677,7 @@ describe('FlowEditorDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Executar' }))
 
     const pendingButton = screen.getByRole('button', { name: 'Executando…' })
-    expect(pendingButton.className).toContain('shadow-p-purple-500/30')
+    expect(pendingButton.className).toContain('shadow-primary-500/30')
 
     await waitFor(() => expect(onExecute).toHaveBeenCalledWith({
       columnId: 'flow-column',

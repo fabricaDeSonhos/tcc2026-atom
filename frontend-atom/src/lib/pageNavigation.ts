@@ -12,6 +12,8 @@ declare module '@tanstack/history' {
   interface HistoryState {
     /** Chrome provisório da página enquanto a rota resgata o snapshot autoritativo. */
     pageShell?: PageShellNavigationState
+    /** Abre a seção de database ao navegar da busca para uma view. */
+    openDatabaseView?: boolean
   }
 }
 

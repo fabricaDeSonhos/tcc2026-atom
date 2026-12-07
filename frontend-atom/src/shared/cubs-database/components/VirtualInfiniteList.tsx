@@ -31,7 +31,6 @@ export function VirtualInfiniteList<T>({ items, itemKey, itemIds, renderItem, pa
   const pageScroll = scrollMode === 'page'
   const [scrollTarget, setScrollTarget] = useState<HTMLElement | Window | null>(null)
   const [scrollMargin, setScrollMargin] = useState(0)
-  const hasScrolled = useRef(false)
   const [focusedId, setFocusedId] = useState<string | null>(null)
   const [visibleWindow, setVisibleWindow] = useState(typeof IntersectionObserver === 'undefined')
   const scopeKey = pageViewScopeKey(scope)
@@ -96,18 +95,18 @@ export function VirtualInfiniteList<T>({ items, itemKey, itemIds, renderItem, pa
   const first = virtualizer.range?.startIndex, last = virtualizer.range?.endIndex
   const totalHeight = virtualizer.getTotalSize()
   const load = useCallback(() => {
-    if (!visibleWindow || disabled || stream?.isFetching || stream?.error || !hasScrolled.current) return
+    if (!visibleWindow || disabled || stream?.isFetching || stream?.error) return
     const element = viewport.current
     if (!element) return
-    const offset = pageScroll ? (virtualizer.scrollOffset ?? 0) - scrollMargin : element.scrollTop
+    const offset = pageScroll ? (scrollTarget instanceof HTMLElement ? scrollTarget.scrollTop : window.scrollY) - scrollMargin : element.scrollTop
     const height = pageScroll ? virtualizer.scrollRect?.height ?? 0 : element.clientHeight
     if (stream?.hasPreviousPage && offset < (stream.beforeHeight ?? 0) + 160) loadPrevious(scope)
-    else if (stream?.hasNextPage && (last === undefined || last >= items.length - 3) && offset + height >= totalHeight - (stream.afterHeight ?? 0) - 240) loadNext(scope)
-  }, [visibleWindow, disabled, stream, loadNext, loadPrevious, scope, last, items.length, totalHeight, pageScroll, virtualizer, scrollMargin])
+    else if (stream?.hasNextPage && offset + height >= totalHeight - (stream.afterHeight ?? 0) - 240) loadNext(scope)
+  }, [visibleWindow, disabled, stream, loadNext, loadPrevious, scope, totalHeight, pageScroll, scrollTarget, virtualizer, scrollMargin])
 
   useEffect(() => {
     if (!pageScroll || !scrollTarget) return
-    const onScroll = () => { hasScrolled.current = true; measureMargin(); load() }
+    const onScroll = () => { measureMargin(); load() }
     scrollTarget.addEventListener('scroll', onScroll, { passive: true })
     // A short first batch may fit on screen before the page can actually scroll.
     scrollTarget.addEventListener('wheel', onScroll, { passive: true })
@@ -119,7 +118,6 @@ export function VirtualInfiniteList<T>({ items, itemKey, itemIds, renderItem, pa
     }
   }, [pageScroll, scrollTarget, measureMargin, load])
 
-  useEffect(load, [load])
   useEffect(() => {
     reportWindow?.(scopeKey, {
       firstId: first === undefined || first >= items.length ? undefined : itemKey(items[first]),
@@ -142,9 +140,9 @@ export function VirtualInfiniteList<T>({ items, itemKey, itemIds, renderItem, pa
   }, [focusedId, pinRow, onInteractionChange])
 
   return <div ref={viewport} data-infinite-list={scopeKey} className={cn('relative min-h-16', !pageScroll && 'max-h-[65dvh] overflow-y-auto overscroll-contain', className)}
-    onScroll={pageScroll ? onScroll : (event) => { onScroll?.(event); hasScrolled.current = true; load() }}
-    onWheel={pageScroll ? undefined : () => { hasScrolled.current = true; load() }}
-    onTouchMove={pageScroll ? undefined : () => { hasScrolled.current = true; load() }}
+    onScroll={pageScroll ? onScroll : (event) => { onScroll?.(event); load() }}
+    onWheel={pageScroll ? undefined : load}
+    onTouchMove={pageScroll ? undefined : load}
     onFocusCapture={(event) => setFocusedId((event.target as HTMLElement).closest<HTMLElement>('[data-list-row]')?.dataset.listRow ?? null)}
     onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusedId(null) }}>
     <div className="relative w-full" style={{ height: Math.max(1, totalHeight), minWidth: contentWidth }}>
@@ -153,7 +151,7 @@ export function VirtualInfiniteList<T>({ items, itemKey, itemIds, renderItem, pa
         {renderItem(items[entry.index], entry.index)}
       </div>)}
     </div>
-    {(stream?.isFetching && !stream.isRefreshing) || (pagination.loading && !stream) ? <div role="status" className="flex justify-center py-2"><Icon icon="lucide:loader-circle" className="size-4 animate-spin opacity-50" /><span className="sr-only">Carregando páginas</span></div> : null}
+    {(stream?.isFetching && !stream.isRefreshing) || (pagination.loading && !items.length && !stream?.error) ? <div role="status" className="flex justify-center py-2"><Icon icon="lucide:loader-circle" className="size-4 animate-spin opacity-50" /><span className="sr-only">Carregando páginas</span></div> : null}
     {stream?.error ? <button type="button" className="w-full px-3 py-2 text-xs text-p-red" onClick={() => pagination.retry ? pagination.retry(scope) : pagination.loadNext(scope)}>Não foi possível carregar. Tentar novamente</button> : null}
   </div>
 }

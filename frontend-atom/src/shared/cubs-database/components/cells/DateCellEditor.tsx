@@ -1,7 +1,8 @@
 import { memo, useLayoutEffect, useRef, useState } from 'react'
-import { DatePicker } from 'cubs-components'
+import { DatePicker, cn } from 'cubs-components'
 
 import type { CellEditorProps } from '../../types'
+import { TEXT_APPEARANCE_TRIGGER } from './appearance'
 
 /**
  * Editor de célula `date`. O próprio DatePicker fala o wire da API (`ISO` ou
@@ -15,10 +16,17 @@ export const DateCellEditor = memo(function DateCellEditor({
   onExternalConflict,
   hasError,
   labels,
+  onEditingChange,
+  appearance = 'cell',
 }: CellEditorProps) {
   const normalizedValue = typeof value === 'string' ? value : null
   const [open, setOpen] = useState(false)
   const seenValue = useRef(value)
+
+  useLayoutEffect(() => {
+    if (open) onEditingChange?.(true)
+    return () => { if (open) onEditingChange?.(false) }
+  }, [onEditingChange, open])
 
   useLayoutEffect(() => {
     const changed = !Object.is(seenValue.current, value)
@@ -43,7 +51,9 @@ export const DateCellEditor = memo(function DateCellEditor({
       invalid={hasError}
       labels={labels?.datePicker}
       className="h-full w-full min-w-0 max-w-full overflow-hidden"
-      triggerClassName="h-full min-h-8 max-w-full cursor-pointer overflow-hidden rounded-none px-2.5 py-1.5"
+      triggerClassName={appearance === 'text'
+        ? cn(TEXT_APPEARANCE_TRIGGER, 'max-w-full cursor-pointer overflow-hidden')
+        : 'h-full min-h-8 max-w-full cursor-pointer overflow-hidden rounded-none px-2.5 py-1.5'}
     />
   )
 })

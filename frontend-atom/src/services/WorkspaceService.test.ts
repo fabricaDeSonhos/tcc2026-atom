@@ -23,7 +23,7 @@ describe('WorkspaceService', () => {
     await service.create({ name: 'Produto', organizationId: 'organization' })
     await service.updateMemberRole('workspace', 'user', 'role-id')
     await service.listOrganizations()
-    await service.createOrganization({ name: 'IFC' })
+    await service.createOrganization({ name: 'Acme' })
     await service.linkWorkspace('organization', 'workspace')
 
     expect(api.get).toHaveBeenCalledWith('/workspaces')
@@ -36,7 +36,7 @@ describe('WorkspaceService', () => {
     })
     expect(api.get).toHaveBeenCalledWith('/organizations')
     expect(api.post).toHaveBeenCalledWith('/organizations', {
-      name: 'IFC',
+      name: 'Acme',
     })
     expect(api.put).toHaveBeenCalledWith(
       '/organizations/organization/workspaces/workspace',

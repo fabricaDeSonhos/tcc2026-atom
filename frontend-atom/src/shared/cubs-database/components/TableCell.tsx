@@ -1,5 +1,7 @@
 import { FormulaResult } from './FormulaResult'
-import { memo, useCallback } from 'react'
+import { memo, useCallback, useContext } from 'react'
+import { CellPresenceContext, useCellEditingPresence } from '../cellPresence'
+import { CellPresenceIndicator } from './CellPresenceIndicator'
 import { Icon } from '@iconify/react'
 import { cn, formatDatePickerValue } from 'cubs-components'
 
@@ -9,17 +11,28 @@ import type {
   CellEditorLabels,
   ColumnDataType,
   ColumnOption,
+  FlowNodeType,
   HeaderCol,
   RowData,
 } from '../types'
-import { formatCellValue, formatNumericValue, inferColumnType, resolveColumnWidth } from '../utils'
+import { formatCellValue, formatNumericValue, formatTextValue, inferColumnType, resolveColumnWidth } from '../utils'
 import { CELL_EDITORS } from './cells'
 import { OptionChip } from './cells/OptionChip'
 import { RelationChips } from './cells/RelationCellEditor'
 import { FlowActionButton } from './FlowActionButton'
 import { DatabaseMentionText } from '../mentions'
+import { selectedOptions } from '../selectValues'
 
-function CellValue({
+const FLOW_STEP_LABELS: Record<FlowNodeType, string> = {
+  start: 'Início',
+  email: 'E-mail',
+  create_alert: 'Alerta',
+  set_value: 'Atualizar',
+  switch: 'Condição',
+  callback: 'Retorno',
+}
+
+export function TableCellValue({
   type,
   value,
   column,
@@ -51,6 +64,12 @@ function CellValue({
     }
     return <OptionChip option={option} />
   }
+  if (type === 'multi-select') {
+    const options = selectedOptions(column, value)
+    return options.length ? <span className="flex min-w-0 max-w-full items-center gap-1 overflow-clip">
+      {options.map((option) => <OptionChip key={option.id} option={option} />)}
+    </span> : <span className="opacity-60">—</span>
+  }
   if (type === 'relation') return <RelationChips column={column} value={value} />
   if (type === 'extract_as' && !column.rollupResult) {
     return <span className="truncate text-xs text-p-orange-600">Configuração indisponível</span>
@@ -65,18 +84,20 @@ function CellValue({
   }
   return (
     <span className={cn('min-w-0 max-w-full flex-1 truncate', type === 'numeric' && 'tabular-nums')}>
-      {type === 'text' ? <DatabaseMentionText value={formatCellValue(value)} /> : formatCellValue(value)}
+      {type === 'text' ? <DatabaseMentionText value={formatTextValue(formatCellValue(value), column.mask)} /> : formatCellValue(value)}
     </span>
   )
 }
 
 function formatConflictValue(type: ColumnDataType, value: unknown, column: HeaderCol): string {
+  if (type === 'multi-select') return selectedOptions(column, value).map((option) => option.label).join(', ')
   if (type === 'select' && typeof value === 'string') {
     return column.options?.find((option) => option.id === value)?.label ?? formatCellValue(value)
   }
   if ((type === 'numeric' || type === 'extract_as') && column.format) return formatNumericValue(value, column.format)
   if (type === 'relation') return Array.isArray(value) ? `${value.length} página${value.length === 1 ? '' : 's'}` : ''
   if (type === 'date') return formatDatePickerValue(value)
+  if (type === 'text') return formatTextValue(formatCellValue(value), column.mask)
   return formatCellValue(value)
 }
 
@@ -148,6 +169,11 @@ export const TableCell = memo(function TableCell({
   const cell = row.cells[column.id]
   const type = columnType ?? column.type ?? inferColumnType([cell?.value])
   const Editor = onCellChange ? CELL_EDITORS[type] : null
+  const presence = useContext(CellPresenceContext)
+  const canAnnounce = Boolean(Editor && !locked && type !== 'checkbox')
+  const announceEditing = useCellEditingPresence(row.id, column.id, canAnnounce)
+
+  const indicator = presence && <CellPresenceIndicator rowId={row.id} columnId={column.id} />
 
   const previousValue = cell?.value
 
@@ -198,7 +224,7 @@ export const TableCell = memo(function TableCell({
                 'shrink-0 rounded-md border border-divider px-1.5 py-0.5 text-[10px] font-medium leading-4',
                 (node.type === 'start' || node.type === 'callback') && 'rounded-full border-foreground/20 bg-foreground text-background',
               )}>
-                {node.type === 'start' ? 'Início' : node.type === 'email' ? 'E-mail' : node.type === 'set_value' ? 'Atualizar' : node.type === 'switch' ? 'Condição' : 'Retorno'}
+                {FLOW_STEP_LABELS[node.type]}
               </span>
             </span>
           )) : <span className="truncate text-xs opacity-45">Flow não configurado</span>}
@@ -226,7 +252,7 @@ export const TableCell = memo(function TableCell({
         className={cn(
           // Centraliza editores compactos (ex.: TextField h-8) dentro da
           // altura canônica da linha, sem criar sobra apenas embaixo.
-          'flex min-w-0 shrink-0 items-center overflow-hidden border-l border-divider',
+          'relative flex min-w-0 shrink-0 items-center overflow-hidden border-l border-divider',
           type === 'checkbox' && 'items-center justify-center',
           isLast && 'border-r',
           hasError && 'bg-p-red-500/10 ring-1 ring-inset ring-p-red dark:bg-p-red-500/15',
@@ -242,7 +268,9 @@ export const TableCell = memo(function TableCell({
           onOptionsChange={onColumnOptionsChange ? handleOptionsChange : undefined}
           hasError={hasError}
           labels={labels}
+          onEditingChange={announceEditing}
         />
+        {indicator}
       </div>
     )
   }
@@ -252,14 +280,14 @@ export const TableCell = memo(function TableCell({
       role="cell"
       title={locked ? 'Coluna bloqueada' : undefined}
       className={cn(
-        'flex min-w-0 shrink-0 items-center overflow-hidden border-l border-divider px-2.5 py-1.5 text-sm',
+        'relative flex min-w-0 shrink-0 items-center overflow-hidden border-l border-divider px-2.5 py-1.5 text-sm',
         type === 'checkbox' && 'justify-center',
         isLast && 'border-r',
       )}
       style={{ width: resolveColumnWidth(width) }}
     >
       {cell ? (
-        <CellValue type={type} value={cell.value} column={column} />
+        <TableCellValue type={type} value={cell.value} column={column} />
       ) : (
         // Preenche o box inteiro da célula: largura cheia + estica na altura da
         // linha, com uma linha de texto de altura mínima para não colapsar
@@ -267,6 +295,7 @@ export const TableCell = memo(function TableCell({
         <div aria-hidden className="min-h-5 w-full self-stretch" />
       )}
       {locked && <Icon icon="lucide:lock-keyhole" className="ml-auto size-3 shrink-0 opacity-40" aria-label="Coluna bloqueada" />}
+      {indicator}
     </div>
   )
 })

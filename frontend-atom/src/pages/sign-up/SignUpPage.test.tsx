@@ -31,7 +31,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.signUp.mockResolvedValue({
     verificationRequired: true,
-    email: 'helder@ifc.edu.br',
+    email: 'alex@acme.example',
     notificationPending: false,
   })
 })
@@ -47,13 +47,13 @@ describe('SignUpPage', () => {
       </QueryClientProvider>,
     )
 
-    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Helder da Silva' } })
-    fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'helder@ifc.edu.br' } })
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Alex da Silva' } })
+    fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'alex@acme.example' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enviar link de validação' }))
 
     await waitFor(() => expect(mocks.signUp).toHaveBeenCalledWith({
-      name: 'Helder da Silva',
-      email: 'helder@ifc.edu.br',
+      name: 'Alex da Silva',
+      email: 'alex@acme.example',
     }))
     expect(mocks.navigate).not.toHaveBeenCalled()
     expect(await screen.findByText('Verifique seu e-mail')).toBeTruthy()

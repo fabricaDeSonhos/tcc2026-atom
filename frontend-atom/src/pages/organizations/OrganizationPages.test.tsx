@@ -18,7 +18,7 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'person
 vi.mock('@/services/WorkspaceService', () => ({ workspaceService: mocks }))
 vi.mock('@/services/AccessService', async (original) => ({ ...await original<typeof import('@/services/AccessService')>(), accessService: { request: mocks.request } }))
 vi.mock('@/pages/access/AccessPages', async (original) => ({ ...await original<typeof import('@/pages/access/AccessPages')>(), AccessMembersPage: ({ scope, id, embedded }: { scope: string; id: string; embedded: boolean }) => <p>{`${scope}:${id}:${embedded}`}</p>, RolesPage: () => <p>Roles existentes</p> }))
-const organization: ApiOrganization = { id: 'org', name: 'Instituto Cub', data: { campaign: 'Outono', metadata: { keep: true } }, role: null, workspaceCount: 1, permissions: { read: ['view', 'workspaces'], write: [] } }
+const organization: ApiOrganization = { id: 'org', name: 'Acme Ltda', data: { campaign: 'Outono', metadata: { keep: true } }, role: null, workspaceCount: 1, permissions: { read: ['view', 'workspaces'], write: [] } }
 const clients: QueryClient[] = []
 beforeEach(() => {
   vi.resetAllMocks(); window.localStorage.clear()
@@ -35,10 +35,10 @@ describe('organization settings', () => {
   it('edits the native title on blur without an organization icon or Open button', async () => {
     const { client, container } = mount(<OrganizationSettingsHeader section="Variáveis" />, { ...organization, permissions: { read: ['view'], write: ['update'] } })
     const input = screen.getByRole('textbox', { name: 'Nome da organização' }) as HTMLInputElement
-    fireEvent.change(input, { target: { value: ' Novo instituto ' } }); expect(mocks.updateOrganization).not.toHaveBeenCalled()
-    fireEvent.blur(input); await waitFor(() => expect(mocks.updateOrganization).toHaveBeenCalledWith('org', 'Novo instituto'))
-    expect(client.getQueryData(['organization', 'person', 'org'])).toMatchObject({ name: 'Novo instituto' })
-    expect(client.getQueryData<ApiOrganization[]>(['organizations', 'person'])?.[0]?.name).toBe('Novo instituto')
+    fireEvent.change(input, { target: { value: ' Nova empresa ' } }); expect(mocks.updateOrganization).not.toHaveBeenCalled()
+    fireEvent.blur(input); await waitFor(() => expect(mocks.updateOrganization).toHaveBeenCalledWith('org', 'Nova empresa'))
+    expect(client.getQueryData(['organization', 'person', 'org'])).toMatchObject({ name: 'Nova empresa' })
+    expect(client.getQueryData<ApiOrganization[]>(['organizations', 'person'])?.[0]?.name).toBe('Nova empresa')
     expect(container.querySelector('header button')).toBeNull(); expect(input.className).toContain('border-0')
   })
   it('preserves a failed draft for retry, handles Escape and does not send whitespace names', async () => {
@@ -51,7 +51,7 @@ describe('organization settings', () => {
     await waitFor(() => expect(mocks.updateOrganization).toHaveBeenCalledTimes(2))
     fireEvent.change(input, { target: { value: ' ' } }); fireEvent.blur(input)
     await screen.findByRole('alert'); expect(mocks.updateOrganization).toHaveBeenCalledTimes(2)
-    act(() => input.focus()); fireEvent.keyDown(input, { key: 'Escape' }); expect(input.value).toBe('Instituto Cub')
+    act(() => input.focus()); fireEvent.keyDown(input, { key: 'Escape' }); expect(input.value).toBe('Acme Ltda')
   })
   it('does not grant workspace entry or settings from organization catalog membership', async () => {
     mount(<OrganizationWorkspacesPage />)

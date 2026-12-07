@@ -232,6 +232,31 @@ aba muda de uma árvore para outra. URLs legadas com `?workspace=` são
 canonicalizadas sem o parâmetro.
 Este módulo é HTTP-only e não participa das salas/eventos de realtime.
 
+## Colaborando
+
+Na barra lateral, **Colaborando** reúne as páginas de outras pessoas em que
+você tem um vínculo direto como colaborador e permissão para visualizar. A lista
+acompanha a workspace ativa. Páginas próprias, convites ainda
+pendentes e páginas que você só acessa por herança (por exemplo, subpáginas de
+uma página compartilhada) não aparecem como cartões.
+
+Para compartilhar uma página, quem tem permissão pode abrir **Configurações da
+página → Colaboradores** e convidar por e-mail ou por link, escolhendo a função
+do convidado. Quando a pessoa aceita o convite, a página passa a aparecer na
+lista dela, desde que ela tenha permissão de visualização.
+
+Na **Visão geral das workspaces**, a seção **Compartilhadas comigo** fica abaixo
+dos **Favoritos** e reúne os compartilhamentos de toda a conta. Ela também
+inclui páginas às quais você tem acesso por convite direto, mesmo sem acesso
+à workspace de origem. Abra a visão geral pelo menu da conta, inclusive
+quando a preferência **Abrir direto** estiver habilitada.
+
+Os cartões são ordenados pelo título e mostram o nome do dono (ou o e-mail, se
+não houver nome). Clicar em um cartão abre a mesma página que o dono acessa, com
+os recursos de colaboração em tempo real da página. O que você pode fazer ali,
+como editar, depende das suas permissões. Hoje, o texto **“Atualizado há 10 dias”**
+é fixo e não indica a data real da última alteração.
+
 ## Rotas
 
 O idioma vem como slug na URL (`/pt-br/...`). A raiz `/` redireciona para o

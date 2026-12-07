@@ -5,15 +5,19 @@ import { DndContext, DragOverlay, KeyboardSensor, MeasuringStrategy, PointerSens
   type CollisionDetection, type DragEndEvent, type DragOverEvent, type DragStartEvent, type KeyboardCoordinateGetter } from '@dnd-kit/core'
 import { SortableContext, useSortable } from '@dnd-kit/sortable'
 import { MotionConfig, motion, useReducedMotion } from 'motion/react'
-import { ColorPicker, DragPlaceholder, OPTION_COLOR_SWATCH, TextField, cn, displayMentionText } from 'cubs-components'
+import { ColorPicker, DragPlaceholder, OPTION_COLOR_SWATCH, cn, displayMentionText } from 'cubs-components'
+import { TextInput } from 'cubs-components/forms'
 import type { BoardCreateInput, BoardMoveInput, BoardViewConfig, CellChange, CellEditConflict, ColumnConfigPatch, FlowDefinition,
   CellEditorProps, ColumnOption, FlowExecutionResult, FlowMacroOption, FlowMacroSectionsBuilder, HeaderCol, OptionColor, RowData } from '../types'
 import { BOARD_UNASSIGNED, boardColumn, boardKey, boardRowOrder, relocateBoardCard } from '../boardView'
-import { databaseCardProperties } from '../calendarItems'
+import { databaseCardProperties, type DatabaseCalendarProperty } from '../calendarItems'
 import { mappedProps } from '../calendarPropertyRenderers'
-import { cellErrorKey, reorderByIds } from '../utils'
+import { useCellEditingPresence, useCellParticipant } from '../cellPresence'
+import { cellErrorKey, formatTextValue, reorderByIds } from '../utils'
+import { CellParticipantLabel, CellPresenceIndicator } from './CellPresenceIndicator'
 import { CELL_EDITORS } from './cells'
 import { TextCellEditor } from './cells/TextCellEditor'
+import { TEXT_APPEARANCE_LINE } from './cells/appearance'
 import { useExternalDraft } from './cells/useExternalDraft'
 import { FlowActionButton } from './FlowActionButton'
 import { FlowEditorDialog } from './FlowEditorDialog'
@@ -22,10 +26,6 @@ import { pageViewScopeKey, type PageViewQueryScope } from '../pageViewQueryContr
 import { VirtualInfiniteList } from './VirtualInfiniteList'
 import { cardTopCollisions } from '../lib/dragAnchor'
 
-const BACKGROUNDS: Record<OptionColor, string> = {
-  red: 'bg-p-red-500/10', pink: 'bg-p-pink-500/10', orange: 'bg-p-orange-500/10', yellow: 'bg-p-yellow-500/10',
-  green: 'bg-p-green-500/10', blue: 'bg-p-blue-500/10', purple: 'bg-p-purple-500/10', grey: 'bg-p-grey-500/10',
-}
 const CARD_ACTION_HOVERS: Record<OptionColor, string> = {
   red: 'hover:bg-p-red-500/15', pink: 'hover:bg-p-pink-500/15', orange: 'hover:bg-p-orange-500/15', yellow: 'hover:bg-p-yellow-500/15',
   green: 'hover:bg-p-green-500/15', blue: 'hover:bg-p-blue-500/15', purple: 'hover:bg-p-purple-500/15', grey: 'hover:bg-p-grey-500/15',
@@ -40,7 +40,7 @@ const ADD_BUTTON_COLORS: Record<OptionColor, string> = {
   purple: 'bg-p-purple-500/20 border-p-purple-500/40 text-p-purple-600 hover:bg-p-purple-500/30 dark:text-p-purple-400',
   grey: 'bg-p-grey-500/20 border-p-grey-500/40 text-p-grey-600 hover:bg-p-grey-500/30 dark:text-p-grey-400',
 }
-const handleClass = 'cursor-grab touch-none rounded p-1 opacity-0 transition-opacity group-hover:opacity-70 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-p-purple disabled:cursor-default'
+const handleClass = 'cursor-grab touch-none rounded p-1 opacity-0 transition-opacity group-hover:opacity-70 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring disabled:cursor-default'
 const noSortTransforms = () => null
 const cardId = (id: string) => `card:${id}`
 const columnId = (id: string) => `column:${id}`
@@ -58,6 +58,7 @@ export interface BoardViewProps {
   onConfigChange?: (patch: BoardViewConfig) => void
   onMove?: (input: BoardMoveInput) => Promise<void>
   onCreateRow?: (input: BoardCreateInput) => Promise<RowData | undefined>
+  onRequestCreateRow?: (input: BoardCreateInput) => void
   createRequest?: number
   onOpenRow?: (row: RowData) => void
   onCellChange?: (change: CellChange) => void
@@ -90,20 +91,50 @@ interface CardProps extends Pick<BoardViewProps, 'onOpenRow' | 'onCellChange' | 
 export const BoardCard = memo(function BoardCard(props: CardProps) {
   return <RowMentionProvider row={props.row} columns={props.columns}><BoardCardContent {...props} /></RowMentionProvider>
 })
-const BoardTextCellEditor = (props: CellEditorProps) => <TextCellEditor {...props} multiline inputClassName="min-h-8 py-1 break-words" />
+const BoardTextCellEditor = (props: CellEditorProps) => <TextCellEditor {...props} multiline inputClassName="break-words" />
+
+function BoardCardProperty({ property, row, showLabels, editing, overlay, locked, onCellChange, onCellEditConflict, cellErrors, onFlowOpen }:
+  Pick<CardProps, 'row' | 'showLabels' | 'editing' | 'overlay' | 'onCellChange' | 'onCellEditConflict' | 'cellErrors' | 'onFlowOpen'> &
+  { property: DatabaseCalendarProperty; locked: boolean }) {
+  const { column, rawValue, type } = property
+  const Editor = type === 'text' ? BoardTextCellEditor : CELL_EDITORS[type]
+  const canEdit = Boolean(editing && Editor && onCellChange && !locked && !overlay)
+  const announceEditing = useCellEditingPresence(row.id, column.id, canEdit)
+  const participant = useCellParticipant(row.id, column.id, !overlay)
+  const empty = type !== 'flow' && (rawValue === undefined || rawValue === null || rawValue === '')
+  if (empty && !editing && !participant) return null
+
+  // Leitura e edição dividem a mesma linha de 24px: os editores usam
+  // `appearance="text"` e ocupam o box do valor, então o card não muda de
+  // tamanho nem desloca nada ao entrar ou sair do modo de edição.
+  return <div className={cn('flex w-full min-w-0 max-w-full items-start overflow-hidden', showLabels && 'gap-1.5')}>
+    <dt className={cn('min-w-0 max-w-[50%] shrink truncate text-xs leading-6 opacity-60', !showLabels && 'sr-only')}>{property.label}:</dt>
+    <dd className={cn('relative flex min-w-0 flex-1 items-center overflow-hidden', TEXT_APPEARANCE_LINE)}>
+      {type === 'flow' ? <FlowActionButton column={column} disabled={locked || !column.flow || !onFlowOpen}
+        onClick={() => !overlay && onFlowOpen?.(row, column)} />
+        : canEdit && Editor
+          ? <Editor column={column} rowId={row.id} value={rawValue} onEditingChange={announceEditing} appearance="text"
+            onCommit={(value) => onCellChange?.({ rowId: row.id, columnId: column.id, value, previousValue: rawValue })}
+            hasError={cellErrors?.has(cellErrorKey(row.id, column.id))}
+            onExternalConflict={() => onCellEditConflict?.({ rowId: row.id, columnId: column.id, columnTitle: column.title, value: rawValue, displayValue: property.value })} />
+          : empty && !editing ? <span className="opacity-60">—</span> : mappedProps[type](property, { compact: true })}
+      {participant ? <CellParticipantLabel editor={participant} /> : null}
+    </dd>
+    {locked ? <Icon icon="lucide:lock-keyhole" aria-label="Coluna bloqueada" className="ml-1 size-3 shrink-0 opacity-40" /> : null}
+  </div>
+}
 
 function BoardCardContent({ row, columns, color, showLabels, editing, autoFocus, overlay, handle, onEdit, onFinish,
   onOpenRow, onCellChange, onCellEditConflict, lockedColumnKeys, cellErrors, onFlowOpen }: CardProps) {
   const titleColumn = columns.find((column) => column.key === 'title')
   const previousTitle = titleColumn ? row.cells[titleColumn.id]?.value : undefined
   const mentions = useDatabaseMentions()
-  const title = displayMentionText(String(previousTitle || 'Sem título'), mentions?.resolve, mentions?.unavailable)
+  const title = displayMentionText(formatTextValue(String(previousTitle || 'Sem título'), titleColumn?.mask), mentions?.resolve, mentions?.unavailable)
   const locked = (column: HeaderCol) => Boolean(lockedColumnKeys?.has(column.key === 'title' ? 'title' : column.id))
-  const properties = databaseCardProperties(row, columns.filter((column) => column !== titleColumn), Boolean(editing))
-  const commit = (column: HeaderCol, value: unknown) => {
-    if (!overlay && !locked(column)) onCellChange?.({ rowId: row.id, columnId: column.id, value, previousValue: row.cells[column.id]?.value })
-  }
-  return <article data-board-card={row.id} inert={overlay || undefined} aria-hidden={overlay || undefined} className={cn('group relative w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-foreground/10 p-3 text-sm shadow-sm', BACKGROUNDS[color], overlay && 'pointer-events-none shadow-lg')}
+  const properties = databaseCardProperties(row, columns.filter((column) => column !== titleColumn), true)
+  const canEditTitle = editing && titleColumn && onCellChange && !locked(titleColumn) && !overlay
+  const announceTitleEditing = useCellEditingPresence(row.id, titleColumn?.id, Boolean(canEditTitle))
+  return <article data-board-card={row.id} inert={overlay || undefined} aria-hidden={overlay || undefined} className={cn('group relative w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-foreground/10 bg-[color-mix(in_srgb,var(--background)_55%,var(--floating-input))] p-3 text-sm shadow-sm', overlay && 'pointer-events-none shadow-lg')}
     onDoubleClick={(event) => {
       if (!overlay && !(event.target as HTMLElement).closest('button,input,textarea,[role="combobox"]')) onEdit?.(row.id)
     }} onKeyDown={(event) => { if (editing && event.key === 'Escape') onFinish?.() }}
@@ -116,33 +147,20 @@ function BoardCardContent({ row, columns, color, showLabels, editing, autoFocus,
     }}>
     <div className="flex items-start gap-1.5">
       <button type="button" aria-label={`Arrastar ${title}`} className={cn(handleClass, '-ml-1 flex size-6 shrink-0 items-center justify-center', overlay && 'opacity-70')} disabled={!handle} {...handle}><Icon icon="lucide:grip-vertical" className="size-4" /></button>
-      <h3 className="min-w-0 flex-1 break-words font-semibold leading-6">
-        {editing && titleColumn && onCellChange && !locked(titleColumn) && !overlay ? <TextCellEditor multiline column={titleColumn} rowId={row.id}
+      <h3 className="relative min-w-0 flex-1 break-words font-semibold leading-6">
+        {canEditTitle ? <TextCellEditor multiline column={titleColumn} rowId={row.id}
           value={previousTitle} autoFocus={autoFocus} hasError={cellErrors?.has(cellErrorKey(row.id, titleColumn.id))}
-          className="[font:inherit]" inputClassName="min-h-6 border-0 p-0 break-words [font:inherit]" onCommit={(value) => commit(titleColumn, value)}
+          className="[font:inherit]" inputClassName="min-h-6 rounded-none border-0 p-0 break-words [font:inherit]" onEditingChange={announceTitleEditing}
+          onCommit={(value) => onCellChange({ rowId: row.id, columnId: titleColumn.id, value, previousValue: previousTitle })}
           onExternalConflict={() => onCellEditConflict?.({ rowId: row.id, columnId: titleColumn.id, columnTitle: titleColumn.title, value: previousTitle, displayValue: title })} /> : title}
+        {titleColumn && !overlay ? <CellPresenceIndicator rowId={row.id} columnId={titleColumn.id} /> : null}
       </h3>
       {editing && !overlay ? <button type="button" aria-label="Concluir edição" title="Concluir edição" onClick={onFinish} className={cn('flex size-6 shrink-0 items-center justify-center rounded transition-colors', CARD_ACTION_HOVERS[color])}><Icon icon="lucide:check" className="size-4" /></button> : null}
       {onOpenRow ? <button type="button" aria-label={`Abrir ${title}`} onClick={() => !overlay && onOpenRow(row)} className={cn('flex size-6 shrink-0 items-center justify-center rounded opacity-50 transition-colors hover:opacity-100', CARD_ACTION_HOVERS[color])}><Icon icon="lucide:arrow-up-right" className="size-4" /></button> : null}
     </div>
-    {properties.length ? <dl className="mt-3 flex w-full min-w-0 max-w-full flex-col items-start gap-2 overflow-hidden">
-      {properties.map((property) => {
-        const column = property.column
-        const Editor = property.type === 'text' ? BoardTextCellEditor : CELL_EDITORS[property.type]
-        return <div key={property.id} className={cn('flex w-full min-w-0 max-w-full items-start overflow-hidden', showLabels && 'gap-1.5')}>
-          <dt className={cn('min-w-0 max-w-[50%] shrink truncate text-xs opacity-60', !showLabels && 'sr-only')}>{property.label}:</dt>
-          <dd className="min-w-0 flex-1 overflow-hidden">
-            {property.type === 'flow' ? <FlowActionButton column={column} disabled={locked(column) || !column.flow || !onFlowOpen}
-              onClick={() => !overlay && onFlowOpen?.(row, column)} />
-              : editing && Editor && onCellChange && !locked(column) && !overlay
-                ? <Editor column={column} rowId={row.id} value={property.rawValue} onCommit={(value) => commit(column, value)}
-                  hasError={cellErrors?.has(cellErrorKey(row.id, column.id))}
-                  onExternalConflict={() => onCellEditConflict?.({ rowId: row.id, columnId: column.id, columnTitle: column.title, value: property.rawValue, displayValue: property.value })} />
-                : mappedProps[property.type](property, { compact: true })}
-          </dd>
-          {locked(column) ? <Icon icon="lucide:lock-keyhole" aria-label="Coluna bloqueada" className="ml-1 size-3 shrink-0 opacity-40" /> : null}
-        </div>
-      })}
+    {properties.length ? <dl className="mt-3 flex w-full min-w-0 max-w-full flex-col items-start gap-2 overflow-hidden empty:hidden">
+      {properties.map((property) => <BoardCardProperty key={property.id} {...{ property, row, showLabels, editing, overlay, onCellChange, onCellEditConflict, cellErrors, onFlowOpen }}
+        locked={locked(property.column)} />)}
     </dl> : null}
   </article>
 }
@@ -172,7 +190,7 @@ function BoardOptionEditor({ title, color, onChange, onFinish }: {
   }
   return <div className="m-2 mb-0 flex items-center gap-2 rounded-lg bg-background p-2">
     <ColorPicker label="Cor da opção" value={color} onPick={(next) => onChange({ color: next })} />
-    <TextField autoFocus aria-label="Nome da opção" surface="plain" size="sm" className="min-w-0 flex-1"
+    <TextInput autoFocus aria-label="Nome da opção" surface="plain" size="sm" className="min-w-0 flex-1"
       value={name.draft} onFocus={name.focus} onChange={(event) => name.change(event.target.value)} onBlur={commit}
       onKeyDown={(event) => {
         if (event.key === 'Enter') { event.currentTarget.blur(); onFinish() }
@@ -185,10 +203,12 @@ function BoardOptionEditor({ title, color, onChange, onFinish }: {
 const BoardAddButton = memo(function BoardAddButton({ color, onAdd, disabled, overlay }: {
   color: OptionColor; onAdd: () => void; disabled?: boolean; overlay?: boolean
 }) {
-  return <button type="button" disabled={disabled} onClick={() => !overlay && onAdd()}
-    className={cn('m-2 mt-0 flex items-center justify-center gap-1 rounded-lg border border-dashed py-2 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait', ADD_BUTTON_COLORS[color])}>
-    <Icon icon="lucide:plus" className="size-4" />Adicionar card
-  </button>
+  return <div className="m-2 mt-0 rounded-lg" style={{ backgroundColor: `color-mix(in srgb, var(--background) 90%, var(--color-p-${color}-500))` }}>
+    <button type="button" disabled={disabled} onClick={() => !overlay && onAdd()}
+      className={cn('flex w-full items-center justify-center gap-1 rounded-lg border border-dashed py-2 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait', ADD_BUTTON_COLORS[color])}>
+      <Icon icon="lucide:plus" className="size-4" />Adicionar card
+    </button>
+  </div>
 })
 
 export const BoardColumn = memo(function BoardColumn({ optionKey, title, color, count, collapsed, overlay, handle, onToggle, onAdd, addDisabled, onOptionChange, children, reducedMotion }: ColumnProps) {
@@ -200,9 +220,9 @@ export const BoardColumn = memo(function BoardColumn({ optionKey, title, color, 
   const edit = () => { if (canEdit) { if (collapsed) onToggle?.(); setEditing(true) } }
   return <motion.section initial={false} data-board-column={optionKey} data-collapsed={collapsed || undefined} inert={overlay || undefined} aria-hidden={overlay || undefined}
     animate={{ width: collapsed ? 48 : 320 }} transition={{ duration: reducedMotion ? 0 : .2 }}
-    className={cn('flex min-h-64 shrink-0 flex-col overflow-hidden rounded-xl border border-foreground/10', BACKGROUNDS[color], overlay && 'pointer-events-none shadow-lg')}>
+    className={cn('flex min-h-64 flex-1 flex-col overflow-hidden rounded-xl border border-foreground/10', OPTION_COLOR_SWATCH[color], overlay && 'pointer-events-none h-full shadow-lg')}>
     <header onDoubleClick={(event) => { if (!(event.target as HTMLElement).closest('button,input')) edit() }}
-      className={cn('group flex shrink-0 items-center gap-2 p-2 text-white', OPTION_COLOR_SWATCH[color], collapsed && 'flex-1 flex-col')}>
+      className={cn('group flex shrink-0 items-center gap-2 p-2 text-white', collapsed && 'flex-1 flex-col')}>
       <button type="button" aria-label={`Arrastar Board ${title}`} disabled={!handle || editing} className={cn(handleClass, overlay && 'opacity-70')} {...(editing ? undefined : handle)}><Icon icon="lucide:grip-vertical" className="size-4" /></button>
       <div className={cn(collapsed ? 'flex h-40 w-6 items-center justify-center' : 'min-w-0 flex-1')}>
         <motion.span animate={{ rotate: collapsed ? 90 : 0 }} transition={{ duration: reducedMotion ? 0 : .2 }}
@@ -250,8 +270,8 @@ const SortableColumn = memo(function SortableColumn({ optionKey, disabled, place
   const handle = useMemo(() => disabled ? undefined : { ...sortable.attributes, ...sortable.listeners }, [disabled, sortable.attributes, sortable.listeners])
   const setNodeRef = sortable.setNodeRef, setDropRef = droppable.setNodeRef
   const setRef = useCallback((node: HTMLDivElement | null) => { nodeRef.current = node; setNodeRef(node); setDropRef(node) }, [setNodeRef, setDropRef])
-  return <div ref={setRef} className="shrink-0">
-    <motion.div layout="position" className="relative" style={placeholder ? { width, height } : undefined}>
+  return <div ref={setRef} className="flex shrink-0">
+    <motion.div layout="position" className="relative flex flex-col" style={placeholder ? { width, height } : undefined}>
       {placeholder ? <DragPlaceholder /> : children(handle)}
     </motion.div>
   </div>
@@ -284,7 +304,7 @@ interface LaneProps {
 // update their sensors while unchanged column and card visuals stay memoized.
 const BoardLane = memo(function BoardLane({ option, ids, rowById, presentation, collapsed, overlay, handle, reducedMotion,
   canDrag, pending, activeCardId, activeHeight, editingRowId, createdRowId, onToggle, onAdd, onOptionChange, total, pagination }: LaneProps) {
-  const color = option.color && option.color in BACKGROUNDS ? option.color : 'purple'
+  const color = option.color && option.color in OPTION_COLOR_SWATCH ? option.color : 'purple'
   const toggle = useCallback(() => onToggle?.(option.id), [onToggle, option.id])
   const add = useCallback(() => onAdd?.(option.id), [onAdd, option.id])
   const change = useCallback((patch: Pick<ColumnOption, 'label'> | Pick<ColumnOption, 'color'>) => onOptionChange?.(option.id, patch), [onOptionChange, option.id])
@@ -352,7 +372,7 @@ const collisionDetection: CollisionDetection = (args) => {
 const measuring = { droppable: { strategy: MeasuringStrategy.Always } }
 const pointerOptions = { activationConstraint: { distance: 4 } }
 
-export function BoardView({ columns, rows, allRows = rows, config, onConfigChange, onMove, onCreateRow, createRequest = 0,
+export function BoardView({ columns, rows, allRows = rows, config, onConfigChange, onMove, onCreateRow, onRequestCreateRow, createRequest = 0,
   onOpenRow, onCellChange, onCellEditConflict, onColumnConfigChange, onColumnOptionsChange, onFlowConfigChange, onFlowLoadMacros, buildFlowMacroSections,
   onFlowExecute, lockedColumnKeys, cellErrors, pagination }: BoardViewProps) {
   const reducedMotion = useReducedMotion()
@@ -459,14 +479,17 @@ export function BoardView({ columns, rows, allRows = rows, config, onConfigChang
   }, [deletedRowIds, revoked, createdRow, editingRowId, flowTarget, active])
 
   const addRow = useCallback(async (key: string) => {
-    if (!column || !onCreateRow || pending || (key !== BOARD_UNASSIGNED && selectLocked)) return
+    if (!column || pending || (key !== BOARD_UNASSIGNED && selectLocked)) return
+    const input = {selectColumnId: column.id, optionId: key === BOARD_UNASSIGNED ? null : key}
+    if (onRequestCreateRow) { onRequestCreateRow(input); return }
+    if (!onCreateRow) return
     setPending(true); setError(null)
     try {
-      const row = await onCreateRow({ selectColumnId: column.id, optionId: key === BOARD_UNASSIGNED ? null : key })
+      const row = await onCreateRow(input)
       if (row) { setCreatedRow(row); setEditingRowId(row.id) }
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível criar o card') }
     finally { setPending(false) }
-  }, [column, onCreateRow, pending, selectLocked])
+  }, [column, onCreateRow, onRequestCreateRow, pending, selectLocked])
   useEffect(() => {
     if (previousCreateRequest.current === createRequest) return
     previousCreateRequest.current = createRequest
@@ -562,10 +585,11 @@ export function BoardView({ columns, rows, allRows = rows, config, onConfigChang
       createdRowId={createdRow && ids.includes(createdRow.id) ? createdRow.id : undefined}
       onToggle={onConfigChange ? toggleOption : undefined}
       onOptionChange={onColumnOptionsChange && key !== BOARD_UNASSIGNED && !selectLocked ? changeOption : undefined}
-      onAdd={onCreateRow && (key === BOARD_UNASSIGNED || !selectLocked) ? addRow : undefined} />
+      onAdd={(onRequestCreateRow || onCreateRow) && (key === BOARD_UNASSIGNED || !selectLocked) ? addRow : undefined} />
   }
   const flowColumn = flowTarget ? columns.find((entry) => entry.id === flowTarget.columnId) : undefined
   const flowLocked = Boolean(flowColumn && lockedColumnKeys?.has(flowColumn.id))
+  const activeColor = active ? options.find((option) => option.id === active.optionKey)?.color ?? 'purple' : 'purple'
   if (!column) return <p className="rounded-xl border border-dashed border-divider p-8 text-center text-sm opacity-60">Adicione uma propriedade select ou escolha uma nas configurações do Board.</p>
   return <MotionConfig reducedMotion="user" transition={{ duration: .2 }}><div data-database-board aria-busy={pending || undefined}>
     {error ? <p role="alert" className="mb-3 text-sm text-p-red">{error}</p> : null}
@@ -584,10 +608,10 @@ export function BoardView({ columns, rows, allRows = rows, config, onConfigChang
       </motion.div>
       {createPortal(<DragOverlay dropAnimation={reducedMotion ? null : { duration: 200, easing: 'ease-out' }}>
         {active ? <div style={{ width: active.width, height: active.height }}>
-          {active.kind === 'card' && active.row ? <div className="rounded-xl bg-background"><div className={cn('rounded-xl', BACKGROUNDS[options.find((option) => option.id === active.optionKey)?.color ?? 'purple'])}>
-            <BoardCard {...presentation} row={active.row} color={options.find((option) => option.id === active.optionKey)?.color ?? 'purple'}
+          {active.kind === 'card' && active.row ? <div className={cn('rounded-xl', OPTION_COLOR_SWATCH[activeColor])}>
+            <BoardCard {...presentation} row={active.row} color={activeColor}
               editing={editingRowId === active.row.id} autoFocus={createdRow?.id === active.row.id} overlay />
-          </div></div> : renderColumn(active.optionKey, undefined, true)}
+          </div> : renderColumn(active.optionKey, undefined, true)}
         </div> : null}
       </DragOverlay>, document.body)}
     </DndContext>

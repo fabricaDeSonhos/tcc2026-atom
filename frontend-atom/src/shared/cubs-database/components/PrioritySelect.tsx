@@ -7,7 +7,8 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Icon } from '@iconify/react'
-import { Button, Checkbox, Popover, TextField, Tooltip, cn } from 'cubs-components'
+import { Button, Checkbox, Popover, Tooltip, cn } from 'cubs-components'
+import { SelectTrigger, TextInput } from 'cubs-components/forms'
 
 import { reorderPriorityValues } from '../prioritySelect'
 import { useSortableSensors } from './dndSensors'
@@ -80,7 +81,7 @@ function PriorityOptionRow({
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
         'flex min-h-9 min-w-0 items-center gap-3 rounded px-2 py-1.5 text-sm transition-colors hover:bg-active',
-        checked && 'bg-p-purple-500/10',
+        checked && 'bg-primary-500/10',
         option.disabled && 'pointer-events-none opacity-50',
         isDragging && 'relative z-10 opacity-80 shadow-lg',
       )}
@@ -121,7 +122,7 @@ function PriorityOptionRow({
       </Tooltip>
       {priority !== null && (
         <span
-          className="shrink-0 rounded-full bg-p-purple-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-p-purple"
+          className="shrink-0 rounded-full bg-primary-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-primary-ink"
           aria-label={`${labels.priority}: ${priority + 1}`}
         >
           {priority + 1}
@@ -213,7 +214,7 @@ export function PrioritySelect({
   }
 
   const panel = <>
-      <TextField
+      <TextInput
         type="search"
         size="sm"
         surface={inline ? 'plain' : 'background'}
@@ -286,7 +287,7 @@ export function PrioritySelect({
     return <section aria-label={labels.trigger} aria-disabled={disabled} className={cn('min-w-0', disabled && 'opacity-50', className)}>
       <div className="mb-2 flex items-center justify-between gap-2 px-1 text-sm font-medium">
         <span>{labels.trigger}</span>
-        <span className="rounded-full bg-p-purple-500/15 px-1.5 text-xs font-semibold text-p-purple">{activeValue.length}</span>
+        <span className="rounded-full bg-primary-500/15 px-1.5 text-xs font-semibold text-primary-ink">{activeValue.length}</span>
       </div>
       {panel}
     </section>
@@ -298,23 +299,20 @@ export function PrioritySelect({
       onOpenChange={handleOpenChange}
       className="w-80 p-2"
       trigger={
-        <Button
-          variant="outlined"
-          color="from-theme"
+        <SelectTrigger
           disabled={disabled}
           aria-label={labels.trigger}
           aria-expanded={open}
-          className={cn('h-8 gap-1.5 px-2 font-normal', className)}
+          className={cn('w-auto', className)}
         >
-          <Icon icon={icon} fontSize={17} />
+          <Icon icon={icon} aria-hidden="true" fontSize={16} className="shrink-0" />
           <span>{labels.trigger}</span>
           {activeValue.length > 0 && (
-            <span className="rounded-full bg-p-purple-500/15 px-1.5 text-xs font-semibold text-p-purple">
+            <span className="rounded-full bg-primary-500/15 px-1.5 text-xs font-semibold text-primary-ink">
               {activeValue.length}
             </span>
           )}
-          <Icon icon="lucide:chevron-down" fontSize={14} className="opacity-60" />
-        </Button>
+        </SelectTrigger>
       }
     >
       {panel}

@@ -6,7 +6,6 @@ export interface ColumnWidthPreview {
 }
 
 export interface EditorInteractionState {
-  activeDropId: string | null
   columnWidthPreview: Readonly<Record<string, number>>
   clearColumnWidthPreview: () => void
   setColumnWidthPreview: (columns: readonly ColumnWidthPreview[]) => void

@@ -153,6 +153,10 @@ export class AuthService {
     }
   }
 
+  updateProfileName(userId: string, name: string): Promise<AuthUser> {
+    return apiService.put<AuthUser>('/users/' + encodeURIComponent(userId), { name })
+  }
+
   /**
    * Encerra a sessão NO SERVIDOR. Não basta esquecer o token local: o refresh
    * é um bearer de 7 dias, e uma cópia vazada continuaria valendo. O backend

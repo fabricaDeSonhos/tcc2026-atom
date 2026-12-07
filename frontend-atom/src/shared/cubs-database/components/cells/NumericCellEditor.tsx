@@ -1,8 +1,10 @@
 import { memo } from 'react'
-import { TextField, unmask, unmaskCurrencyCents } from 'cubs-components'
+import { cn, unmask, unmaskCurrencyCents } from 'cubs-components'
+import { TextInput } from 'cubs-components/forms'
 
 import type { CellEditorProps, NumberFormat } from '../../types'
 import { formatNumericValue } from '../../utils'
+import { TEXT_APPEARANCE_FIELD } from './appearance'
 import { useExternalDraft } from './useExternalDraft'
 
 /** Caminho de volta: texto do campo → valor numérico cru. `null` = ilegível. */
@@ -30,6 +32,8 @@ export const NumericCellEditor = memo(function NumericCellEditor({
   onCommit,
   onExternalConflict,
   hasError,
+  onEditingChange,
+  appearance = 'cell',
 }: CellEditorProps) {
   const initial = formatNumericValue(value, column.format)
   const field = useExternalDraft(initial, {
@@ -55,19 +59,19 @@ export const NumericCellEditor = memo(function NumericCellEditor({
   }
 
   return (
-    <TextField
+    <TextInput
       aria-label={column.title}
       aria-invalid={hasError || undefined}
       surface="plain"
       size="sm"
       className="w-full"
-      inputClassName="tabular-nums"
+      inputClassName={cn('tabular-nums', appearance === 'text' && TEXT_APPEARANCE_FIELD)}
       inputMode={column.format ? 'numeric' : 'decimal'}
       mask={column.format}
       value={field.draft}
-      onFocus={field.focus}
+      onFocus={event => { field.focus(event); onEditingChange?.(true) }}
       onChange={(event) => field.change(event.target.value)}
-      onBlur={commit}
+      onBlur={() => { onEditingChange?.(false); commit() }}
       onKeyDown={(event) => {
         if (event.key === 'Enter') event.currentTarget.blur()
         if (event.key === 'Escape') {

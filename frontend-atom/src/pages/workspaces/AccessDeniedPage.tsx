@@ -23,7 +23,7 @@ export function AccessDeniedPage() {
         <Button
           type="button"
           variant="filled"
-          color="purple"
+          color="primary"
           className="mt-6"
         onClick={() => navigate({ to: '/$lang/workspaces', params: { lang }, search: { choose: true, tab: 'workspaces' } })}
         >

@@ -41,6 +41,7 @@ import type {
   CellColumnType,
   ColumnCreatedPayload,
   ColumnUpdatedPayload,
+  RowOrderUpdatedPayload,
   RowUpdatedPayload,
   ViewUpdatedPayload,
 } from '@/services/realtime-contract-v1'
@@ -54,6 +55,13 @@ export type DatabaseRealtimeEvent =
   | { type: 'column-created'; payload: ColumnCreatedPayload }
   | { type: 'column-updated'; payload: ColumnUpdatedPayload }
   | { type: 'view-updated'; payload: ViewUpdatedPayload }
+
+export function rowOrderCellEvent(payload: RowOrderUpdatedPayload): Extract<DatabaseRealtimeEvent, { type: 'cell-updated' }> | undefined {
+  const { pageId, rowId, updatedAt, originUserId, selectChange } = payload
+  if (!selectChange) return undefined
+  return { type: 'cell-updated', payload: { pageId, rowId, updatedAt, originUserId,
+    columnId: selectChange.columnId, columnType: 'select', value: selectChange.optionId } }
+}
 
 /**
  * Relógio por chave: guarda o `updatedAt` do último evento APLICADO em cada
@@ -84,6 +92,7 @@ export function isRealtimeCellValue(value: unknown, columnType: CellColumnType):
       return typeof value === 'object' && !Array.isArray(value)
     case 'formula': return false // Computed per user through authorized projections.
     case 'relation':
+    case 'multi-select':
       return Array.isArray(value) && value.every((id) => typeof id === 'string')
   }
 }
@@ -103,6 +112,7 @@ function writeCell(
   if (rowIndex < 0) return null
 
   const row = database.rows[rowIndex]
+  if (Object.is(row.cells[columnId]?.value, value ?? undefined)) return database
   const cells = { ...row.cells }
   if (value === null || value === undefined) delete cells[columnId]
   else cells[columnId] = { value }

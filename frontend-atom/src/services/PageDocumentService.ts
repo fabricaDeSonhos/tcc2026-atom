@@ -1,13 +1,15 @@
 import type { JSONContent } from '@tiptap/core'
 
 import { apiService } from '@/services/ApiService'
+import type { DocumentMode } from '@/services/realtime-contract-v1'
 import { decodePageDocument, encodePageDocument } from '@/shared/page-document-codec'
 
 export interface PageDocumentRecord {
   content: JSONContent | null
   revision: number
+  mode?: DocumentMode
 }
-interface PageDocumentWireRecord { content: unknown; revision: number }
+interface PageDocumentWireRecord { content: unknown; revision: number; mode?: DocumentMode }
 
 export class PageDocumentService {
   async load(pageId: string): Promise<PageDocumentRecord> {

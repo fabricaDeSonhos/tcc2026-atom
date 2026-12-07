@@ -6,18 +6,29 @@ export type { BoardViewConfig, BoardMoveInput, BoardCreateInput, FlowButtonConfi
 
 export { ViewTabsBar } from './components/ViewTabsBar'
 export type { ViewTabsBarProps } from './components/ViewTabsBar'
-export { FormView } from './components/FormView'
-export type { FormViewLabels, FormViewMode, FormViewProps } from './components/FormView'
+export { FormView, formFieldAlignmentClasses, formSubmitAlignmentClasses } from './components/FormView'
+export type { FormFieldAlignment, FormSubmitLayout, FormViewLabels, FormViewMode, FormViewProps } from './components/FormView'
 export { FormFieldControl } from './components/FormFieldControl'
 export type { FormInputField } from './formView'
+export { parseFormVisibilityRules, visibleFormFieldIds, type FormVisibilityRule } from './formVisibility'
 export { TableView } from './components/TableView'
 export type { TableViewProps } from './components/TableView'
+export type { ConfirmRowsTrash } from './components/BatchTrashButton'
 export { GridView, GridContainer, GridTile } from './components/GridView'
 export { CalendarView, type CalendarViewLabels, type CalendarViewProps } from './components/CalendarView'
 export { HeatmapView } from './components/HeatmapView'
 export { BoardView, type BoardViewProps } from './components/BoardView'
 export { BOARD_UNASSIGNED, parseBoardConfig } from './boardView'
-export { ColumnLockSettings, type ColumnLockSettingsLabels } from './components/ColumnLockSettings'
+export {
+  AccessSettings,
+  ColumnLockSettings,
+  type AccessFocusRequest,
+  type AccessSettingsLabels,
+  type AccessSettingsProps,
+  type AccessSettingsTab,
+  type ColumnLockSettingsLabels,
+} from './components/ColumnLockSettings'
+export { isViewVisibleTo, mainViewOrder, mergeVisibleViewOrder, visibleViewSettings } from './viewVisibility'
 export { FlowEditorDialog } from './components/FlowEditorDialog'
 export { createDefaultFlowDefinition } from './flowDefinition'
 export {
@@ -82,6 +93,10 @@ export {
   createDefaultFormViewConfig,
   DEFAULT_FORM_SUBMIT_ICON,
   DEFAULT_FORM_SUBMIT_LABEL,
+  YES_NO_OPTIONS,
+  parseFormFieldPresentation,
+  serializeFormValue,
+  formVisibilityAnswer,
   flowColumns,
   formFieldColumns,
   formInputFieldFromColumn,
@@ -137,6 +152,7 @@ export type {
   FlowDefinitionV1,
   FlowDefinitionV2,
   FlowDialogTarget,
+  FlowAlertStepV2,
   FlowEmailNode,
   FlowExecutionResult,
   FlowMacroGroup,
@@ -152,6 +168,7 @@ export type {
   FlowStartNode,
   FlowSwitchNode,
   FormFieldAnswer,
+  FormFieldPresentation,
   FormSubmissionInput,
   FormViewConfig,
   HeatmapConfig,
@@ -183,6 +200,7 @@ export {
   cellErrorKey,
   formatCellValue,
   formatNumericValue,
+  formatTextValue,
   inferColumnType,
   reorderByIds,
   resolveColumnTypes,
@@ -225,6 +243,7 @@ export type {
 } from './viewFilterUrl'
 export {
   applyViewFilters,
+  filterColumnType,
   canonicalizeViewFilters,
   getFilterCondition,
   hasViewFilters,
@@ -247,7 +266,7 @@ export { DatabaseMentionProvider, PageMentionProvider, RowMentionProvider, useDa
 export type { PageMentionData } from './mentions'
 export {MODAL_CREATE_VIEW_TYPES, calendarSelectionValue} from './creation'
 export type {DatabaseCreateRequest, DatabaseEditRequest} from './creation'
-export {PagePropertyFields} from './components/PagePropertyFields'
+export {PagePropertyFields, type PagePropertyConfiguration} from './components/PagePropertyFields'
 
 export { TimelineView } from './components/TimelineView'
 export type { TimelineViewProps } from './components/TimelineView'

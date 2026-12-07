@@ -15,6 +15,29 @@ const rowId = '01KXVZ0000ROW000000000001'
 const columnId = '01KXVZ0000COLUMN00000001'
 const url = `/pages/${rowId}/column/${columnId}/value`
 
+describe('PageWriteService — seleção múltipla', () => {
+  beforeEach(() => vi.resetAllMocks())
+
+  it.each([true, false])('waits for a pending creation before saving the next selection (first write succeeds: %s)', async (success) => {
+    let settle!: () => void
+    api.post.mockImplementationOnce(() => new Promise((resolve, reject) => {
+      settle = () => success ? resolve({}) : reject(new Error('Falha ao salvar'))
+    })).mockResolvedValue({})
+    api.put.mockResolvedValue({})
+    const service = new PageWriteService()
+    const change = { rowId, columnId }
+    const first = service.saveCell({ ...change, value: ['urgent'], previousValue: undefined })
+    const next = service.saveCell({ ...change, value: ['review', 'urgent'], previousValue: ['urgent'] })
+    expect(api.post).toHaveBeenCalledExactlyOnceWith(url, { value: ['urgent'] })
+    expect(api.put).not.toHaveBeenCalled()
+    const firstResult = success ? expect(first).resolves.toEqual({}) : expect(first).rejects.toThrow('Falha ao salvar')
+    settle()
+    await firstResult
+    await next
+    expect(success ? api.put : api.post).toHaveBeenLastCalledWith(url, { value: ['review', 'urgent'] })
+  })
+})
+
 describe('PageWriteService — tamanho da Grade', () => {
   it('sends only changed Board preferences', async () => {
     await new PageWriteService().patchView('parent', 'view', { board: { showPropertyLabels: false } })
@@ -68,6 +91,14 @@ describe('PageWriteService.deleteRows', () => {
 
   it('não faz requisição para seleção vazia', async () => {
     await expect(new PageWriteService().deleteRows([])).resolves.toEqual({ deletedRowIds: [], failures: [] })
+    expect(api.delete).not.toHaveBeenCalled()
+  })
+
+  it('envia a seleção global do Grid em uma requisição', async () => {
+    const selection = { all: true as const, filters: { version: 2 as const, clauses: [], groupBy: [] }, excludedRowIds: [], expectedCount: 1 }
+    api.post.mockResolvedValueOnce({ deletedRowIds: [rowId] })
+    await expect(new PageWriteService().deleteAllGridRows('parent', 'view', selection)).resolves.toEqual({ deletedRowIds: [rowId], failures: [] })
+    expect(api.post).toHaveBeenCalledExactlyOnceWith('/pages/parent/views/view/rows/trash', selection)
     expect(api.delete).not.toHaveBeenCalled()
   })
 })
@@ -220,14 +251,14 @@ describe('PageWriteService — views atômicas', () => {
     const pageId = '01KXVZ0000PAGE00000000001'
     await new PageWriteService().createView(pageId, 'board', 'Quadros', {
       key: 'title',
-      column_name: 'Docente',
-      publicKey: { key: 'docente', aliases: [] },
+      column_name: 'Gestor',
+      publicKey: { key: 'gestor', aliases: [] },
     })
 
     expect(api.post).toHaveBeenCalledWith(`/pages/${pageId}/views`, {
       type: 'board',
       name: 'Quadros',
-      title: { key: 'title', column_name: 'Docente' },
+      title: { key: 'title', column_name: 'Gestor' },
     })
   })
 
@@ -282,25 +313,29 @@ describe('PageWriteService — views atômicas', () => {
       urlKey: { key: 'tabela', aliases: [] },
       title: {
         key: 'title',
-        column_name: 'Docente',
-        publicKey: { key: 'docente', aliases: ['professor'] },
+        column_name: 'Gestor',
+        publicKey: { key: 'gestor', aliases: ['consultor'] },
       },
       columnWidths: { [columnId]: 320 },
       gridPropertyIds: [columnId],
+      gridShowPropertyLabels: false,
       dateColumnId: '01KXVZ0000COL000000000002',
       colorColumnId: null,
       calendarPropertyIds: [columnId],
       calendarShowPropertyLabels: false,
+      createPageButtonLabel: '',
     })
 
     expect(api.patch).toHaveBeenCalledWith(`/pages/${pageId}/views/${viewId}`, {
-      title: { key: 'title', column_name: 'Docente' },
+      title: { key: 'title', column_name: 'Gestor' },
       columnWidths: { [columnId]: 320 },
       gridPropertyIds: [columnId],
+      gridShowPropertyLabels: false,
       dateColumnId: '01KXVZ0000COL000000000002',
       colorColumnId: null,
       calendarPropertyIds: [columnId],
       calendarShowPropertyLabels: false,
+      createPageButtonLabel: '',
     })
   })
 

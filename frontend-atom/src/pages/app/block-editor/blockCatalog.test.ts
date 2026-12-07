@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   DEFAULT_EDITOR_BLOCK_OPTION_ID,
   EDITOR_BLOCK_OPTIONS,
+  EDITOR_BLOCK_SECTIONS,
   insertBlockFromCatalog,
 } from './blockCatalog'
 import { createEditorExtensions } from './editorExtensions'
@@ -43,16 +44,10 @@ function createEditor(text = 'Bloco atual') {
 }
 
 describe('editor block catalog', () => {
-  it('mantém texto como ação padrão e a imagem inline em base64', () => {
+  it('mantém texto como ação padrão e não oferece bloco de imagem', () => {
     expect(DEFAULT_EDITOR_BLOCK_OPTION_ID).toBe('text')
-    expect(EDITOR_BLOCK_OPTIONS.image.payload).toMatchObject({
-      action: 'select-image',
-      image: {
-        compressionPreset: 'aggressive',
-        encoding: 'data-url',
-        storage: 'inline-base64',
-      },
-    })
+    expect(Object.keys(EDITOR_BLOCK_OPTIONS)).not.toContain('image')
+    expect(EDITOR_BLOCK_SECTIONS.flatMap(section => section.options)).not.toContain('image')
   })
 
   it.each([

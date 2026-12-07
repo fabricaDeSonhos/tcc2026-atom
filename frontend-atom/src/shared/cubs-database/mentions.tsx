@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react'
-import { displayMentionText, type MentionInputConfig } from 'cubs-components'
+import { displayMentionText, formatDatePickerValue, type MentionInputConfig } from 'cubs-components'
 import type { HeaderCol, RowData } from './types'
 import { databaseCardProperties } from './calendarItems'
 
@@ -71,12 +71,13 @@ export function RowMentionProvider({ row, columns, children }: { row: RowData; c
     const title = allColumns.find((column) => column.key === 'title' || column.id === 'page_title')
     return { id: row.id, title: String(row.cells[title?.id ?? 'page_title']?.value ?? ''), titleName: columns.find((column) => column.key === 'title')?.title ?? title?.title,
       columns: allColumns.filter((column) => column !== title && column.type !== 'flow').map((column) => {
-        if (column.type === 'formula' || column.type === 'relation' || column.type === 'extract_as') {
+        if (column.type === 'formula' || column.type === 'relation' || column.type === 'extract_as' || column.type === 'multi-select') {
           const property = databaseCardProperties(row, [column], true)[0]
           return { id: column.id, name: column.title, value: property?.value ?? '' }
         }
         const raw = row.cells[column.id]?.value
-        const value = column.type === 'select' ? column.options?.find((option) => option.id === raw)?.label : raw
+        const value = column.type === 'date' ? formatDatePickerValue(raw, '')
+          : column.type === 'select' ? column.options?.find((option) => option.id === raw)?.label : raw
         return { id: column.id, name: column.title, value: value == null ? '' : String(value) }
       }),
     }

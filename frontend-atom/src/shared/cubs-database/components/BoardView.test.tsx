@@ -351,7 +351,10 @@ describe('BoardView', () => {
     expect(container.querySelectorAll('[data-board-column]')).toHaveLength(3)
     expect(within(container.querySelector(`[data-board-column="${SECOND}"]`) as HTMLElement).queryByText('Página um')).toBeNull()
     expect(within(container.querySelector(`[data-board-column="${BOARD_UNASSIGNED}"]`) as HTMLElement).getByText('Página dois')).toBeTruthy()
-    expect(container.querySelector('[data-board-card="one"]')?.className).toContain('bg-p-blue-500/10')
+    const firstBoard = container.querySelector(`[data-board-column="${FIRST}"]`)
+    expect(firstBoard?.classList.contains('bg-p-blue-500')).toBe(true)
+    expect(firstBoard?.querySelector('header')?.classList.contains('bg-p-blue-500')).toBe(false)
+    expect(firstBoard?.querySelector('[data-board-card="one"]')?.className).toContain('var(--floating-input)')
   })
   it('edits in the card on double click while a separate button opens the page', () => {
     const change = vi.fn(), open = vi.fn()

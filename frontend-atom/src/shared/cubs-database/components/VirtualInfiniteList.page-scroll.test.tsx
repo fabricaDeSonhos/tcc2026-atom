@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { GridView } from './GridView'
 import { VirtualInfiniteList } from './VirtualInfiniteList'
 import type { DatabasePagination, DatabasePageStream } from '../pagination'
 import type { RowData } from '../types'
@@ -32,6 +33,23 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 describe('page scroll pagination', () => {
+  it('paginates the Grid when the page scroll reaches the last cards', () => {
+    const pagination = bridge()
+    const rootScope = { type: 'root' } as const
+    pagination.streams.root = stream({ scope: rootScope })
+    const { container } = render(<main data-page-scroll style={{ overflowY: 'auto' }}>
+      <GridView columns={[]} rows={rows} tileSize="medium" pagination={pagination} />
+    </main>)
+    const page = container.querySelector('[data-page-scroll]')!
+    const list = container.querySelector('[data-infinite-list]')!
+    const height = parseFloat((list.firstElementChild as HTMLElement).style.height)
+    expect(list.className).not.toContain('overflow-y-auto')
+    fireEvent.scroll(page, { target: { scrollTop: 500 } })
+    expect(pagination.loadNext).not.toHaveBeenCalled()
+    fireEvent.scroll(page, { target: { scrollTop: 200 + height - 320 } })
+    expect(pagination.loadNext).toHaveBeenCalledExactlyOnceWith(rootScope)
+  })
+
   it('shares the page scroll between columns and loads only columns whose retained end is near the viewport', async () => {
     const first = bridge(), second = bridge()
     const { container } = render(<main data-page-scroll style={{ overflowY: 'auto' }}>

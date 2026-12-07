@@ -3,7 +3,8 @@ import { FormProvider, useForm } from 'react-hook-form'
 import { useMutation } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Icon } from '@iconify/react'
-import { Button, TextField } from 'cubs-components'
+import { Button } from 'cubs-components'
+import { TextInput } from 'cubs-components/forms'
 import { useAuth } from '@contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useQueryParams } from '@/hooks/useQueryParams'
@@ -67,12 +68,12 @@ export function SignUpPage() {
         {resend.isError && <p role="alert" className="mt-3 text-sm text-p-red-600">{i18n('pages.sign-up.erro-generico')}</p>}
       </div> : <div className="mt-8">
         <FormProvider {...form}><form className="flex flex-col gap-4" onSubmit={form.handleSubmit((values) => signUp.mutate(values))} noValidate>
-          <TextField name="name" label={i18n('pages.sign-up.campo-nome')} type="text" autoComplete="name"
+          <TextInput name="name" label={i18n('pages.sign-up.campo-nome')} type="text" autoComplete="name"
             placeholder={i18n('pages.sign-up.campo-nome-placeholder')} rules={validators.required()}
             startAdornment={<Icon icon="lucide:user-round" className="size-4 text-light-900" />}
             className="gap-1.5 text-dark-100" inputClassName="h-11 rounded-xl border-light-300 bg-light-200 text-dark-700 placeholder:text-light-900 focus-visible:border-p-purple-400 focus-visible:ring-p-purple-200"
             errorClassName="text-p-red-600" errorInputClassName="border-p-red-600 focus-visible:border-p-red-600 focus-visible:ring-p-red-300/30" />
-          <TextField name="email" label={i18n('pages.sign-up.campo-email')} type="email" autoComplete="email"
+          <TextInput name="email" label={i18n('pages.sign-up.campo-email')} type="email" autoComplete="email"
             placeholder={i18n('pages.sign-up.campo-email-placeholder')} rules={combineRules(validators.required(), validators.email())}
             startAdornment={<Icon icon="lucide:mail" className="size-4 text-light-900" />}
             className="gap-1.5 text-dark-100" inputClassName="h-11 rounded-xl border-light-300 bg-light-200 text-dark-700 placeholder:text-light-900 focus-visible:border-p-purple-400 focus-visible:ring-p-purple-200"

@@ -72,7 +72,7 @@ export function GuidedAddControls({
           side="left"
           align="start"
           sideOffset={6}
-          className="min-w-52"
+          className="min-w-[min(13rem,var(--radix-popover-content-available-width))]"
           trigger={<GuidedAddControl
             axis="vertical"
             label={addColumnLabel}

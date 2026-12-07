@@ -17,7 +17,7 @@ describe('Menu', () => {
     action.click()
 
     expect(onSelect).toHaveBeenCalledOnce()
-    expect(action.className).toContain('glow-purple-hover')
+    expect(action.className).toContain('glow-primary-hover')
     expect(container.firstElementChild?.className).toContain('backdrop-blur-2xl')
   })
 })

@@ -3,6 +3,8 @@ import { MentionTextField, cn } from 'cubs-components'
 import { useDatabaseMentions } from '../../mentions'
 
 import type { CellEditorProps } from '../../types'
+import { formatTextValue } from '../../utils'
+import { TEXT_APPEARANCE_FIELD } from './appearance'
 import { useExternalDraft } from './useExternalDraft'
 
 /**
@@ -27,7 +29,9 @@ export const TextCellEditor = memo(function TextCellEditor({
   inputClassName,
   autoFocus,
   onEditingEnd,
+  onEditingChange,
   multiline = false,
+  appearance = 'cell',
 }: CellEditorProps & { className?: string; inputClassName?: string; autoFocus?: boolean; onEditingEnd?: () => void; multiline?: boolean }) {
   const text = typeof value === 'string' ? value : value == null ? '' : String(value)
   const mentions = useDatabaseMentions(column)
@@ -57,15 +61,13 @@ export const TextCellEditor = memo(function TextCellEditor({
       type={column.mask === 'email' && !mentions ? 'email' : 'text'}
       inputMode={column.mask === 'email' ? 'email' : undefined}
       className={cn('w-full', className)}
-      inputClassName={inputClassName}
+      inputClassName={cn(appearance === 'text' && TEXT_APPEARANCE_FIELD, inputClassName)}
       placeholder={column.key === 'title' ? 'Sem Título' : undefined}
-      // A máscara da coluna (cpf/cep/...) formata a digitação; o valor commitado
-      // já sai mascarado, e o read-only o mostra como está.
       mask={column.mask}
-      value={field.draft}
-      onFocus={field.focus}
+      value={field.draft === text ? formatTextValue(text, column.mask) : field.draft}
+      onFocus={event => { field.focus(event); onEditingChange?.(true) }}
       onValueChange={field.change}
-      onBlur={() => { commit(); onEditingEnd?.() }}
+      onBlur={() => { onEditingChange?.(false); commit(); onEditingEnd?.() }}
       onKeyDown={(event) => {
         if (event.key === 'Enter' && (!multiline || !event.shiftKey)) {
           event.preventDefault()

@@ -31,7 +31,7 @@ export default function PdfPreview({ file }: { file: Blob }) {
           const viewport = page.getViewport({ scale: 1.5 })
           const canvas = document.createElement('canvas')
           canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height)
-          canvas.className = 'mx-auto block h-auto w-full max-w-[900px] bg-white shadow-sm'
+          canvas.className = 'ml-auto block h-auto w-full max-w-[900px] bg-white shadow-sm'
           canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', i18n('pdf.page', { page: number, count: pdf.numPages }))
           const context = canvas.getContext('2d')
           if (!context) throw new Error('Canvas unavailable')

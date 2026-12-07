@@ -1,6 +1,8 @@
 /** Portable formula contracts. This module deliberately has no application dependencies. */
 export type FormulaScalar = number | string | boolean | null;
 export type FormulaColor = 'red' | 'pink' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'grey';
+export type FormulaNumberFormat = 'currency' | 'percentage';
+export type FormulaOutputFormat = FormulaNumberFormat | 'duration-days';
 export interface FormulaMarkup { kind: 'markup'; value: FormulaScalar; color: FormulaColor }
 export interface FormulaPages { kind: 'pages'; databaseId: string; ids: string[] }
 export type FormulaValue = FormulaScalar | FormulaMarkup | FormulaPages | FormulaValue[];
@@ -12,6 +14,7 @@ export type FormulaType =
 export interface FormulaSymbol {
   id: string; name: string; type: string; databaseId: string;
   targetDatabaseId?: string;
+  format?: FormulaNumberFormat;
   source?: string;
   options?: readonly { id: string; value: string }[];
 }
@@ -48,7 +51,7 @@ export interface FormulaContext {
   canReadColumn?: (page: FormulaPage, symbol: FormulaSymbol) => boolean;
 }
 export type EvaluationResult =
-  | { ok: true; value: FormulaValue; valueType: FormulaType; steps: number }
+  | { ok: true; value: FormulaValue; valueType: FormulaType; steps: number; format?: FormulaOutputFormat; currency?: string }
   | { ok: false; error: FormulaDiagnostic; steps?: number };
 export interface EvaluationOptions { steps?: number }
 export interface FormulaToken extends FormulaSpan {

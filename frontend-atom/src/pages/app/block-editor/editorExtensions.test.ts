@@ -9,6 +9,26 @@ import type { EditorBlockKind } from './types'
 
 const schema = getSchema(createEditorExtensions())
 
+it('applies text alignment to headings and paragraphs across a selection and restores it from saved content', () => {
+  const content = { type: 'doc', content: [{ type: 'blockRow', content: [{ type: 'blockColumn', content: [{
+    type: 'editableBlock', attrs: { kind: 'richText' }, content: [
+      { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Título' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: 'Parágrafo' }] },
+    ],
+  }] }] }] }
+  const editor = new Editor({ extensions: createEditorExtensions(), content })
+  try {
+    editor.commands.selectAll()
+    expect(editor.commands.setTextAlign('center')).toBe(true)
+    const reopened = new Editor({ extensions: createEditorExtensions({ publicDocument: true }), content: editor.getJSON(), editable: false })
+    try {
+      const html = reopened.getHTML()
+      expect(html).toContain('<h2 style="text-align: center;">Título</h2>')
+      expect(html).toContain('<p style="text-align: center;">Parágrafo</p>')
+    } finally { reopened.destroy() }
+  } finally { editor.destroy() }
+})
+
 describe('focused empty line placeholder', () => {
   it.each(['heading', 'bulletList', 'taskList'])('shows the initial hint inside an empty %s line and hides it after typing', (kind) => {
     const content = kind === 'heading' ? [{ type: 'heading', attrs: { level: 2 } }]
@@ -79,7 +99,7 @@ function sourceBlock(
 describe('createNextBlockSeed', () => {
   it('converts formatted non-list blocks into an empty rich-text paragraph', () => {
     const heading = schema.nodes.heading.create(
-      { level: 2 },
+      { level: 2, textAlign: 'center' },
       schema.text('Título formatado', [schema.marks.bold.create()]),
     )
 
@@ -87,7 +107,7 @@ describe('createNextBlockSeed', () => {
 
     expect(seed.kind).toBe('richText')
     expect(seed.indent).toBe(0)
-    expect(seed.content.toJSON()).toEqual({ type: 'paragraph' })
+    expect(seed.content.toJSON()).toEqual({ type: 'paragraph', attrs: { textAlign: null } })
   })
 
   it.each([
@@ -174,6 +194,35 @@ describe('new block on Enter', () => {
   })
 })
 describe('empty document invariant', () => {
+  it.each([false, true])('removes an empty block and moves the caret to the previous text (separate column: %s)', (separateColumn) => {
+    const paragraph = schema.nodes.paragraph.create(null, schema.text('Texto'))
+    const blocks = [sourceBlock('richText', paragraph), sourceBlock('richText', schema.nodes.paragraph.create())]
+    const columns = (separateColumn ? blocks.map(block => [block]) : [blocks])
+      .map((items, index) => schema.nodes.blockColumn.create({ id: `column-${index}` }, items))
+    const editor = new Editor({
+      extensions: createEditorExtensions(),
+      content: schema.topNodeType.create(null, schema.nodes.blockRow.create(null, columns)).toJSON(),
+      editorProps: { handleScrollToSelection: () => true },
+    })
+    try {
+      const emptyBlock = separateColumn ? columns[0] : blocks[0]
+      editor.commands.setTextSelection(4 + emptyBlock!.nodeSize)
+      fireEvent.keyDown(editor.view.dom, { key: 'Backspace' })
+      expect(editor.state.doc.firstChild?.childCount).toBe(1)
+      expect(editor.state.doc.firstChild?.firstChild?.childCount).toBe(1)
+      expect(editor.state.doc.textContent).toBe('Texto')
+      expect(editor.state.selection.$from.parentOffset).toBe('Texto'.length)
+
+      editor.commands.deleteRange({ from: 4, to: 9 })
+      fireEvent.keyDown(editor.view.dom, { key: 'Backspace' })
+      expect(editor.state.doc.firstChild?.firstChild?.firstChild?.firstChild?.type.name).toBe('paragraph')
+      expect(editor.commands.insertContent('Novo texto')).toBe(true)
+      expect(editor.state.doc.textContent).toBe('Novo texto')
+    } finally {
+      editor.destroy()
+    }
+  })
+
   it('keeps an editable block after selecting and deleting the whole document', () => {
     const editor = new Editor({
       extensions: createEditorExtensions(),

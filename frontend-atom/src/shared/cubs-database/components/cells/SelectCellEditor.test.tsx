@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { HeaderCol } from '../../types'
@@ -19,6 +20,26 @@ const column: HeaderCol = {
 afterEach(() => cleanup())
 
 describe('SelectCellEditor — seleção e opções', () => {
+  it('aplica cada seleção e remoção sem fechar a lista nem tratar o próprio valor como conflito', () => {
+    const onCommit = vi.fn()
+    const onExternalConflict = vi.fn()
+    function Cell() {
+      const [value, setValue] = useState<unknown>(undefined)
+      return <SelectCellEditor column={{ ...column, type: 'multi-select' }} rowId="row-1" value={value}
+        onExternalConflict={onExternalConflict} onCommit={(next) => { onCommit(next); setValue(next) }} />
+    }
+    render(<Cell />)
+    fireEvent.click(screen.getByRole('button', { name: 'Status' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Em andamento' }))
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith([SECOND])
+    fireEvent.click(screen.getByRole('button', { name: 'Backlog', pressed: false }))
+    fireEvent.click(screen.getByRole('button', { name: 'Em andamento', pressed: true }))
+    expect(onCommit.mock.calls).toEqual([[[SECOND]], [[FIRST, SECOND]], [[FIRST]]])
+    expect(screen.getByRole('button', { name: 'Backlog', pressed: true })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Aplicar seleção' })).toBeNull()
+    expect(onExternalConflict).not.toHaveBeenCalled()
+  })
+
   it.each([
     [undefined, FIRST],
     [SECOND, FIRST],
@@ -63,6 +84,26 @@ describe('SelectCellEditor — seleção e opções', () => {
     expect(screen.getAllByRole('textbox', { name: 'Nome da opção' })).toHaveLength(2)
     fireEvent.click(screen.getAllByRole('button', { name: 'Excluir opção' })[0])
     expect(onOptionsChange).toHaveBeenCalledWith([column.options![1]])
+  })
+
+  it.each(['select', 'multi-select'] as const)('mostra a cor ativa e confirma uma das oito cores em %s', (type) => {
+    const options = [{ id: FIRST, label: 'Backlog', color: 'blue' as const }, column.options![1]]
+    const onOptionsChange = vi.fn()
+    const onCommit = vi.fn()
+    render(<SelectCellEditor column={{ ...column, type, options }} rowId="row-1" value={type === 'select' ? FIRST : [FIRST]}
+      onCommit={onCommit} onOptionsChange={onOptionsChange} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Status' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Opções' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Cor' })[0])
+    const picker = within(screen.getByRole('dialog', { name: 'Cor' }))
+    expect(picker.getAllByRole('button').map(button => button.getAttribute('aria-label'))).toEqual([
+      'red', 'pink', 'orange', 'yellow', 'green', 'blue', 'purple', 'grey',
+    ])
+    expect(picker.getByRole('button', { pressed: true })).toBe(picker.getByRole('button', { name: 'blue' }))
+    fireEvent.click(picker.getByRole('button', { name: 'green' }))
+    expect(screen.queryByRole('dialog', { name: 'Cor' })).toBeNull()
+    expect(onOptionsChange).toHaveBeenCalledExactlyOnceWith([{ ...options[0], color: 'green' }, options[1]])
+    expect(onCommit).not.toHaveBeenCalled()
   })
 
   it('não oferece criação de opções sem o handler de configuração da coluna', () => {

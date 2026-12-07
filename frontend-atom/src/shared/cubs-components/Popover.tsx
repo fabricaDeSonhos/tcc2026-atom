@@ -1,9 +1,30 @@
 import * as RadixPopover from '@radix-ui/react-popover'
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactElement, ReactNode } from 'react'
 
 import { FLOATING_SURFACE_CLASSES } from './menuStyles'
 import { cn } from './lib/utils'
-import {useFloatingPortal} from './lib/floatingPortal'
+import { useFloatingPortal } from './lib/floatingPortal'
+
+export function PopoverContent({
+  sideOffset = 4,
+  collisionPadding = 12,
+  sticky = 'always',
+  className,
+  ...props
+}: ComponentProps<typeof RadixPopover.Content>) {
+  return (
+    <RadixPopover.Content
+      {...props}
+      sideOffset={sideOffset}
+      collisionPadding={collisionPadding}
+      sticky={sticky}
+      className={cn(
+        'max-h-[var(--radix-popover-content-available-height)] max-w-[var(--radix-popover-content-available-width)] overflow-auto overscroll-contain',
+        className,
+      )}
+    />
+  )
+}
 
 export interface PopoverProps {
   /** Elemento que abre o popover — recebe os handlers via `asChild`. */
@@ -13,6 +34,8 @@ export interface PopoverProps {
   /** Modo controlado; sem `open`, o Radix controla sozinho. */
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  /** Elemento de posicionamento quando o painel abre fora do trigger. */
+  anchor?: ReactElement
   side?: 'top' | 'right' | 'bottom' | 'left'
   align?: 'start' | 'center' | 'end'
   sideOffset?: number
@@ -24,6 +47,9 @@ export interface PopoverProps {
   portalContainer?: HTMLElement | null
   /** Classe da ÁREA DE CONTEÚDO (o painel flutuante). */
   className?: string
+  surface?: 'glass' | 'paper'
+  contentLabel?: string
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 /**
@@ -44,33 +70,42 @@ export function Popover({
   children,
   open,
   onOpenChange,
+  anchor,
   side = 'bottom',
   align = 'start',
-  sideOffset = 4,
+  sideOffset,
   collisionPadding,
   sticky,
   portalContainer,
   className,
+  surface = 'glass',
+  contentLabel,
+  onCloseAutoFocus,
 }: PopoverProps) {
   const modalContainer = useFloatingPortal()
   return (
     <RadixPopover.Root open={open} onOpenChange={onOpenChange}>
       <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
+      {anchor && <RadixPopover.Anchor asChild>{anchor}</RadixPopover.Anchor>}
       <RadixPopover.Portal container={portalContainer ?? modalContainer}>
-        <RadixPopover.Content
+        <PopoverContent
           side={side}
           align={align}
           sideOffset={sideOffset}
           collisionPadding={collisionPadding}
           sticky={sticky}
+          aria-label={contentLabel}
+          onCloseAutoFocus={onCloseAutoFocus}
           className={cn(
             'pointer-events-auto z-[90]',
-            FLOATING_SURFACE_CLASSES,
+            surface === 'paper'
+              ? 'rounded-2xl border border-divider bg-background text-foreground shadow-xl'
+              : FLOATING_SURFACE_CLASSES,
             className,
           )}
         >
           {children}
-        </RadixPopover.Content>
+        </PopoverContent>
       </RadixPopover.Portal>
     </RadixPopover.Root>
   )

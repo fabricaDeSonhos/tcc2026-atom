@@ -59,4 +59,19 @@ describe('IconPicker', () => {
     const search = screen.getByRole('searchbox', { name: 'Buscar ícone' })
     expect(search.parentElement?.querySelector('[data-icon="lucide:search"]')).toBeTruthy()
   })
+
+  it('encerra o carregamento após falha e permite tentar novamente', async () => {
+    loadWorkspaceIconCatalog.mockRejectedValueOnce(new Error('Falha ao carregar o catálogo'))
+      .mockResolvedValueOnce([{ library: 'lucide', name: 'heart', value: 'lucide:heart' }])
+    const onValueChange = vi.fn()
+    render(<IconPicker label="Ícone" onValueChange={onValueChange}
+      labels={{ choose: 'Escolher', search: 'Buscar', empty: 'Vazio', loading: 'Carregando', loadMore: 'Mais' }} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ícone' }))
+    await screen.findByRole('alert')
+    expect(screen.queryByText('Carregando')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'heart' }))
+    expect(onValueChange).toHaveBeenCalledWith('lucide:heart')
+  })
 })

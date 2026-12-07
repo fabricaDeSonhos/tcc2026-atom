@@ -7,7 +7,9 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ColorPicker, TextField, cn, type OptionColor } from 'cubs-components'
+import { ColorPicker, cn, type OptionColor } from 'cubs-components'
+import { TextInput } from 'cubs-components/forms'
+import { useState } from 'react'
 
 import type { ColumnOption } from '../types'
 import { ulid } from '../utils'
@@ -30,13 +32,17 @@ export interface ColumnOptionsEditorLabels {
 function OptionRow({
   option,
   labels,
+  autoFocus,
   onRename,
+  onInsertBelow,
   onColor,
   onDelete,
 }: {
   option: ColumnOption
   labels?: ColumnOptionsEditorLabels
+  autoFocus: boolean
   onRename: (label: string) => void
+  onInsertBelow: (label: string) => void
   onColor: (color: OptionColor) => void
   onDelete: () => void
 }) {
@@ -48,7 +54,8 @@ function OptionRow({
   const commit = () => {
     if (!name.settle()) return
     const next = name.draft.trim()
-    if (next !== option.label) onRename(next)
+    if (next === option.label) name.revert()
+    else onRename(next)
   }
 
   return (
@@ -67,21 +74,29 @@ function OptionRow({
         <Icon icon="lucide:grip-vertical" fontSize={14} />
       </button>
       <ColorPicker value={option.color} onPick={onColor} label={labels?.optionColor ?? 'Cor'} />
-      <TextField
+      <TextInput
         aria-label={labels?.optionNamePlaceholder ?? 'Nome da opção'}
         surface="background"
         size="sm"
         className="min-w-0 flex-1"
+        autoFocus={autoFocus}
         value={name.draft}
         onFocus={name.focus}
         onChange={(event) => name.change(event.target.value)}
         onBlur={commit}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') event.currentTarget.blur()
           if (event.key === 'Escape') {
             event.stopPropagation()
             name.revert()
             event.currentTarget.blur()
+          }
+          if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+          const label = name.draft.trim()
+          if (event.key === 'Enter' || (event.key === 'Tab' && label)) {
+            event.preventDefault()
+            if (!label || event.repeat) return
+            name.settle()
+            onInsertBelow(label)
           }
         }}
       />
@@ -112,6 +127,14 @@ export interface ColumnOptionsEditorProps {
  */
 export function ColumnOptionsEditor({ options, onChange, labels }: ColumnOptionsEditorProps) {
   const sensors = useSortableSensors()
+  const [focusId, setFocusId] = useState<string>()
+  const insertOption = (index: number, label?: string) => {
+    const option = { id: ulid(), label: '' }
+    const before = options.slice(0, index)
+    if (label !== undefined && index > 0) before[index - 1] = { ...before[index - 1], label }
+    setFocusId(option.id)
+    onChange([...before, option, ...options.slice(index)])
+  }
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return
@@ -128,11 +151,13 @@ export function ColumnOptionsEditor({ options, onChange, labels }: ColumnOptions
           items={options.map((option) => option.id)}
           strategy={verticalListSortingStrategy}
         >
-          {options.map((option) => (
+          {options.map((option, index) => (
             <OptionRow
               key={option.id}
               option={option}
               labels={labels}
+              autoFocus={option.id === focusId}
+              onInsertBelow={(label) => insertOption(index + 1, label)}
               onRename={(label) =>
                 onChange(options.map((o) => (o.id === option.id ? { ...o, label } : o)))
               }
@@ -147,7 +172,7 @@ export function ColumnOptionsEditor({ options, onChange, labels }: ColumnOptions
 
       <button
         type="button"
-        onClick={() => onChange([...options, { id: ulid(), label: '' }])}
+        onClick={() => insertOption(options.length)}
         className="mt-0.5 flex items-center gap-1.5 rounded px-2 py-1.5 text-sm opacity-80 transition-colors hover:bg-active hover:opacity-100"
       >
         <Icon icon="lucide:plus" fontSize={14} className="shrink-0" />

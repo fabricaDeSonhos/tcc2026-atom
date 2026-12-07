@@ -7,7 +7,7 @@ import { ReplaceViewFiltersContent } from './ReplaceViewFiltersModal'
 afterEach(() => cleanup())
 
 describe('ReplaceViewFiltersContent', () => {
-  it('destaca Não em roxo/autofocus e separa persistir de manter salvo', () => {
+  it('destaca Não na cor primária e coloca o foco nele e separa persistir de manter salvo', () => {
     const onReplace = vi.fn()
     const onKeepSaved = vi.fn()
     render(
@@ -18,7 +18,7 @@ describe('ReplaceViewFiltersContent', () => {
     )
 
     const no = screen.getByRole('button', { name: 'Não' })
-    expect(no.className).toContain('bg-p-purple-500')
+    expect(no.className).toContain('bg-primary')
     expect(document.activeElement).toBe(no)
     fireEvent.click(no)
     expect(onKeepSaved).toHaveBeenCalledOnce()

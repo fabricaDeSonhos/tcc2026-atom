@@ -29,7 +29,7 @@ export function ReplaceViewFiltersContent({
         <Button variant="text" color="from-theme" onClick={onReplace}>
           {i18n('pages.app.cubs-database.url-filters.yes')}
         </Button>
-        <Button variant="filled" color="purple" autoFocus onClick={onKeepSaved}>
+        <Button variant="filled" color="primary" autoFocus onClick={onKeepSaved}>
           {i18n('pages.app.cubs-database.url-filters.no')}
         </Button>
       </div>

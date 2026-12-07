@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Icon } from '@iconify/react'
 
 import type { PageContentView } from '@components/PageContentViewSwitcher'
+import { BlockFeedSkeleton } from '@components/BlockFeedSkeleton'
 import { Typography } from '@components/Typography'
 import { i18n } from '@/lib/i18n'
 
@@ -44,20 +45,22 @@ function PageContentSkeleton({ view }: { view: PageContentView }) {
       data-page-content-skeleton
       className="relative w-full pb-6"
     >
-      <div aria-hidden="true" className="w-full space-y-3">
-        <div className="h-8 w-48 max-w-full animate-pulse rounded-lg bg-active" />
-        <div className="h-10 w-full animate-pulse rounded-xl bg-active" />
-        <div className="overflow-hidden rounded-xl border border-divider">
-          {[0, 1, 2, 3].map((row) => (
-            <div
-              key={row}
-              className="flex h-10 w-full items-center border-b border-divider px-3 last:border-b-0"
-            >
-              <span className="block h-3 w-full animate-pulse rounded bg-active" />
-            </div>
-          ))}
+      {view === 'document' ? <BlockFeedSkeleton /> : (
+        <div aria-hidden="true" className="w-full space-y-3">
+          <div className="h-8 w-48 max-w-full animate-pulse rounded-lg bg-active" />
+          <div className="h-10 w-full animate-pulse rounded-xl bg-active" />
+          <div className="overflow-hidden rounded-xl border border-divider">
+            {[0, 1, 2, 3].map((row) => (
+              <div
+                key={row}
+                className="flex h-10 w-full items-center border-b border-divider px-3 last:border-b-0"
+              >
+                <span className="block h-3 w-full animate-pulse rounded bg-active" />
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

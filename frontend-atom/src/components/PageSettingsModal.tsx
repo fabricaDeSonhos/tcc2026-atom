@@ -17,6 +17,7 @@ export interface PageSettingsContentProps {
   onMembersChanged?: () => void
   showCollaborators?: boolean
   pdfAction?: { label: string; onSelect: () => void }
+  publicLinkAction?: { onSelect: () => void }
 }
 
 const SECTIONS: Array<{ fragment: PageSettingsFragment; labelKey: string }> = [
@@ -33,6 +34,7 @@ export function PageSettingsContent({
   onMembersChanged,
   showCollaborators = true,
   pdfAction,
+  publicLinkAction,
 }: PageSettingsContentProps) {
   const [fragment, setFragment] = useState(initialFragment)
   const sections = SECTIONS.filter((section) => showCollaborators || section.fragment !== '#collaborators')
@@ -40,7 +42,7 @@ export function PageSettingsContent({
 
   return (
     <>
-      <div id="page-settings-dialog" className="grid min-h-80 grid-cols-1 sm:grid-cols-[10rem_minmax(0,1fr)]">
+      <div id="page-settings-dialog" className="grid min-h-80 grid-cols-1 sm:grid-cols-[max-content_minmax(0,1fr)]">
         <nav className="flex flex-col gap-1 p-3" aria-label={i18n('pages.app.page-settings.navigation')}>
           <div role="tablist" aria-label={i18n('pages.app.page-settings.navigation')} className="flex flex-col gap-1">
             {sections.map((section) => {
@@ -69,12 +71,17 @@ export function PageSettingsContent({
               )
             })}
           </div>
+          {publicLinkAction && <Button type="button" variant="text" color="from-theme"
+            className="mt-3 w-full justify-start gap-2 px-2 py-1.5 font-medium whitespace-nowrap" onClick={publicLinkAction.onSelect}>
+            <Icon icon="lucide:link" aria-hidden="true" className="size-4 shrink-0" />
+            {i18n('pages.app.page-settings.public-link')}
+          </Button>}
           {pdfAction && (
             <Button
               type="button"
               variant="text"
               color="from-theme"
-              className="mt-3 w-full justify-start gap-2 px-2 py-1.5 font-medium"
+              className={cn('w-full justify-start gap-2 px-2 py-1.5 font-medium', !publicLinkAction && 'mt-3')}
               onClick={pdfAction.onSelect}
             >
               <Icon icon="lucide:download" aria-hidden="true" className="size-4 shrink-0" />

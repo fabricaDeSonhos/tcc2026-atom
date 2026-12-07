@@ -7,6 +7,7 @@ import { Icon } from '@iconify/react'
 
 import { i18n } from '@/lib/i18n'
 import { FLOATING_SURFACE_CLASSES } from '@/shared/cubs-components/menuStyles'
+import { PopoverContent } from '@/shared/cubs-components/Popover'
 
 const isMath = (name?: string) => name === 'inlineMath' || name === 'blockMath'
 
@@ -45,7 +46,7 @@ function MathForm({ editor, position, close }: { editor: Editor; position: numbe
       } else editor.chain().deleteBlockMath({ pos: position }).focus(undefined, { scrollIntoView: false }).run()
     }
   }
-  return <form className="grid w-80 max-w-[calc(100vw-2rem)] gap-3" onSubmit={(event) => { event.preventDefault(); apply() }}>
+  return <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); apply() }}>
     <div className="flex items-center justify-between gap-2">
       <h3 className="text-sm font-semibold">{i18n('pages.block-editor.math.edit')}</h3>
       <button type="button" aria-label={i18n('pages.block-editor.math.remove')} onClick={remove} className="inline-flex items-center gap-1.5 rounded px-2 py-1 text-xs hover:bg-active">
@@ -54,12 +55,12 @@ function MathForm({ editor, position, close }: { editor: Editor; position: numbe
       </button>
     </div>
     <div className="flex items-start gap-2 rounded-lg border border-divider p-2 font-mono">
-      <input aria-label={i18n('pages.block-editor.math.open-delimiter')} value="$$" readOnly tabIndex={-1} className="w-6 bg-transparent text-p-purple outline-none" />
+      <input aria-label={i18n('pages.block-editor.math.open-delimiter')} value="$$" readOnly tabIndex={-1} className="w-6 bg-transparent text-primary-ink outline-none" />
       <textarea aria-label={i18n('pages.block-editor.toolbar.equation-value')} autoFocus rows={3}
         className="min-w-0 flex-1 resize-y bg-transparent text-sm outline-none" value={latex}
         onChange={(event) => setLatex(event.target.value)}
         onKeyDown={(event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); apply() } }} />
-      <input aria-label={i18n('pages.block-editor.math.close-delimiter')} value="$$" readOnly tabIndex={-1} className="w-6 bg-transparent text-p-purple outline-none" />
+      <input aria-label={i18n('pages.block-editor.math.close-delimiter')} value="$$" readOnly tabIndex={-1} className="w-6 bg-transparent text-primary-ink outline-none" />
     </div>
     <Button type="submit" disabled={!latex.trim()}>{i18n('pages.block-editor.toolbar.apply')}</Button>
   </form>
@@ -99,10 +100,10 @@ export function EditorMathPopup({ editor, position, onPositionChange }: { editor
   return <Popover.Root open onOpenChange={(open) => { if (!open) close() }}>
     <Popover.Anchor virtualRef={anchor} />
     <Popover.Portal>
-      <Popover.Content data-editor-math-popup aria-label={i18n('pages.block-editor.math.edit')} side="bottom" align="start" sideOffset={8}
-        className={`${FLOATING_SURFACE_CLASSES} z-[90] p-3`} onCloseAutoFocus={(event) => event.preventDefault()}>
+      <PopoverContent data-editor-math-popup aria-label={i18n('pages.block-editor.math.edit')} side="bottom" align="start" sideOffset={8}
+        className={`${FLOATING_SURFACE_CLASSES} z-[90] w-86 p-3`} onCloseAutoFocus={(event) => event.preventDefault()}>
         <MathForm key={position} editor={editor} position={position} close={close} />
-      </Popover.Content>
+      </PopoverContent>
     </Popover.Portal>
   </Popover.Root>
 }

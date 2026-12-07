@@ -39,7 +39,7 @@ export function WorkspaceSettingsSidebar() {
     { to: '/$lang/workspaces/$workspaceId/settings/permissions' as const, label: 'permissions', icon: 'lucide:shield-check', subject: 'WorkspacePermissions' as const },
   ]
   return (
-  <aside className="flex min-w-0 flex-col border-b border-divider bg-contrast p-4 md:border-b-0 md:border-r">
+  <div className="flex min-h-full min-w-0 flex-1 flex-col">
     <ContextBackButton 
       fallback={`/${lang}/page/${workspace.pageRootId}`} 
       label={i18n('pages.workspaces.settings.back')} 
@@ -57,7 +57,7 @@ export function WorkspaceSettingsSidebar() {
       className="mb-2 px-2 text-foreground/60"
     >{i18n('pages.workspaces.settings.navigation')}</Typography>
 
-    <nav aria-label={i18n('pages.workspaces.settings.navigation')} className="flex flex-wrap gap-1 md:flex-col">
+    <nav aria-label={i18n('pages.workspaces.settings.navigation')} className="flex flex-col gap-1">
       {sections.filter((section) => ability.can('manage', section.subject))
         .map((section) => (
           <Link 
@@ -101,6 +101,6 @@ export function WorkspaceSettingsSidebar() {
         </div>
       </div>)}
     </div>
-  </aside>
+  </div>
   )
 }

@@ -8,15 +8,13 @@ import { i18n } from '@/lib/i18n'
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl'
 
 /**
- * Largura por tamanho — escala NATIVA do Tailwind (`max-w-sm|md|lg` = 24/28/32
- * rem). Escritas por extenso porque o Tailwind só gera a classe que enxerga
- * literal no código (nada de `max-w-${size}` montado em runtime).
+ * Larguras a partir de md. No celular, todos os tamanhos usam a tela inteira.
  */
 const SIZES: Record<ModalSize, string> = {
-  sm: 'max-w-md',
-  md: 'max-w-2xl',
-  lg: 'max-w-5xl',
-  xl: 'max-w-6xl',
+  sm: 'md:max-w-md',
+  md: 'md:max-w-2xl',
+  lg: 'md:max-w-5xl',
+  xl: 'md:max-w-6xl',
 }
 
 export interface ModalProps {
@@ -76,13 +74,13 @@ export function Modal({
           onPointerDownOutside={(event) => { if (!dismissible) event.preventDefault() }}
           onInteractOutside={(event) => { if (!dismissible) event.preventDefault() }}
           className={cn(
-            'fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2',
-            'w-[calc(100%-2rem)]',
+            'fixed z-50 flex flex-col bg-background outline-none',
+            'max-md:inset-0 max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)]',
+            'md:left-1/2 md:top-1/2 md:w-[calc(100%-2rem)] md:max-h-[calc(100dvh-4rem)] md:-translate-x-1/2 md:-translate-y-1/2',
+            'md:rounded-2xl md:border md:border-divider md:shadow-dark-900 md:shadow-2xl',
             SIZES[size],
-            'rounded-2xl bg-background border border-divider shadow-dark-900 shadow-2xl',
-            'flex max-h-[calc(100dvh-4rem)] flex-col',
-            'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
-            'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
+            'data-[state=open]:animate-in data-[state=open]:fade-in-0 md:data-[state=open]:zoom-in-95',
+            'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 md:data-[state=closed]:zoom-out-95',
           )}
         >
           <header className="flex shrink-0 items-center justify-end px-4 py-2">
@@ -102,7 +100,7 @@ export function Modal({
           </header>
 
           <FloatingPortalProvider container={portalContainer}>
-            <div className={cn('min-h-0 flex-1 overflow-auto p-3.5', className)}>{children}</div>
+            <div data-modal-scroll className={cn('min-h-0 flex-1 overflow-auto p-3.5', className)}>{children}</div>
           </FloatingPortalProvider>
         </Dialog.Content>
       </Dialog.Portal>

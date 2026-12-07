@@ -59,7 +59,7 @@ export function AccessMembersPanel({ scope, id, onMembersChanged }: { scope: Acc
               setShowInvites(true)
             }} />,
           })}><Icon icon="lucide:link" className="size-4" />{i18n('access.invite-by-link')}</Button>
-          <Button variant="text" color="from-theme" aria-expanded={showInvites} onClick={() => setShowInvites(!showInvites)} className={cn(showInvites && SOFT_SELECTION_CLASSES)}><Icon icon="lucide:mail" className="size-4" />{i18n('access.invites')}{!!invites.data?.filter((invite) => invite.status === 'pending').length && <span className="rounded bg-p-purple/10 px-1.5 text-xs text-p-purple">{invites.data.filter((invite) => invite.status === 'pending').length}</span>}</Button>
+          <Button variant="text" color="from-theme" aria-expanded={showInvites} onClick={() => setShowInvites(!showInvites)} className={cn(showInvites && SOFT_SELECTION_CLASSES)}><Icon icon="lucide:mail" className="size-4" />{i18n('access.invites')}{!!invites.data?.filter((invite) => invite.status === 'pending').length && <span className="rounded bg-primary/10 px-1.5 text-xs text-primary-ink">{invites.data.filter((invite) => invite.status === 'pending').length}</span>}</Button>
         </>}
       </div>
     </div>

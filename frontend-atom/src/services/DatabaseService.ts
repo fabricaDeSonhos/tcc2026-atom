@@ -65,6 +65,10 @@ export class DatabaseService {
   }
 
   /** Cadeia de ancestrais usada para recuperar o contexto de um deep-link. */
+  getWorkspaceContext(pageId: string): Promise<{ workspaceId: string | null }> {
+    return apiService.get(`/pages/${pageId}/workspace-context`)
+  }
+
   getBreadcrumb(pageId: string): Promise<PageBreadcrumb[]> {
     return apiService.get<PageBreadcrumb[]>(`/pages/${pageId}/breadcrumb`)
   }

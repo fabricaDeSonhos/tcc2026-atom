@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Button, Select, MentionTextField, displayMentionText, type MentionInputConfig } from 'cubs-components'
+import { Button, MentionTextField, displayMentionText, type MentionInputConfig } from 'cubs-components'
+import { SelectInput, TextInput } from 'cubs-components/forms'
 import { useModal } from '@/hooks/useModal'
 import { useOptionalMention } from '@/hooks/useMention'
 import { i18n } from '@/lib/i18n'
@@ -9,8 +10,8 @@ import { useEditorEnvironment } from './editorEnvironmentContext'
 import { RecursiveTableBlock } from './RecursiveTableBlock'
 import { RecursiveBlockHelp } from './RecursiveBlockHelp'
 
-export function RecursiveBlockView({ kind, value, onChange, onDelete, readOnly = false }: { kind: 'tableRecursive' | 'calendarRecursive'; value: unknown; onChange: (config: RecursiveConfig) => void; onDelete: () => void; readOnly?: boolean }) {
-  if (kind === 'tableRecursive') return <RecursiveTableBlock value={value} onChange={onChange} onDelete={onDelete} readOnly={readOnly} />
+export function RecursiveBlockView({ blockId, kind, value, onChange, onDelete, readOnly = false }: { blockId: string; kind: 'tableRecursive' | 'calendarRecursive'; value: unknown; onChange: (config: RecursiveConfig) => void; onDelete: () => void; readOnly?: boolean }) {
+  if (kind === 'tableRecursive') return <RecursiveTableBlock blockId={blockId} value={value} onChange={onChange} onDelete={onDelete} readOnly={readOnly} />
   return <CalendarRecursiveBlockView kind={kind} value={value} onChange={onChange} onDelete={onDelete} readOnly={readOnly} />
 }
 function CalendarRecursiveBlockView({ kind, value, onChange, onDelete, readOnly = false }: { kind: 'tableRecursive' | 'calendarRecursive'; value: unknown; onChange: (config: RecursiveConfig) => void; onDelete: () => void; readOnly?: boolean }) {
@@ -42,8 +43,8 @@ function CalendarRecursiveBlockView({ kind, value, onChange, onDelete, readOnly 
   return <div contentEditable={false} className="min-w-0" data-recursive-block={kind}>
     <header className="flex flex-wrap items-center justify-between gap-2">
       <span className="flex min-w-0 flex-wrap items-center gap-2">
-        {!readOnly && <Select aria-label={i18n('recursive.relation')} value={config.relationColumnId ?? ''} placeholder={i18n('recursive.choose-relation')} disabled={!hasRelations}
-          className="w-48 max-w-full [&_button]:h-8 [&_button]:text-xs" onValueChange={(id) => onChange({ ...defaultRecursiveConfig(), relationColumnId: id })}
+        {!readOnly && <SelectInput aria-label={i18n('recursive.relation')} value={config.relationColumnId ?? ''} placeholder={i18n('recursive.choose-relation')} disabled={!hasRelations}
+          size="sm" className="w-48 max-w-full" inputClassName="text-xs" onValueChange={(id) => onChange({ ...defaultRecursiveConfig(), relationColumnId: id })}
           options={[...(config.relationColumnId && !relation ? [{ value: config.relationColumnId, label: i18n('recursive.removed'), disabled: true }] : []), ...recursiveRelations.map((entry) => ({ value: entry.id, label: entry.name }))]} />}
         <span className="sr-only">{i18n(calendar ? 'recursive.calendar' : 'recursive.table')}</span><RecursiveBlockHelp kind={calendar ? 'calendar' : 'table'} />
       </span>
@@ -55,11 +56,12 @@ function CalendarRecursiveBlockView({ kind, value, onChange, onDelete, readOnly 
     </div>
     {hasRelations && editing && !readOnly && <div className="mt-4 space-y-3 border-t border-divider pt-4">
       {relation && <>
-      {calendar && <Select label={i18n('recursive.date')} aria-label={i18n('recursive.date')} value={config.dateColumnId ?? ''} placeholder={i18n('recursive.choose-date')}
+      {calendar && <SelectInput label={i18n('recursive.date')} aria-label={i18n('recursive.date')} value={config.dateColumnId ?? ''} placeholder={i18n('recursive.choose-date')}
         onValueChange={(id) => onChange({ ...config, dateColumnId: id })} options={[...(dateMissing ? [{ value: config.dateColumnId!, label: i18n('recursive.removed'), disabled: true }] : []), ...recursiveColumns.filter((col) => col.type === 'date').map((col) => ({ value: col.id, label: col.name }))]} />}
       {config.fields.map((field, index) => <fieldset key={field.id} className="min-w-0 space-y-2 rounded-lg border border-divider p-3">
         <legend className="px-1 text-xs opacity-60">{i18n(calendar ? 'recursive.property' : 'recursive.column')} {index + 1}</legend>
-        <label className="grid gap-1 text-xs">{i18n('recursive.label')}<input aria-label={`${i18n('recursive.label')} ${index + 1}`} value={field.label} maxLength={120} className="rounded border border-divider bg-background p-2 text-sm" onChange={(event) => update(index, { label: event.target.value })} /></label>
+        <TextInput label={i18n('recursive.label')} aria-label={`${i18n('recursive.label')} ${index + 1}`}
+          value={field.label} maxLength={120} onChange={(event) => update(index, { label: event.target.value })} />
         <MentionTextField label={i18n('recursive.content')} aria-label={`${i18n('recursive.content')} ${index + 1}`} value={field.text} maxLength={4000} onValueChange={(text) => update(index, { text })} mentions={mentions} placeholder={i18n('recursive.placeholder')} />
         <div className="flex gap-1"><Button type="button" variant="text" disabled={!index} aria-label={`${i18n('recursive.up')} ${index + 1}`} onClick={() => move(index, -1)}>↑</Button><Button type="button" variant="text" disabled={index === config.fields.length - 1} aria-label={`${i18n('recursive.down')} ${index + 1}`} onClick={() => move(index, 1)}>↓</Button><Button type="button" variant="text" disabled={!calendar && config.fields.length === 1} onClick={() => onChange({ ...config, fields: config.fields.filter((_, i) => i !== index) })}>{i18n('recursive.remove')}</Button></div>
       </fieldset>)}

@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { FormProvider, useForm } from 'react-hook-form'
-import { Button, Select, TextField } from 'cubs-components'
+import { Button } from 'cubs-components'
+import { SelectInput, TextInput } from 'cubs-components/forms'
 
 import { useAuth } from '@/contexts/AuthContext'
 import { currentWorkspaceSession } from '@/lib/currentWorkspaceSession'
@@ -79,7 +80,7 @@ export function CreateWorkspaceForm({ lang, initialOrganizationId, organization,
 
   return <FormProvider {...form}>
     <form className="flex flex-col gap-4" noValidate onSubmit={form.handleSubmit((values) => mutation.mutate(values))}>
-      <TextField
+      <TextInput
         name="name"
         label={i18n('pages.workspaces.access.name')}
         placeholder={i18n('pages.workspaces.access.name-placeholder')}
@@ -88,7 +89,7 @@ export function CreateWorkspaceForm({ lang, initialOrganizationId, organization,
         disabled={mutation.isPending}
         autoComplete="organization"
       />
-      <Select
+      <SelectInput
         name="organizationId"
         label={i18n('pages.workspaces.access.organization')}
         placeholder={i18n('pages.workspaces.access.organization-placeholder')}
@@ -99,12 +100,12 @@ export function CreateWorkspaceForm({ lang, initialOrganizationId, organization,
       {!organization && organizations.isError ? <p role="alert" className="text-sm text-p-red">{i18n('pages.workspaces.selector.organizations-error')}</p>
         : organizationOptions.length === 0 && !organizationsPending && <div className="rounded-lg border border-divider bg-background p-3 text-sm">
           <p>{i18n('pages.workspaces.access.organization-missing')}</p>
-          <Button type="button" variant="text" color="purple" className="mt-2 px-0" onClick={onCreateOrganization}>
+          <Button type="button" variant="text" color="primary" className="mt-2 px-0" onClick={onCreateOrganization}>
             {i18n('pages.workspaces.access.organization-create-link')}
           </Button>
         </div>}
       {mutation.isError && <p role="alert" className="text-sm text-p-red">{i18n('pages.workspaces.access.error')}</p>}
-      <Button type="submit" variant="filled" color="purple" disabled={mutation.isPending || organizationsPending || organizationOptions.length === 0}>
+      <Button type="submit" variant="filled" color="primary" disabled={mutation.isPending || organizationsPending || organizationOptions.length === 0}>
         {i18n(mutation.isPending ? 'pages.workspaces.access.creating' : 'pages.workspaces.access.create')}
       </Button>
     </form>

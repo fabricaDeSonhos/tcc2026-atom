@@ -19,7 +19,6 @@ describe('Recursive editor blocks', () => {
     const current = [{ id: 'aggregate', name: 'Valor Total', type: 'numeric' }]
     const view = render(<ModalProvider><Editor recursiveColumns={current} recursiveRelations={relations} onChange={(value) => { saved = value }} /></ModalProvider>)
     fireEvent.click(await screen.findByRole('button', { name: 'Novo item' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Mais' }))
     fireEvent.click(screen.getByRole('button', { name: 'Tabela recursiva' }))
     const table = await screen.findByRole('table', { name: 'Tabela recursiva' }) as HTMLTableElement
     const nested = (table.closest('.ProseMirror') as HTMLElement & { editor: TiptapEditor }).editor
@@ -60,7 +59,6 @@ describe('Recursive editor blocks', () => {
   it('requires a Relation and takes the date property from its destination without requiring children', async () => {
     const view = render(<ModalProvider><Editor recursiveColumns={columns} /></ModalProvider>)
     fireEvent.click(await screen.findByRole('button', { name: 'Novo item' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Mais' }))
     fireEvent.click(screen.getByRole('button', { name: 'Calendário recursivo' }))
     expect((await screen.findByRole('button', { name: 'Configurar' }) as HTMLButtonElement).disabled).toBe(true)
     view.rerender(<ModalProvider><Editor recursiveRelations={relations} /></ModalProvider>)

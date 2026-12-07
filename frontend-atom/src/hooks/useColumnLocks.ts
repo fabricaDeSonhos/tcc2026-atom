@@ -9,7 +9,7 @@ import { columnLockService, type ColumnLockConfiguration } from '@/services/Colu
 export const columnLocksQueryKey = (userId: string, pageId: string) =>
   ['column-locks', userId, pageId] as const
 
-const EMPTY: ColumnLockConfiguration = { locks: {}, canManage: false, editors: [] }
+const EMPTY: ColumnLockConfiguration = { locks: {}, canManage: false, editors: [], viewers: [] }
 
 export function columnLockErrorDescription(error: unknown): string {
   if (!(error instanceof Error) || !error.message.trim()) {
@@ -60,7 +60,8 @@ export function useColumnLocks(pageId: string | undefined) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
   })
 
-  const configuration = query.data ?? EMPTY
+  // Respostas de uma API anterior ao "Quem pode ver?" chegam sem `viewers`.
+  const configuration = query.data ? { ...query.data, viewers: query.data.viewers ?? [] } : EMPTY
   const lockedColumnKeys = useMemo(() => new Set(
     Object.entries(configuration.locks)
       .filter(([, lock]) => !user || !lock.userIds.includes(user.id))

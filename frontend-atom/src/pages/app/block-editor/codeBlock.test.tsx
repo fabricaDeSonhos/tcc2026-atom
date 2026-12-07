@@ -1,5 +1,5 @@
 import { Editor as TiptapEditor } from '@tiptap/core'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ModalProvider } from '@/contexts/ModalContext'
@@ -25,13 +25,13 @@ describe('library-backed code block', () => {
     }
     expect(CODE_LANGUAGES.length).toBeGreaterThan(100)
   })
-  it('shows a native language select, highlights the code and saves language changes', async () => {
+  it('highlights the code and saves the language chosen in the shared select', async () => {
     const onChange = vi.fn()
     const { container } = render(<ModalProvider><Editor content={content} onChange={onChange} /></ModalProvider>)
     const select = await screen.findByRole('combobox', { name: 'Linguagem do código' })
-    expect(select.tagName).toBe('SELECT')
     expect(container.querySelector('code .hljs-keyword')?.textContent).toBe('const')
-    await act(async () => fireEvent.change(select, { target: { value: 'typescript' } }))
+    fireEvent.keyDown(select, { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('option', { name: 'TypeScript' }))
     await waitFor(() => expect(onChange.mock.lastCall?.[0].content[0].content[0].content[0].content[0].attrs.language).toBe('typescript'))
   })
   it('inserts newlines within code and lets the library exit at the end of the block', () => {

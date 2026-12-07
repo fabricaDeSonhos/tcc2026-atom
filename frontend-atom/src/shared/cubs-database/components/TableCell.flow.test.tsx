@@ -39,8 +39,8 @@ describe('TableCell — flow', () => {
     expect(cell.classList.contains('p-2')).toBe(false)
     expect(cell.classList.contains('pb-2.5')).toBe(false)
     expect(execute.classList.contains('border-divider-contrast')).toBe(true)
-    expect(execute.classList.contains('border-p-purple')).toBe(false)
-    expect(execute.classList.contains('bg-p-purple/10')).toBe(true)
+    expect(execute.classList.contains('border-primary-ring')).toBe(false)
+    expect(execute.classList.contains('bg-primary/10')).toBe(true)
 
     fireEvent.click(execute)
     expect(onFlowOpen).toHaveBeenCalledWith(row, labeledColumn)

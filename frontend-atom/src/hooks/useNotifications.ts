@@ -1,80 +1,65 @@
-import { useMemo } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { useAuth } from '@/contexts/AuthContext'
-import { useFeedback } from '@/contexts/FeedbackContext'
-import { i18n } from '@/lib/i18n'
-import { notificationService, type NotificationDto } from '@/services/NotificationService'
-import { scheduleService } from '@/services/ScheduleService'
 import { scheduleQueryKey } from '@/hooks/useSchedule'
-import type { PinnedSchedulePageDto } from '@/pages/app/schedule/types'
+import { notificationService, type NotificationCategory } from '@/services/NotificationService'
+import { scheduleService } from '@/services/ScheduleService'
+import { chatService } from '@/services/ChatService'
+import type { NotificationDto } from '@/services/NotificationService'
 
-export const notificationQueryKey = (userId: string, workspaceId: string) =>
-  ['notifications', userId, workspaceId] as const
+const REFRESH_INTERVAL = 30_000
 
-export function useNotifications(workspaceId: string | null) {
+export const notificationQueryRoot = ['notifications'] as const
+const notificationQueryKey = (userId: string, workspaceId: string | null) =>
+  [...notificationQueryRoot, userId, workspaceId] as const
+
+export function useNotificationCounts(workspaceId: string | null) {
   const { user } = useAuth()
-  const feedback = useFeedback()
+  return useQuery({
+    queryKey: [...notificationQueryKey(user?.id ?? '', workspaceId), 'counts'],
+    queryFn: () => notificationService.counts(workspaceId!),
+    enabled: Boolean(user && workspaceId),
+    refetchInterval: REFRESH_INTERVAL,
+  })
+}
+
+export function useNotifications(workspaceId: string | null, category: NotificationCategory) {
+  const { user } = useAuth()
   const queryClient = useQueryClient()
-  const key = useMemo(
-    () => notificationQueryKey(user?.id ?? 'anonymous', workspaceId ?? 'none'),
-    [user?.id, workspaceId],
-  )
-  const enabled = Boolean(user && workspaceId)
-  const query = useQuery({
-    queryKey: key,
-    queryFn: () => notificationService.list(workspaceId!),
-    enabled,
-    refetchInterval: 30_000,
-    refetchOnWindowFocus: true,
+  const key = notificationQueryKey(user?.id ?? '', workspaceId)
+  const refresh = () => queryClient.invalidateQueries({ queryKey: key })
+
+  const query = useInfiniteQuery({
+    queryKey: [...key, category],
+    queryFn: ({ pageParam }) => notificationService.list(workspaceId!, category, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    enabled: Boolean(user && workspaceId),
+    refetchInterval: REFRESH_INTERVAL,
   })
 
-  const markReadMutation = useMutation({
-    mutationFn: (notificationId: string) => notificationService.markRead(workspaceId!, notificationId),
-    onMutate: (notificationId) => {
-      queryClient.setQueryData<NotificationDto[]>(key, (current = []) => current.map((item) =>
-        item.id === notificationId && !item.readAt
-          ? { ...item, readAt: new Date().toISOString() }
-          : item,
-      ))
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+  const markRead = useMutation({
+    mutationFn: (item: NotificationDto) => item.type === 'chat_message'
+      ? chatService.read(item.payload, item.payload.position)
+      : notificationService.markRead(workspaceId!, item.id),
+    onSettled: refresh,
   })
-
-  const decisionMutation = useMutation({
+  const decide = useMutation({
     mutationFn: ({ requestId, decision }: { requestId: string; decision: 'accepted' | 'declined' }) =>
       scheduleService.decidePinRequest(workspaceId!, requestId, decision),
-    onSuccess: (result) => {
-      queryClient.setQueryData<NotificationDto[]>(key, (current = []) => current.map((item) =>
-        item.resourceType === 'schedule_pin_request' && item.resourceId === result.requestId
-          ? { ...item, readAt: item.readAt ?? new Date().toISOString(), data: { ...item.data, status: result.status } }
-          : item,
-      ))
-      if (result.pinnedPage && user && workspaceId) {
-        const scheduleKey = scheduleQueryKey(user.id, workspaceId)
-        queryClient.setQueryData<PinnedSchedulePageDto[]>(scheduleKey, (current = []) => [
-          ...current.filter((item) => item.pageId !== result.pinnedPage!.pageId),
-          result.pinnedPage!,
-        ])
-        void queryClient.invalidateQueries({ queryKey: scheduleKey })
-      }
+    onSuccess: async (result) => {
+      const refreshAgenda = result.pinnedPage && user && workspaceId
+        ? queryClient.invalidateQueries({ queryKey: scheduleQueryKey(user.id, workspaceId) })
+        : undefined
+      await Promise.all([refresh(), refreshAgenda])
     },
-    onError: () => feedback({
-      title: i18n('pages.app.notifications.error-title'),
-      description: i18n('pages.app.notifications.error-description'),
-      variant: 'error',
-    }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+    onError: refresh,
   })
 
-  const notifications = query.data ?? []
   return {
-    ...query,
-    notifications,
-    unreadCount: notifications.filter((item) => !item.readAt).length,
-    markRead: (notificationId: string) => markReadMutation.mutateAsync(notificationId),
-    decide: (requestId: string, decision: 'accepted' | 'declined') =>
-      decisionMutation.mutateAsync({ requestId, decision }),
-    pendingRequestId: decisionMutation.variables?.requestId ?? null,
+    query,
+    items: query.data?.pages.flatMap((page) => page.items) ?? [],
+    markRead,
+    decide,
   }
 }

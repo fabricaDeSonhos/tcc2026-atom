@@ -7,19 +7,23 @@
  * define os seus próprios, sem referência direta ao backend.
  */
 
+import type { FormVisibilityRule } from './formVisibility'
+
 /** Tipos de dado que uma coluna pode ter. */
-export type ColumnDataType = 'text' | 'numeric' | 'select' | 'date' | 'checkbox' | 'flow' | 'relation' | 'extract_as' | 'formula'
+export type ColumnDataType = 'text' | 'numeric' | 'select' | 'multi-select' | 'date' | 'checkbox' | 'flow' | 'relation' | 'extract_as' | 'formula'
 
 export interface FormulaConfig {
   version: 1
   source: string
   revision?: number
   expectedRevision?: number
+  resultType?: unknown
 }
 
 export interface RelationTarget {
   id: string
   title: string | null
+  displayTitle?: string
 }
 
 export interface RelationConfig {
@@ -49,7 +53,7 @@ export interface RollupResult {
   currency?: CurrencyCode
 }
 
-export type FlowNodeType = 'start' | 'email' | 'set_value' | 'switch' | 'callback'
+export type FlowNodeType = 'start' | 'email' | 'set_value' | 'switch' | 'callback' | 'create_alert'
 export type FlowConditionOperator =
   | 'equals'
   | 'not_equals'
@@ -72,19 +76,19 @@ export type FlowEmailNode = FlowNodeBase<
 >
 export type FlowSetValueNode = FlowNodeBase<
   'set_value',
-  { columnId: string; value: string; nextNodeId: string }
+  { columnId: string; value: unknown; nextNodeId: string }
 >
 export type FlowSwitchNode = FlowNodeBase<
   'switch',
   {
     left: string
     operator: FlowConditionOperator
-    right?: string
+    right?: unknown
     trueTargetId: string
     falseTargetId: string
   }
 >
-export type FlowCallbackNode = FlowNodeBase<'callback', { message: string }>
+export type FlowCallbackNode = FlowNodeBase<'callback', { message?: string }>
 
 export type FlowNode =
   | FlowStartNode
@@ -118,7 +122,11 @@ export type FlowSwitchStepV2 = FlowNodeBase<
     whenFalse: FlowStepV2[]
   }
 >
-export type FlowStepV2 = FlowEmailStepV2 | FlowSetValueStepV2 | FlowSwitchStepV2
+export type FlowAlertStepV2 = FlowNodeBase<
+  'create_alert',
+  { recipientIds: string[]; title: string; message: string }
+>
+export type FlowStepV2 = FlowEmailStepV2 | FlowSetValueStepV2 | FlowSwitchStepV2 | FlowAlertStepV2
 export type FlowCallbackNodeV2 = FlowNodeBase<'callback', { message?: string }>
 export type FlowNodeV2 = FlowStartNodeV2 | FlowStepV2 | FlowCallbackNodeV2
 
@@ -136,6 +144,7 @@ export interface FlowMacroOption {
   token: string
   label: string
   group: FlowMacroGroup
+  canReceiveAlert?: boolean
   valueType?: 'text' | 'number' | 'boolean' | 'date' | 'email' | 'unknown'
   preview?: string | null
 }
@@ -163,7 +172,7 @@ export interface FlowExecutionResult {
   finishedAt: string
   executedNodeIds: string[]
   callback: string | null
-  effects: { emailsQueued: number; valuesUpdated: number }
+  effects: { emailsQueued: number; valuesUpdated: number; alertsCreated?: number; alertRecipientsSkipped?: number }
   updatedValues?: { columnId: string; value: unknown }[]
   error?: string
 }
@@ -333,6 +342,7 @@ export interface CellEditConflict {
 export interface CellEditorProps {
   column: HeaderCol
   rowId: string
+  onEditingChange?: (editing: boolean) => void
   /** Valor atual da célula (cru; select = id da option). `undefined` = vazia. */
   value: unknown
   /** Confirma um novo valor. `null` = limpar a célula. */
@@ -351,9 +361,14 @@ export interface CellEditorProps {
   hasError?: boolean
   /** Rótulos de a11y injetados pelo app host (i18n mora lá, nunca aqui). */
   labels?: CellEditorLabels
+  /**
+   * `cell` (padrão) preenche a célula da tabela; `text` ocupa o mesmo box do
+   * valor em leitura (cards do Kanban). Ver `cells/appearance.ts`.
+   */
+  appearance?: 'cell' | 'text'
 }
 
-/** Modos de visualização disponíveis (só 'table' implementado por enquanto). */
+/** Modos de visualização disponíveis. */
 export type DataViewKind =
   | 'table'
   | 'grid'
@@ -363,14 +378,23 @@ export type DataViewKind =
   | 'graph'
   | 'form'
   | 'heatmap'
+  | 'dashboard'
 
 export type CatalogIcon = `${'cuida' | 'lucide'}:${string}`
+
+export type FormFieldPresentation =
+  | { control: 'radio' | 'checkboxes' }
+  | { control: 'textarea'; maxLength: number }
+  | { control: 'rating'; min: number; max: number; icon: CatalogIcon }
 
 export interface FormViewConfig {
   version: 1
   flowColumnId: string
   /** IDs das colunas ocultas somente no preenchimento desta view. */
   hiddenFieldIds?: string[]
+  requiredFieldIds?: string[]
+  fieldPresentation?: Record<string, FormFieldPresentation>
+  visibilityRules?: FormVisibilityRule[]
   submitButton: {
     label: string
     icon: CatalogIcon | null
@@ -404,6 +428,8 @@ export type FilterCondition =
   | 'greaterThan'
   | 'lessThan'
   | 'between'
+  /** Texto com conteúdo (espaços não contam). Não leva valores. */
+  | 'isNotEmpty'
 
 export interface ViewFilterClause {
   /** Identidade canônica persistida. A URL nunca expõe este valor. */
@@ -430,10 +456,19 @@ export interface ViewFiltersV2 {
 /** Uma view salva: como exibir os dados. */
 export interface DataViewType {
   view: DataViewKind
+  dashboard?: import('./dashboardContract').DashboardConfig
   /** Posição persistida da tab; ausente em snapshots legados. */
   order?: number
   /** Nome exibido na tab da topbar. */
   name: string
+  /**
+   * "Quem pode ver?": allowlist de quem LISTA a view nas tabs. Ausente = todos.
+   * É apresentação, não bloqueio: a view só some da listagem de quem não está.
+   */
+  viewers?: { userIds: string[] }
+  /** Texto do botão de criar página. Ausente ou vazio exibe somente o ícone. */
+  createPageButtonLabel?: string
+  defaultPageTemplateId?: string | null
   /** Key legível da view usada por `?view=`; a identidade persistida segue ULID. */
   urlKey: PublicKeyMetadata
   /** Documento canônico e atômico de filtros + agrupamentos. */
@@ -470,6 +505,7 @@ export interface DataViewType {
   tileSize?: 'small' | 'medium' | 'large'
   /** Propriedades exibidas nos cards da Grade, já na ordem escolhida. Ausente = todas. */
   gridPropertyIds?: string[]
+  gridShowPropertyLabels?: boolean
   /** Coluna `date` usada por Calendar e Timeline. Ausente = primeira disponível. */
   dateColumnId?: string
   /** Coluna `select` usada como cor. `null` força o roxo padrão. */

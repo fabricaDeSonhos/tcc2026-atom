@@ -14,6 +14,19 @@ const id = 'workspace:01M00000000000000000000001:data.campaign'
 const content = { type: 'doc', content: [{ type: 'blockRow', attrs: { id: 'r' }, content: [{ type: 'blockColumn', attrs: { id: 'c', span: 100 }, content: [{ type: 'editableBlock', attrs: { id: 'b', kind: 'richText' }, content: [{ type: 'paragraph', content: [{ type: 'mention', attrs: { id, label: null, mentionSuggestionChar: '@' } }] }] }] }] }] }
 afterEach(cleanup)
 describe('official Tiptap mentions', () => {
+  it('renders published mention values without an authenticated catalog or a reference id', async () => {
+    const published = structuredClone(content)
+    const mention = published.content[0]!.content[0]!.content[0]!.content[0]!.content[0]!
+    Object.assign(mention.attrs, { id: null, label: '14/11/2026' })
+    render(<ModalProvider><Editor content={published} readOnly /></ModalProvider>)
+    const chip = await screen.findByText('14/11/2026')
+    expect(chip.classList.contains('rounded-full')).toBe(true)
+    expect(chip.getAttribute('data-mention-id')).toBeNull()
+    const editor = new TiptapEditor({ extensions: createEditorExtensions(), content: published, editable: false })
+    expect(editor.getText().trim()).toBe('14/11/2026')
+    editor.destroy()
+  })
+
   it('reopens datetime chips and copies the formal value without a catalog or a matching current @hoje option', async () => {
     const datetime = '2026-10-26T15:04:59.123Z'
     const dated = structuredClone(content)

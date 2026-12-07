@@ -1,7 +1,8 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
-import { Button, Select, TextField } from 'cubs-components'
+import { Button } from 'cubs-components'
+import { SelectInput, TextInput } from 'cubs-components/forms'
 import { i18n } from '@/lib/i18n'
 import { validators } from '@/lib/validators'
 import { accessService, can, canDelegate, type AccessRole, type AccessScope, type ScopeAccess } from '@/services/AccessService'
@@ -23,16 +24,16 @@ export function AccessLinkInviteDialog({ scope, id, access, roles, onInvited }: 
   })
   return <>
     {create.data?.inviteUrl ? <div className="grid gap-3">
-      <TextField value={create.data.inviteUrl} readOnly aria-label={i18n('access.generic-link')} />
-      <Button variant="filled" color="purple" onClick={async () => { try { await navigator.clipboard.writeText(create.data!.inviteUrl!); setCopy('copied') } catch { setCopy('error') } }}>{i18n('access.copy-link')}</Button>
+      <TextInput value={create.data.inviteUrl} readOnly aria-label={i18n('access.generic-link')} />
+      <Button variant="filled" color="primary" onClick={async () => { try { await navigator.clipboard.writeText(create.data!.inviteUrl!); setCopy('copied') } catch { setCopy('error') } }}>{i18n('access.copy-link')}</Button>
       {copy === 'copied' && <AccessFeedback message={i18n('access.link-copied')} />}{copy === 'error' && <AccessFeedback error />}
     </div> : <FormProvider {...form}><form className="grid gap-4" onSubmit={form.handleSubmit((values) => { if (!create.isPending) create.mutate(values) })}>
-      <Select name="roleId" label={i18n('access.role')} options={roleOptions(available)} rules={validators.required()} disabled={create.isPending} />
-      <Select name="expiresIn" label={i18n('access.expiration')} options={expirationOptions()} disabled={create.isPending} />
-      <Select name="limitMode" label={i18n('access.acceptance-limit')} options={[{ value: 'one', label: '1' }, { value: 'unlimited', label: i18n('access.unlimited') }, { value: 'custom', label: i18n('access.custom') }]} disabled={create.isPending} />
-      {form.watch('limitMode') === 'custom' && <TextField name="customLimit" type="number" label={i18n('access.custom-limit')} min={1} max={100000} disabled={create.isPending} rules={{ ...validators.required(), min: 1, max: 100000, validate: (value) => Number.isInteger(Number(value)) }} />}
+      <SelectInput name="roleId" label={i18n('access.role')} options={roleOptions(available)} rules={validators.required()} disabled={create.isPending} />
+      <SelectInput name="expiresIn" label={i18n('access.expiration')} options={expirationOptions()} disabled={create.isPending} />
+      <SelectInput name="limitMode" label={i18n('access.acceptance-limit')} options={[{ value: 'one', label: '1' }, { value: 'unlimited', label: i18n('access.unlimited') }, { value: 'custom', label: i18n('access.custom') }]} disabled={create.isPending} />
+      {form.watch('limitMode') === 'custom' && <TextInput name="customLimit" type="number" label={i18n('access.custom-limit')} min={1} max={100000} disabled={create.isPending} rules={{ ...validators.required(), min: 1, max: 100000, validate: (value) => Number.isInteger(Number(value)) }} />}
       {!available.length && <AccessFeedback message={i18n('access.create-role-first')} />}
-      <Button type="submit" variant="filled" color="purple" disabled={create.isPending || !available.length}>{i18n('access.create-link')}</Button>
+      <Button type="submit" variant="filled" color="primary" disabled={create.isPending || !available.length}>{i18n('access.create-link')}</Button>
       {create.isError && <AccessFeedback error />}
     </form></FormProvider>}
   </>

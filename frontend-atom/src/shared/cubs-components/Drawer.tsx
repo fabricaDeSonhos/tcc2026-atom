@@ -1,14 +1,16 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Icon } from '@iconify/react'
 
 import { Button } from './Button'
+import { FloatingPortalProvider } from './FloatingPortal'
 import { cn } from './lib/utils'
 
 export interface DrawerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   accessibleTitle: string
+  showTitle?: boolean
   closeLabel: string
   className?: string
   panelClassName?: string
@@ -22,6 +24,7 @@ export function Drawer({
   open,
   onOpenChange,
   accessibleTitle,
+  showTitle = false,
   closeLabel,
   className,
   panelClassName,
@@ -29,6 +32,7 @@ export function Drawer({
   trigger,
   children,
 }: DrawerProps) {
+  const [portalContainer, setPortalContainer] = useState<HTMLDivElement | null>(null)
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       {trigger && <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>}
@@ -41,6 +45,7 @@ export function Drawer({
           )}
         />
         <Dialog.Content
+          ref={setPortalContainer}
           aria-describedby={undefined}
           data-drawer-content
           className={cn(
@@ -52,12 +57,13 @@ export function Drawer({
             panelClassName,
           )}
         >
-          <Dialog.Title className="sr-only">{accessibleTitle}</Dialog.Title>
-          <header className="flex shrink-0 items-center justify-end border-b border-divider px-2 py-1">
+          <header className={cn('flex shrink-0 items-center border-b border-divider',
+            showTitle ? 'justify-between gap-4 px-5 py-3 sm:px-6' : 'justify-end px-2 py-1')}>
+            <Dialog.Title className={showTitle ? 'text-lg font-semibold' : 'sr-only'}>{accessibleTitle}</Dialog.Title>
             <Dialog.Close asChild>
               <Button
                 variant="text"
-                color="red"
+                color={showTitle ? 'from-theme' : 'red'}
                 className="px-1.5 py-1"
                 aria-label={closeLabel}
               >
@@ -65,8 +71,10 @@ export function Drawer({
               </Button>
             </Dialog.Close>
           </header>
-          <div className={cn('min-h-0 flex-1 overflow-auto p-5', className)}>
-            {children}
+          <div data-drawer-scroll className={cn('min-h-0 flex-1 overflow-auto p-5', className)}>
+            <FloatingPortalProvider container={portalContainer}>
+              {children}
+            </FloatingPortalProvider>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

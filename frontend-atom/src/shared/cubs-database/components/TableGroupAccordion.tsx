@@ -16,6 +16,7 @@ interface TableGroupBranchProps {
   columnTypes: Record<string, ColumnDataType>
   labels: TableGroupLabels
   renderRow: (row: RowData, depth: number) => ReactNode
+  renderRows?: (rows: RowData[], depth: number) => ReactNode
 }
 
 function TableGroupBranch({
@@ -24,10 +25,14 @@ function TableGroupBranch({
   columnTypes,
   labels,
   renderRow,
+  renderRows,
 }: TableGroupBranchProps) {
   const [open, setOpen] = useState(true)
   const column = columnsById.get(node.columnId)
-  if (!column) return <>{node.rows.map((row) => renderRow(row, node.depth + 1))}</>
+  const leaf = () => renderRows
+    ? renderRows(node.rows, node.depth + 1)
+    : node.rows.map((row) => renderRow(row, node.depth + 1))
+  if (!column) return <>{leaf()}</>
   const formattedValue = formatTableGroupValue(
     node.rawValue,
     column,
@@ -43,12 +48,12 @@ function TableGroupBranch({
           type="button"
           aria-expanded={open}
           onClick={() => setOpen((current) => !current)}
-          className="flex min-h-9 w-full min-w-max items-center gap-2 border-y border-divider bg-contrast pr-3 py-1 text-left text-sm text-foreground transition-colors hover:bg-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-p-purple/50"
+          className="flex min-h-9 w-full min-w-max items-center gap-2 border-y border-divider bg-contrast pr-3 py-1 text-left text-sm text-foreground transition-colors hover:bg-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-ring/50"
           style={{ paddingLeft: 16 + node.depth * 18 }}
         >
           <span
             className={cn(
-              '-translate-x-1 inline-flex min-w-0 max-w-[min(32rem,calc(100vw-8rem))] items-center gap-1.5 whitespace-nowrap rounded-md bg-p-purple px-2 py-1 font-semibold text-white',
+              '-translate-x-1 inline-flex min-w-0 max-w-[min(32rem,calc(100vw-8rem))] items-center gap-1.5 whitespace-nowrap rounded-md bg-primary px-2 py-1 font-semibold text-on-primary',
               column.title.length > 24 && 'text-xs',
             )}
           >
@@ -81,9 +86,10 @@ function TableGroupBranch({
                 columnTypes={columnTypes}
                 labels={labels}
                 renderRow={renderRow}
+                renderRows={renderRows}
               />
             ))
-          : node.rows.map((row) => renderRow(row, node.depth + 1))
+          : leaf()
         : null}
     </div>
   )
@@ -96,6 +102,8 @@ export interface TableGroupAccordionProps {
   columnTypes: Record<string, ColumnDataType>
   labels: TableGroupLabels
   renderRow: (row: RowData, depth: number) => ReactNode
+  /** Renderiza as linhas de um grupo-folha de uma vez (a Grade as põe num grid de cards). */
+  renderRows?: (rows: RowData[], depth: number) => ReactNode
 }
 
 /** Faixas roxas recolhíveis, aninhadas pela prioridade escolhida. */
@@ -106,6 +114,7 @@ export function TableGroupAccordion({
   columnTypes,
   labels,
   renderRow,
+  renderRows,
 }: TableGroupAccordionProps) {
   const columnsById = new Map(columns.map((column) => [column.id, column]))
   const groups = buildTableGroups(rows, groupBy.filter((id) => columnsById.has(id)))
@@ -120,6 +129,7 @@ export function TableGroupAccordion({
           columnTypes={columnTypes}
           labels={labels}
           renderRow={renderRow}
+          renderRows={renderRows}
         />
       ))}
     </>

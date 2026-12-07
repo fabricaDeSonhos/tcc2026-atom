@@ -8,6 +8,7 @@ import {
 import {
   decodeViewFiltersUrl,
   encodeViewFiltersUrl,
+  filterColumnType,
   getFilterCondition,
   hasViewFilters,
   isViewFilterQueryKey,
@@ -134,7 +135,7 @@ function pruneViewFilters(
 
   const clauses = filters.clauses.flatMap((clause) => {
     const column = byId.get(clause.columnId)
-    const type = column?.key === 'title' ? 'text' : column?.type
+    const type = column && filterColumnType(column)
     if (!column || !type) {
       changed = true
       return []
@@ -181,7 +182,7 @@ function filterCatalogFingerprint(columns: readonly HeaderCol[]): string {
   return JSON.stringify(
     columns.map((column) => ({
       id: column.id,
-      type: column.key === 'title' ? 'text' : column.type,
+      type: filterColumnType(column),
       options: column.options?.map((option) => option.id) ?? [],
     })),
   )

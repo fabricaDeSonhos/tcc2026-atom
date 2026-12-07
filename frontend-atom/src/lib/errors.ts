@@ -18,13 +18,18 @@ export class AppError extends Error {
   readonly scope: ErrorScope
   /** Status HTTP, quando a origem foi uma resposta da API. */
   readonly status?: number
+  /** Código estável do backend (`{ code }` no corpo), ex.: `VIEW_CHANGED`. */
+  readonly code?: string
 
-  constructor(scope: ErrorScope, message: string, options?: { status?: number; cause?: unknown }) {
+  constructor(scope: ErrorScope, message: string, options?: { status?: number; code?: string; cause?: unknown }) {
     super(message, { cause: options?.cause })
     this.name = 'AppError'
     this.scope = scope
     if (options?.status !== undefined) {
       this.status = options.status
+    }
+    if (options?.code !== undefined) {
+      this.code = options.code
     }
   }
 }
@@ -38,6 +43,8 @@ function canExposeAxiosCause(url: string): boolean {
     '/auth/login',
     '/auth/register',
     '/forms/publications/',
+    '/public-pages/',
+    '/publication',
   ].some((sensitivePath) => url.includes(sensitivePath))
 }
 
@@ -50,11 +57,13 @@ export function toAppError(scope: ErrorScope, error: unknown): AppError {
     const url = error.config?.url ?? '?'
     const status = error.response?.status
     // Mensagem do backend ({ message }) tem prioridade sobre a do axios.
-    const detail =
-      (error.response?.data as { message?: string } | undefined)?.message ?? error.message
+    const body = error.response?.data as { message?: string; code?: unknown } | undefined
+    const detail = body?.message ?? error.message
+    const code = typeof body?.code === 'string' ? body.code : undefined
 
     return new AppError(scope, `${method} ${url} → ${status ?? 'sem resposta'}: ${detail}`, {
       ...(status !== undefined && { status }),
+      ...(code !== undefined && { code }),
       ...(canExposeAxiosCause(url) && { cause: error }),
     })
   }

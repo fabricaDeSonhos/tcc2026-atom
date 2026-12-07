@@ -44,6 +44,17 @@ describe('bounded database windows', () => {
     expect(windows).toHaveLength(3)
     expect(windows[1]).toBe(replacement)
   })
+  it('moves the authoritative card out of stale Board lanes and overlapping slices', () => {
+    const todo = { ...batch(1, 'board:todo'), scope: { type: 'board', optionId: 'todo' } as const }
+    const done = { ...batch(2, 'board:done'), scope: { type: 'board', optionId: 'done' } as const }
+    const next = { ...batch(3, 'board:done'), scope: done.scope }
+    const moved = todo.rows[0], overlap = next.rows[0]
+    const replacement = { ...done, rows: [moved, ...done.rows, overlap] }
+    const windows = mergeDatabaseWindow([todo, done, next], replacement, 'next', done.id)
+    expect(windows[0].rows).toEqual(todo.rows.slice(1))
+    expect(windows[1]).toBe(replacement)
+    expect(windows[2].rows).toEqual(next.rows.slice(1))
+  })
   it('merges shared group ancestors and preserves unaffected header references', () => {
     const child = (key: string) => ({ key, label: key, path: [], total: 1 })
     const untouched = child('other')

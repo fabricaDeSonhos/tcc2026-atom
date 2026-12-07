@@ -1,4 +1,4 @@
-import { getFilterCondition, parseViewFilters } from './viewFilters'
+import { filterColumnType, getFilterCondition, parseViewFilters } from './viewFilters'
 import {
   normalizePublicKey,
   resolvePublicKey,
@@ -21,6 +21,7 @@ export type PublicFilterCondition =
   | 'greater_than'
   | 'less_than'
   | 'between'
+  | 'not_empty'
 
 const TO_PUBLIC_CONDITION: Record<FilterCondition, PublicFilterCondition> = {
   equals: 'equals',
@@ -28,6 +29,7 @@ const TO_PUBLIC_CONDITION: Record<FilterCondition, PublicFilterCondition> = {
   greaterThan: 'greater_than',
   lessThan: 'less_than',
   between: 'between',
+  isNotEmpty: 'not_empty',
 }
 
 const FROM_PUBLIC_CONDITION: Record<PublicFilterCondition, FilterCondition> = {
@@ -36,6 +38,7 @@ const FROM_PUBLIC_CONDITION: Record<PublicFilterCondition, FilterCondition> = {
   greater_than: 'greaterThan',
   less_than: 'lessThan',
   between: 'between',
+  not_empty: 'isNotEmpty',
 }
 
 const PUBLIC_CONDITIONS = new Set(Object.keys(FROM_PUBLIC_CONDITION))
@@ -192,7 +195,10 @@ export function encodeViewFiltersUrl(
             return option ? [option.publicKey.key] : []
           })
         : clause.values
-    appendPatchValue(patch, key, values)
+    // Condição sem valor ("Não vazio") ainda precisa de um valor para a chave existir na URL.
+    const type = filterColumnType(column.value)
+    if (type && getFilterCondition(type, clause.condition)?.arity === 0) patch[key] = 'true'
+    else appendPatchValue(patch, key, values)
   }
   return patch
 }
@@ -310,7 +316,7 @@ export function decodeViewFiltersUrl(
     }
     const column = resolution.value!
     const condition = FROM_PUBLIC_CONDITION[conditionKey as PublicFilterCondition]
-    const type = column.key === 'title' ? 'text' : column.type
+    const type = filterColumnType(column)
     if (!type || !getFilterCondition(type, condition)) {
       diagnostics.push({ kind: 'invalid', domain: 'condition', key: conditionKey })
       canonical = true
@@ -332,8 +338,10 @@ export function decodeViewFiltersUrl(
         return [option.value!]
       })
     }
-    const definition = getFilterCondition(type, condition)
-    if (values.length === 0 || !definition?.accepts(values)) {
+    let definition = getFilterCondition(type, condition)
+    if (definition?.arity === 0) values = []
+    else if (values.length === 0) definition = undefined
+    if (!definition?.accepts(values)) {
       diagnostics.push({ kind: 'invalid', domain: 'condition', key: conditionKey })
       canonical = true
       continue

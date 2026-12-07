@@ -15,7 +15,7 @@ const grant = { scope: 'workspace', scopeId: 'workspace-1', ownerId: 'owner', is
 const reader = { id: 'role-reader', name: 'Leitura', roles: { read: ['view'], write: [] }, isDefault: true, systemKey: null, created_at: '', updated_at: '' } satisfies AccessRole
 const editor = { ...reader, id: 'role-editor', name: 'Equipe', isDefault: false }
 const ana = { id: 'reader', membershipId: 'membership-reader', name: 'Ana', email: 'ana@example.test', roleId: reader.id, roleName: 'Padrão', permissions: reader.roles } satisfies AccessMember
-const owner = { ...ana, id: 'owner', name: 'Helder', email: 'helder@example.test' }
+const owner = { ...ana, id: 'owner', name: 'Alex', email: 'alex@example.test' }
 const invitation = { invite: { id: 'invite-1' }, inviteUrl: null, notificationPending: false }
 function mount(element = <AccessMembersPanel scope="workspace" id="workspace-1" />) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
@@ -35,12 +35,12 @@ describe('gestão compartilhada de colaboradores', () => {
   it.each(['organization', 'workspace', 'page'] as AccessScope[])('preserva owner no topo, inclusive ao filtrar em %s', async (scope) => {
     mount(<AccessMembersPanel scope={scope} id="scope-1" />)
     const list = await screen.findByRole('list', { name: i18n('access.members') })
-    await screen.findByText('Helder')
-    expect(within(list).getAllByRole('listitem')[0].textContent).toContain('Helder')
+    await screen.findByText('Alex')
+    expect(within(list).getAllByRole('listitem')[0].textContent).toContain('Alex')
     expect(within(list).getAllByRole('listitem')[0].querySelector('button')).toBeNull()
     fireEvent.change(searchInput(), { target: { value: 'no-match' } })
     expect(within(list).getAllByRole('listitem')).toHaveLength(1)
-    expect(within(list).getByText('Helder')).toBeTruthy()
+    expect(within(list).getByText('Alex')).toBeTruthy()
   })
   it('envia para e-mail normalizado com role e expiração, sem incluir membro antes do aceite', async () => {
     mocks.createInvite.mockResolvedValue({ ...invitation, notificationPending: true })

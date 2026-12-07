@@ -31,6 +31,9 @@ export function loadIconCatalog(): Promise<IconCatalogOption[]> {
         value: `lucide:${name}` as CatalogIcon,
       })),
     ].sort((left, right) => left.name.localeCompare(right.name))
+  }).catch((error: unknown) => {
+    catalogPromise = null
+    throw error
   })
   return catalogPromise
 }

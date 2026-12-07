@@ -1,6 +1,7 @@
 import * as RadixCheckbox from '@radix-ui/react-checkbox'
 import { Icon } from '@iconify/react'
 import { useController, useFormContext, type RegisterOptions } from 'react-hook-form'
+import type { ReactNode } from 'react'
 
 import { PALETTE } from './lib/palette'
 import { cn } from './lib/utils'
@@ -17,7 +18,7 @@ interface CheckboxViewProps {
   checked: CheckedState
   onCheckedChange: (checked: boolean) => void
   /** Label opcional (à direita da caixa). */
-  label?: string
+  label?: ReactNode
   /** Rótulo acessível quando NÃO há label visível (ex.: checkbox de linha). */
   'aria-label'?: string
   disabled?: boolean
@@ -48,7 +49,7 @@ function CheckboxView({
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/20',
         checked === false
           ? 'border-divider-contrast bg-background'
-          : 'border-p-purple bg-p-purple text-light-100 shadow-sm shadow-p-purple-500/40',
+          : 'border-primary-ring bg-primary text-on-primary shadow-sm shadow-primary-500/40',
         errorMessage && checked === false && PALETTE.red.border,
         !label && className,
       )}
@@ -83,7 +84,7 @@ function CheckboxView({
         )}
       >
         {box}
-        <span>{label}</span>
+        <span className="min-w-0">{label}</span>
       </label>
       {errorMessage && (
         <span role="alert" className={cn('text-xs font-normal', PALETTE.red.text)}>
@@ -132,7 +133,7 @@ function FormCheckbox({ name, rules, ...rest }: FormCheckboxProps) {
  * um formulário submete.
  */
 export interface CheckboxProps {
-  label?: string
+  label?: ReactNode
   'aria-label'?: string
   disabled?: boolean
   className?: string

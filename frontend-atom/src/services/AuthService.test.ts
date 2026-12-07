@@ -15,7 +15,7 @@ import { AuthService } from './AuthService'
 
 const pending = {
   verificationRequired: true as const,
-  email: 'helder@ifc.estudantes.edu.br',
+  email: 'alex@acme.example',
   notificationPending: false,
 }
 
@@ -28,15 +28,15 @@ describe('AuthService workspace registration', () => {
     api.post.mockResolvedValue(pending)
 
     await expect(service.signUp({
-      name: '  Helder Xavier  ',
-      email: '  HELDER@ifc.estudantes.edu.br ',
+      name: '  Alex Xavier  ',
+      email: '  ALEX@acme.example ',
       password: 'não-deve-ser-enviada',
       returnTo: '/pt-br/organizations/new',
     })).resolves.toEqual(pending)
 
     expect(api.post).toHaveBeenCalledWith('/auth/register', {
-      name: 'Helder Xavier',
-      email: 'helder@ifc.estudantes.edu.br',
+      name: 'Alex Xavier',
+      email: 'alex@acme.example',
       returnTo: '/pt-br/organizations/new',
     })
     expect(session.set).not.toHaveBeenCalled()

@@ -1,17 +1,21 @@
 import { TimelineView } from './components/TimelineView'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DatabaseMentionColumnsProvider } from './mentions'
 import { Icon } from '@iconify/react'
-import { cn, type ContextMenuItem } from 'cubs-components'
+import { cn, useMediaQuery, type ContextMenuItem } from 'cubs-components'
 
 import {
   DatabaseViewToolbar,
   type DatabaseViewToolbarLabels,
 } from './components/DatabaseViewToolbar'
 import type { DatabaseViewToolbarSyncStatus } from './components/DatabaseViewSyncStatus'
-import { ViewTabsBar } from './components/ViewTabsBar'
+import { ViewTabsBar, type ViewTabsBarProps } from './components/ViewTabsBar'
+import { MobileViewSelect } from './components/MobileViewSelect'
 import { TableView } from './components/TableView'
-import { GridView } from './components/GridView'
+import { CellPresenceContext, type DatabaseCellPresence } from './cellPresence'
+import { GridView, type GridViewLabels } from './components/GridView'
+import type { ConfirmRowsTrash } from './components/BatchTrashButton'
+import type { GridTrashAllRequest } from './pageViewQueryContract'
 import { CalendarView } from './components/CalendarView'
 import { BoardView } from './components/BoardView'
 import { GraphView } from './components/GraphView'
@@ -42,6 +46,7 @@ import type {
   DataViewType,
   HeaderCol,
   PageTitleColumn,
+  RelationTarget,
   RowData,
   ViewFiltersV2,
 } from './types'
@@ -51,6 +56,9 @@ import {MODAL_CREATE_VIEW_TYPES, type DatabaseCreateRequest, type DatabaseEditRe
 import { viewFiltersSemanticSignature } from './viewFilterUrl'
 import { applyViewFilters, emptyViewFilters, parseViewFilters } from './viewFilters'
 import type { DatabasePagination, DatabaseRowMove } from './pagination'
+import type { AccessFocusRequest, AccessSettingsTab } from './components/ColumnLockSettings'
+import { orderedViewIds } from './components/viewOrder'
+import { mainViewOrder, mergeVisibleViewOrder, visibleViewSettings } from './viewVisibility'
 
 function useSemanticValue<T>(value: T, signature: string): T {
   const stableRef = useRef({ signature, value })
@@ -80,6 +88,7 @@ const DEFAULT_TOOLBAR_LABELS: DatabaseViewToolbarLabels = {
     graph: 'Grafos',
     form: 'Formulário',
     heatmap: 'Mapa de calor',
+    dashboard: 'Dashboard',
   },
   presets: 'Configurações da view',
   closePresets: 'Fechar configurações da view',
@@ -116,12 +125,22 @@ const DEFAULT_TOOLBAR_LABELS: DatabaseViewToolbarLabels = {
   columnLockEmpty: 'Nenhum editor disponível',
   columnLockAllowed: 'Pode editar',
   columnLocked: 'Coluna bloqueada',
+  accessTabs: 'Acesso',
+  columnLockTab: 'Bloquear edição',
+  viewersTab: 'Quem pode ver?',
+  viewersDescription: 'Escolha quem vê cada visualização na listagem. Quem não estiver na lista não verá a aba.',
+  viewersSearch: 'Buscar pessoa',
+  viewersEmpty: 'Nenhuma pessoa disponível',
+  viewersAllowed: 'Pode ver',
+  viewRestricted: 'Visualização restrita',
+  mainView: 'Visualização principal',
   conditions: {
     equals: 'Igual a',
     contains: 'Contém',
     greaterThan: 'Maior que',
     lessThan: 'Menor que',
     between: 'Entre',
+    isNotEmpty: 'Não vazio',
   },
 }
 
@@ -144,6 +163,10 @@ export interface CubsDatabaseProps {
   /** Modo controlado da view ativa; sem isso o componente controla sozinho. */
   activeViewId?: string
   onViewChange?: (viewId: string) => void
+  onCreatePageButtonLabelChange?: (viewId: string, label: string) => void
+  /** Título conhecido pelo host, inclusive quando o modelo está fora das rows carregadas. */
+  defaultPageTemplateTitle?: string
+  onDefaultPageTemplateChange?: (viewId: string, rowId: string | null) => Promise<boolean>
   /** Cria uma nova view do tipo escolhido no botão ao lado das tabs. */
   onAddView?: (kind: DataViewKind) => void | Promise<void>
   addViewLabel?: string
@@ -151,7 +174,9 @@ export interface CubsDatabaseProps {
   onViewKindChange?: (viewId: string, view: DataViewKind) => void
   /** Itens do ContextMenu das tabs (botão direito; app host injeta i18n). */
   viewMenuItems?: (viewId: string, actions: { startRename: () => void }) => ContextMenuItem[]
-  onRenameView?: (viewId: string, name: string) => void | Promise<void>
+  onRenameView?: ViewTabsBarProps['onRenameView']
+  onDuplicateView?: (viewId: string) => boolean | void | Promise<boolean | void>
+  onDeleteView?: (viewId: string) => boolean | void | Promise<boolean | void>
   /** Reordena as tabs e envia a lista completa de ids para persistência. */
   onViewOrderChange?: (viewIds: string[]) => void
   /** Clique no botão "Abrir ›" de uma linha — recebe a row crua. */
@@ -176,6 +201,7 @@ export interface CubsDatabaseProps {
    * rascunho já foi cancelado e o valor externo já está visível.
    */
   onCellEditConflict?: (conflict: CellEditConflict) => void
+  cellPresence?: DatabaseCellPresence
   /**
    * As options de uma coluna select foram reordenadas (drag no editor). Chega
    * o array COMPLETO na nova ordem — read-modify-write, como o snapshot das
@@ -204,6 +230,9 @@ export interface CubsDatabaseProps {
   onDeleteRow?: (rowId: string) => void
   /** Envia as páginas selecionadas para a lixeira após confirmação no header. */
   onDeleteRows?: (rowIds: string[]) => void
+  /** Confirmação do envio da seleção para a lixeira (no app, uma modal Sim/Não). */
+  onConfirmRowsTrash?: ConfirmRowsTrash
+  onDeleteAllRows?: (viewId: string, selection: GridTrashAllRequest) => Promise<boolean>
   deletingRows?: boolean
   /**
    * Renomear coluna pelo menu do header (botão direito). Payload já no
@@ -253,10 +282,20 @@ export interface CubsDatabaseProps {
   /** Persiste somente a configuração específica da view Calendar. */
   onCalendarConfigChange?: (viewId: string, patch: Pick<DataViewType, 'dateColumnId' | 'colorColumnId' | 'calendarPropertyIds' | 'calendarShowPropertyLabels'>) => void
   /** Persiste tamanho e propriedades visíveis no snapshot da view Grade. */
-  onGridConfigChange?: (viewId: string, patch: Pick<DataViewType, 'tileSize' | 'gridPropertyIds'>) => void
+  onGridConfigChange?: (viewId: string, patch: Pick<DataViewType, 'tileSize' | 'gridPropertyIds' | 'gridShowPropertyLabels'>) => void
   /** Persiste a configuração específica da view Form no snapshot. */
   onFormConfigChange?: (viewId: string, form: FormViewConfig) => void
+  formHeaderAction?: React.ReactNode
+  formEntry?: {
+    templatePageId?: string | null
+    defaultValues?: Record<string, unknown>
+    pending?: boolean
+    relationTargets?: Record<string, RelationTarget>
+    templateUnavailable?: string
+    onLeavePreview?: () => void
+  }
   onHeatmapConfigChange?: (viewId: string, heatmap: NonNullable<DataViewType['heatmap']>) => void
+  dashboardContent?: (headerTarget: HTMLDivElement | null) => React.ReactNode
   /** Envio condensado; a lib monta campos e o host decide o transporte. */
   onFormSubmit?: (viewId: string, input: FormSubmissionInput) => Promise<unknown>
   formLabels?: Partial<FormViewLabels>
@@ -273,6 +312,12 @@ export interface CubsDatabaseProps {
   canManageColumnLocks?: boolean
   currentUserId?: string
   onColumnLockChange?: (columnKey: string, userIds: string[]) => void
+  /**
+   * "Quem pode ver?" por view (lista, não bloqueia dados). A allowlist mora no
+   * snapshot (`view.viewers`); `viewViewers` são as pessoas elegíveis.
+   */
+  viewViewers?: ColumnLockEditor[]
+  onViewViewersChange?: (viewId: string, userIds: string[]) => void
   /** Relógio/estado de persistência e refresh remoto da view ativa. */
   filterSyncStatus?: DatabaseViewToolbarSyncStatus
   /** Traduções dos controles de filtro/agrupamento; a lib não acessa i18n. */
@@ -281,9 +326,9 @@ export interface CubsDatabaseProps {
     viewTypes?: Partial<DatabaseViewToolbarLabels['viewTypes']>
   }
   /** Clique no controle guiado para adicionar uma linha (UI nesta etapa). */
-  onAddRow?: () => void
+  onAddRow?: (templatePageId?: string) => void
   onRequestCreateRow?: (request: DatabaseCreateRequest) => void
-  /** Shared page modal for Graph, Calendar and the future Timeline view. */
+  /** Shared page modal for editing a row. */
   onRequestEditRow?: (request: DatabaseEditRequest) => void
   onCalendarEditRow?: (row: RowData, dateColumnId?: string, viewId?: string) => void
   /** Clique no controle guiado para adicionar uma coluna (UI nesta etapa). */
@@ -295,7 +340,7 @@ export interface CubsDatabaseProps {
   /** Texto das views ainda não implementadas. */
   placeholderLabel?: string
   /** Labels de acessibilidade/texto dos controles da linha. */
-  labels?: TableRowLabels
+  labels?: TableRowLabels & GridViewLabels
   className?: string
 }
 
@@ -315,11 +360,16 @@ export function CubsDatabase({
   cellErrors,
   activeViewId,
   onViewChange,
+  onCreatePageButtonLabelChange,
+  defaultPageTemplateTitle,
+  onDefaultPageTemplateChange,
   onAddView,
   addViewLabel,
   onViewKindChange,
   viewMenuItems,
   onRenameView,
+  onDuplicateView,
+  onDeleteView,
   onViewOrderChange,
   onOpenRow,
   pageId,
@@ -329,6 +379,7 @@ export function CubsDatabase({
   onCellChange,
   onLoadRelationOptions,
   onCellEditConflict,
+  cellPresence,
   onColumnOptionsChange,
   onAddRow,
   onRequestCreateRow,
@@ -341,6 +392,8 @@ export function CubsDatabase({
   onSelectionChange,
   onDeleteRow,
   onDeleteRows,
+  onDeleteAllRows,
+  onConfirmRowsTrash,
   deletingRows,
   onColumnRename,
   onPageTitleColumnChange,
@@ -359,7 +412,10 @@ export function CubsDatabase({
   onCalendarConfigChange,
   onGridConfigChange,
   onFormConfigChange,
+  formHeaderAction,
+  formEntry,
   onHeatmapConfigChange,
+  dashboardContent,
   onFormSubmit,
   formLabels,
   pinnedCalendarPageIds,
@@ -376,6 +432,8 @@ export function CubsDatabase({
   canManageColumnLocks,
   currentUserId,
   onColumnLockChange,
+  viewViewers,
+  onViewViewersChange,
   filterSyncStatus,
   toolbarLabels,
   selectionAction,
@@ -385,17 +443,104 @@ export function CubsDatabase({
   labels,
   className,
 }: CubsDatabaseProps) {
-  const [internalViewId, setInternalViewId] = useState(() => Object.keys(settings)[0] ?? '')
+  // "Quem pode ver?" é listagem: quem não está na allowlist não recebe a tab.
+  const listedSettings = useMemo(() => visibleViewSettings(settings, currentUserId), [currentUserId, settings])
+  const [internalViewId, setInternalViewId] = useState(() => Object.keys(listedSettings)[0] ?? '')
   const [mockSettingsByView, setMockSettingsByView] = useState<Record<string, ViewMockSettings>>({})
   const [formHeaderPortalTarget, setFormHeaderPortalTarget] = useState<HTMLDivElement | null>(null)
+  const [dashboardHeaderPortalTarget, setDashboardHeaderPortalTarget] = useState<HTMLDivElement | null>(null)
   // A primeira personalização de uma página sem snapshot troca a sentinela
   // fallback por um ULID real. Se a view interna deixou de existir, acompanha
   // a primeira view salva em vez de cair num painel vazio até outro clique.
-  const currentViewId =
-    activeViewId ?? (settings[internalViewId] ? internalViewId : Object.keys(settings)[0] ?? '')
-  const currentView = settings[currentViewId] ?? FALLBACK_VIEW
+  const requestedViewId = activeViewId ?? internalViewId
+  const currentViewId = listedSettings[requestedViewId] ? requestedViewId : Object.keys(listedSettings)[0] ?? ''
+  const currentView = listedSettings[currentViewId] ?? FALLBACK_VIEW
+  const [accessRequest, setAccessRequest] = useState<AccessFocusRequest>()
+  const requestAccess = useCallback((tab: AccessSettingsTab, key: string) => {
+    setAccessRequest((previous) => ({ tab, key, nonce: (previous?.nonce ?? 0) + 1 }))
+  }, [])
+  const canManageAccess = Boolean(canManageColumnLocks && currentUserId)
+  const requestViewers = canManageAccess && onViewViewersChange
+    ? (viewId: string) => requestAccess('viewers', viewId)
+    : undefined
+  const requestColumnLock = canManageAccess && onColumnLockChange
+    ? (columnKey: string) => requestAccess('lock', columnKey)
+    : undefined
+  // Views ocultas mantêm sua posição; "principal" é a primeira da ordem.
+  const listedViewOrderChange = onViewOrderChange
+    ? (viewIds: string[]) => onViewOrderChange(mergeVisibleViewOrder(settings, viewIds))
+    : undefined
+  const mainViewId = orderedViewIds(listedSettings)[0]
+  const setMainView = onViewOrderChange && Object.keys(settings).length > 1
+    ? (viewId: string) => { if (viewId !== mainViewId) onViewOrderChange(mainViewOrder(settings, viewId)) }
+    : undefined
+  const mobile = useMediaQuery('(width < 48rem)')
+  const viewKind = currentView.view
+  const templateSupported = viewKind === 'table' || viewKind === 'grid'
+  const defaultPageTemplateId = templateSupported ? currentView.defaultPageTemplateId ?? undefined : undefined
+  const templateRow = defaultPageTemplateId && defaultPageTemplateTitle === undefined
+    ? rows.find((row) => row.id === defaultPageTemplateId) : undefined
+  const titleColumn = templateRow ? headerCols.find((column) => column.key === 'title') : undefined
+  const rowTemplateTitle = templateRow?.cells[titleColumn?.id ?? 'page_title']?.value
+  const templateTitle = defaultPageTemplateTitle ?? (templateRow
+    ? (typeof rowTemplateTitle === 'string' && rowTemplateTitle.trim() ? rowTemplateTitle : 'Sem Título')
+    : undefined)
+  const viewScope = JSON.stringify([pageId, currentViewId, viewKind])
+  const [templateSelection, setTemplateSelection] = useState<{scope: string; rowId: string} | null>(null)
+  const [pendingTemplateWrites, setPendingTemplateWrites] = useState<ReadonlySet<string>>(() => new Set())
+  const templateWritePending = pendingTemplateWrites.has(viewScope)
+  useEffect(() => {
+    setTemplateSelection(previous => previous?.scope === viewScope ? previous : null)
+  }, [viewScope])
+  const reportTemplateCandidate = useCallback((rowId: string | null) => {
+    setTemplateSelection(rowId ? {scope: viewScope, rowId} : null)
+  }, [viewScope])
+  const reportTableSelection = useCallback((ids: string[]) => {
+    reportTemplateCandidate(ids.length === 1 ? ids[0] : null)
+    onSelectionChange?.(ids)
+  }, [onSelectionChange, reportTemplateCandidate])
+  const templateCandidate = templateSelection?.scope === viewScope ? templateSelection.rowId : undefined
+  const changeTemplate = onDefaultPageTemplateChange && templateSupported ? async (rowId: string | null) => {
+    if (templateWritePending || rowId === defaultPageTemplateId) return
+    setPendingTemplateWrites(previous => new Set(previous).add(viewScope))
+    try {
+      await onDefaultPageTemplateChange(currentViewId, rowId)
+    } finally {
+      setPendingTemplateWrites(previous => {
+        const next = new Set(previous)
+        next.delete(viewScope)
+        return next
+      })
+    }
+  } : undefined
+  const addRow = !templateWritePending && onAddRow
+    ? defaultPageTemplateId ? () => onAddRow(defaultPageTemplateId) : () => onAddRow()
+    : undefined
+  const dateColumnId = currentView.dateColumnId ?? (viewKind === 'timeline' ? pagination?.projection?.dateColumnId : undefined)
   const [boardCreateRequest, setBoardCreateRequest] = useState(0)
   const stableBoard = useSemanticValue(currentView.board, JSON.stringify(currentView.board ?? null))
+  const requestCreateRow = useCallback(() => {
+    onRequestCreateRow?.({viewType: viewKind, viewId: currentViewId, dateColumnId,
+      ...(defaultPageTemplateId && {templatePageId: defaultPageTemplateId})})
+  }, [currentViewId, dateColumnId, defaultPageTemplateId, onRequestCreateRow, viewKind])
+  const createWithPreview = !templateWritePending && MODAL_CREATE_VIEW_TYPES[viewKind] && onRequestCreateRow ? requestCreateRow : undefined
+  const openRowPreview = useCallback((row: RowData) => {
+    if (onRequestEditRow && pageId && viewKind !== 'form') {
+      onRequestEditRow({viewType: viewKind, viewId: currentViewId, rowId: row.id, parentPageId: pageId})
+    } else {
+      onOpenRow?.(row)
+    }
+  }, [currentViewId, onOpenRow, onRequestEditRow, pageId, viewKind])
+  const directRowOpening = {onOpenRow}
+  const previewRowOpening = {onOpenRow: onRequestEditRow && pageId ? openRowPreview : onOpenRow}
+  const rowOpening = {
+    table: directRowOpening,
+    board: previewRowOpening,
+    heatmap: previewRowOpening,
+  }
+  const requestBoardCreateRow = useCallback(({selectColumnId, optionId}: BoardCreateInput) => {
+    onRequestCreateRow?.({viewType: 'board', viewId: currentViewId, initialValues: optionId === null ? undefined : {[selectColumnId]: optionId}})
+  }, [currentViewId, onRequestCreateRow])
   const mockSettingsKey = `${pageId ?? ''}:${currentViewId}`
   const localSettings = mockSettingsByView[mockSettingsKey] ?? DEFAULT_VIEW_MOCK_SETTINGS
   const mockSettings = { ...localSettings, tileSize: currentView.tileSize ?? localSettings.tileSize }
@@ -457,7 +602,7 @@ export function CubsDatabase({
     [basePageTitleColumn, stableViewTitle],
   )
 
-  // O mesmo `pages.title` pode aparecer como "Docente" numa view e "Nome"
+  // O mesmo `pages.title` pode aparecer como "Responsável" numa view e "Nome"
   // em outra. A coluna base mantém a identidade; o snapshot troca apenas a
   // apresentação que desce para a tabela ativa.
   const viewHeaderCols = useMemo(
@@ -495,9 +640,10 @@ export function CubsDatabase({
     () => reorderByIds(viewHeaderCols, stableOrderedHeaderCols),
     [stableOrderedHeaderCols, viewHeaderCols],
   )
+  const paginated = Boolean(pagination)
   const orderedRows = useMemo(
-    () => pagination ? rows : reorderByIds(rows, stableOrderedRows ?? []),
-    [rows, stableOrderedRows, pagination],
+    () => paginated ? rows : reorderByIds(rows, stableOrderedRows ?? []),
+    [rows, stableOrderedRows, paginated],
   )
   const effectiveFilters = filtersOverride ?? currentView.filters
   const parsedFilters = useMemo(() => parseViewFilters(effectiveFilters), [effectiveFilters])
@@ -506,8 +652,8 @@ export function CubsDatabase({
     viewFiltersSemanticSignature(parsedFilters),
   )
   const filteredRows = useMemo(
-    () => pagination ? orderedRows : applyViewFilters(orderedRows, orderedColumns, tableFilters.clauses),
-    [orderedColumns, orderedRows, tableFilters.clauses, pagination],
+    () => paginated ? orderedRows : applyViewFilters(orderedRows, orderedColumns, tableFilters.clauses),
+    [orderedColumns, orderedRows, tableFilters.clauses, paginated],
   )
   const resolvedToolbarLabels = useMemo<DatabaseViewToolbarLabels>(
     () => ({
@@ -570,27 +716,78 @@ export function CubsDatabase({
     ],
   )
 
+  // Grupo de acesso no topo ("principal" + "Quem pode ver?") e um divider
+  // separando-o das ações que o host injeta (renomear, duplicar, excluir…).
+  const resolvedViewMenuItems = viewMenuItems || setMainView || requestViewers
+    ? (viewId: string, actions: { startRename: () => void }): ContextMenuItem[] => {
+        const access: ContextMenuItem[] = [
+          ...(setMainView ? [{
+            id: 'main-view',
+            label: resolvedToolbarLabels.mainView ?? 'Visualização principal',
+            icon: viewId === mainViewId ? 'lucide:check' : 'lucide:star',
+            onSelect: () => setMainView(viewId),
+          }] : []),
+          ...(requestViewers ? [{
+            id: 'view-viewers',
+            label: resolvedToolbarLabels.viewersTab ?? 'Quem pode ver?',
+            icon: 'lucide:eye',
+            onSelect: () => requestViewers(viewId),
+          }] : []),
+        ]
+        const rest = viewMenuItems?.(viewId, actions) ?? []
+        return access.length && rest.length
+          ? [...access, { ...rest[0]!, separatorBefore: true }, ...rest.slice(1)]
+          : [...access, ...rest]
+      }
+    : undefined
+
   return (
     <DatabaseMentionColumnsProvider value={viewHeaderCols}>
-    <section className={cn('w-full', className)}>
+    <section className={cn('w-full max-md:has-[[data-create-row]]:pb-[calc(3rem+env(safe-area-inset-bottom))]', className)}>
       {pagination?.error && !pagination.projection ? <button type="button" className="w-full rounded-md border border-p-red/20 px-3 py-2 text-sm text-p-red" onClick={() => pagination.retry?.()}>Não foi possível carregar as páginas. Tentar novamente</button> : null}
-      <ViewTabsBar
-        settings={settings}
+      {!mobile && <ViewTabsBar
+        settings={listedSettings}
         activeViewId={currentViewId}
         onViewChange={handleViewChange}
         onAddView={onAddView}
         addViewLabel={addViewLabel}
         viewTypeLabels={resolvedToolbarLabels.viewTypes}
         availableViewKinds={availableViewKinds}
-        viewMenuItems={viewMenuItems}
+        viewMenuItems={resolvedViewMenuItems}
         onRenameView={onRenameView}
-        onViewOrderChange={onViewOrderChange}
-      />
+        onViewOrderChange={listedViewOrderChange}
+      />}
 
       <DatabaseViewToolbar
+        mobileViewSelect={mobile ? <MobileViewSelect
+          settings={listedSettings}
+          activeViewId={currentViewId}
+          activeView={currentView}
+          onViewChange={handleViewChange}
+          onAddView={onAddView}
+          onRenameView={onRenameView}
+          onDuplicateView={onDuplicateView}
+          onDeleteView={onDeleteView}
+          mainViewId={mainViewId}
+          onSetMainView={setMainView}
+          onRequestViewers={requestViewers}
+          mainViewLabel={resolvedToolbarLabels.mainView}
+          viewersLabel={resolvedToolbarLabels.viewersTab}
+          viewTypeLabels={resolvedToolbarLabels.viewTypes}
+          availableViewKinds={availableViewKinds}
+        /> : undefined}
         columns={orderedColumns}
         rows={orderedRows}
         viewKind={currentView.view}
+        createPageButtonLabel={currentView.createPageButtonLabel}
+        onCreatePageButtonLabelChange={onCreatePageButtonLabelChange ? (label) => onCreatePageButtonLabelChange(currentViewId, label) : undefined}
+        hasDefaultPageTemplate={Boolean(defaultPageTemplateId)}
+        defaultPageTemplateTitle={templateTitle}
+        selectedPageIsDefaultTemplate={Boolean(templateCandidate && templateCandidate === defaultPageTemplateId)}
+        onSetDefaultPageTemplate={changeTemplate && templateCandidate && !deletingRows && !pagination?.revoked
+          ? () => void changeTemplate(templateCandidate) : undefined}
+        onRemoveDefaultPageTemplate={changeTemplate ? () => void changeTemplate(null) : undefined}
+        templateWritePending={templateWritePending}
         filters={effectiveFilters}
         labels={resolvedToolbarLabels}
         syncStatus={filterSyncStatus}
@@ -606,12 +803,14 @@ export function CubsDatabase({
             [mockSettingsKey]: { ...(previous[mockSettingsKey] ?? DEFAULT_VIEW_MOCK_SETTINGS), ...patch },
           }))
         }}
-        calendar={{ dateColumnId: currentView.dateColumnId, colorColumnId: currentView.colorColumnId, calendarShowPropertyLabels: currentView.calendarShowPropertyLabels }}
+        calendar={{ dateColumnId, colorColumnId: currentView.colorColumnId, calendarShowPropertyLabels: currentView.calendarShowPropertyLabels }}
         onCalendarChange={onCalendarConfigChange ? (patch) => onCalendarConfigChange(currentViewId, patch) : undefined}
         calendarPropertyIds={stableCalendarPropertyIds}
         onCalendarPropertyIdsChange={onCalendarConfigChange ? (calendarPropertyIds) => onCalendarConfigChange(currentViewId, { calendarPropertyIds }) : undefined}
         gridPropertyIds={stableGridPropertyIds}
         onGridPropertyIdsChange={onGridConfigChange ? (gridPropertyIds) => onGridConfigChange(currentViewId, { gridPropertyIds }) : undefined}
+        gridShowPropertyLabels={currentView.gridShowPropertyLabels}
+        onGridShowPropertyLabelsChange={onGridConfigChange ? (gridShowPropertyLabels) => onGridConfigChange(currentViewId, { gridShowPropertyLabels }) : undefined}
         board={stableBoard}
         onBoardChange={onBoardConfigChange ? (patch) => onBoardConfigChange(currentViewId, patch) : undefined}
         form={stableForm}
@@ -619,12 +818,18 @@ export function CubsDatabase({
         heatmap={currentView.heatmap}
         onHeatmapChange={onHeatmapConfigChange ? (heatmap) => onHeatmapConfigChange(currentViewId, heatmap) : undefined}
         formHeaderPortalRef={setFormHeaderPortalTarget}
+        dashboardHeaderPortalRef={setDashboardHeaderPortalTarget}
+        formHeaderAction={formHeaderAction}
         columnLocks={columnLocks}
         columnLockEditors={columnLockEditors}
         canManageColumnLocks={canManageColumnLocks}
         currentUserId={currentUserId}
         onColumnLockChange={onColumnLockChange}
-        onAddRow={MODAL_CREATE_VIEW_TYPES[currentView.view] && onRequestCreateRow ? () => onRequestCreateRow({viewType: currentView.view, viewId: currentViewId, dateColumnId: currentView.dateColumnId}) : currentView.view === 'board' ? onBoardCreateRow ? () => setBoardCreateRequest((value) => value + 1) : undefined : onAddRow}
+        views={settings}
+        viewViewers={viewViewers}
+        onViewViewersChange={onViewViewersChange}
+        accessRequest={accessRequest}
+        onAddRow={viewKind === 'dashboard' ? undefined : createWithPreview ?? (viewKind === 'board' ? onBoardCreateRow ? () => setBoardCreateRequest((value) => value + 1) : undefined : addRow)}
         onViewKindChange={
           onViewKindChange
             ? (view) => onViewKindChange(currentViewId, view)
@@ -639,19 +844,21 @@ export function CubsDatabase({
       />
 
       <div data-database-view-container className="mt-3.5 pb-6">
-        {currentView.view === 'table' ? (
+      <CellPresenceContext.Provider value={cellPresence}>
+        {currentView.view === 'dashboard' ? dashboardContent?.(dashboardHeaderPortalTarget) : currentView.view === 'table' ? (
           <TableView
-            key={currentViewId}
+            key={viewScope}
             columns={orderedColumns}
             rows={filteredRows}
             pagination={pagination}
+            selectionScope={pagination ? viewFiltersSemanticSignature(tableFilters) : undefined}
             onRowMove={onRowMove ? (move) => onRowMove(currentViewId, move) : undefined}
             groupBy={tableFilters.groupBy}
             columnWidths={displayedColumnWidths}
             cellErrors={cellErrors}
             loading={loading}
             emptyLabel={emptyLabel}
-            onOpenRow={onOpenRow}
+            {...rowOpening.table}
             onCellChange={onCellChange}
             lockedColumnKeys={lockedColumnKeys}
             onCellEditConflict={onCellEditConflict}
@@ -662,9 +869,10 @@ export function CubsDatabase({
             onColumnOrderChange={
               onColumnOrderChange ? (ids) => onColumnOrderChange(currentViewId, ids) : undefined
             }
-            onSelectionChange={onSelectionChange}
+            onSelectionChange={reportTableSelection}
             onDeleteRow={onDeleteRow}
             onDeleteRows={onDeleteRows}
+            onConfirmRowsTrash={onConfirmRowsTrash}
             deletingRows={deletingRows}
             onColumnRename={
               onColumnRename || onPageTitleColumnChange ? handleColumnRename : undefined
@@ -680,6 +888,7 @@ export function CubsDatabase({
             buildFlowMacroSections={buildFlowMacroSections}
             onFlowExecute={onFlowExecute}
             onColumnDelete={onColumnDelete}
+            onColumnLockRequest={requestColumnLock}
             onColumnWidthChange={
               onColumnWidthChange
                 ? (widths) => onColumnWidthChange(currentViewId, widths)
@@ -691,31 +900,48 @@ export function CubsDatabase({
                     onColumnWidthPreview(currentViewId, columnId, width)
                 : undefined
             }
-            onAddRow={onAddRow}
+            onAddRow={addRow}
             onAddColumn={onAddColumn}
             addingColumn={addingColumn}
             labels={labels}
           />
         ) : currentView.view === 'grid' ? (
           <GridView
+            key={mockSettingsKey}
             columns={orderedColumns}
             rows={filteredRows}
             pagination={pagination}
+            groupBy={tableFilters.groupBy}
             tileSize={mockSettings.tileSize}
             propertyIds={stableGridPropertyIds}
+            showLabels={currentView.gridShowPropertyLabels}
             emptyLabel={emptyLabel}
             onOpenRow={onOpenRow}
+            onEditRow={onRequestEditRow && pageId ? openRowPreview : undefined}
+            onDeleteRow={onDeleteRow}
+            onDeleteRows={onDeleteRows}
+            onConfirmRowsTrash={onConfirmRowsTrash}
+            onDeleteAllRows={onDeleteAllRows ? (selection) => onDeleteAllRows(currentViewId, { ...selection, all: true, filters: tableFilters }) : undefined}
+            selectionScope={pagination ? viewFiltersSemanticSignature(tableFilters) : undefined}
+            deletingRows={deletingRows}
+            onSelectionChange={onSelectionChange}
+            onTemplateCandidateChange={reportTemplateCandidate}
+            labels={labels}
             onCellChange={onCellChange}
             onCellEditConflict={onCellEditConflict}
             cellErrors={cellErrors}
             lockedColumnKeys={lockedColumnKeys}
+            onFlowExecute={onFlowExecute}
+            onFlowLoadMacros={onFlowLoadMacros}
+            buildFlowMacroSections={buildFlowMacroSections}
           />
         ) : currentView.view === 'board' ? (
           <BoardView key={currentViewId} columns={orderedColumns} rows={filteredRows} allRows={orderedRows} config={stableBoard}
             pagination={pagination}
             onConfigChange={onBoardConfigChange ? (patch) => onBoardConfigChange(currentViewId, patch) : undefined}
             onMove={onBoardMove ? (input) => onBoardMove(currentViewId, input) : undefined} onCreateRow={onBoardCreateRow}
-            createRequest={boardCreateRequest} onOpenRow={onOpenRow} onCellChange={onCellChange} onCellEditConflict={onCellEditConflict}
+            onRequestCreateRow={onRequestCreateRow ? requestBoardCreateRow : undefined}
+            createRequest={boardCreateRequest} {...rowOpening.board} onCellChange={onCellChange} onCellEditConflict={onCellEditConflict}
             cellErrors={cellErrors} lockedColumnKeys={lockedColumnKeys} onColumnConfigChange={onColumnConfigChange}
             onColumnOptionsChange={onColumnOptionsChange}
             onFlowConfigChange={onFlowConfigChange} onFlowLoadMacros={onFlowLoadMacros} buildFlowMacroSections={buildFlowMacroSections} onFlowExecute={onFlowExecute} />
@@ -730,13 +956,15 @@ export function CubsDatabase({
             onOpenRow={onOpenRow} pinnedPageIds={pinnedCalendarPageIds}
             pendingPageId={calendarPendingPageId} onPin={onCalendarPin} onUnpin={onCalendarUnpin}
             onRequestPin={onCalendarRequestPin}
+            lockedColumnKeys={lockedColumnKeys} onFlowExecute={onFlowExecute}
+            onFlowLoadMacros={onFlowLoadMacros} buildFlowMacroSections={buildFlowMacroSections}
             sourceTitle={pageTitle} />
         ) : currentView.view === 'heatmap' ? (
           <HeatmapView key={currentViewId} config={currentView.heatmap} pagination={pagination}
-            columns={orderedColumns} onOpenRow={onOpenRow} />
+            columns={orderedColumns} {...rowOpening.heatmap} />
         ) : currentView.view === 'timeline' ? (
-          <TimelineView key={currentViewId} rows={filteredRows} columns={orderedColumns} pagination={pagination}
-            dateColumnId={currentView.dateColumnId} colorColumnId={currentView.colorColumnId} onOpenRow={onOpenRow}
+          <TimelineView key={`${currentViewId}:${currentView.dateColumnId ?? ''}`} rows={filteredRows} columns={orderedColumns} pagination={pagination}
+            dateColumnId={dateColumnId} colorColumnId={currentView.colorColumnId} onOpenRow={onOpenRow}
             onEditRow={onRequestEditRow ? (row, dateColumnId) => onRequestEditRow({viewType: 'timeline', viewId: currentViewId, rowId: row.id, parentPageId: pageId ?? currentViewId, dateColumnId}) : undefined} />
         ) : currentView.view === 'graph' ? (
           <GraphView
@@ -752,18 +980,43 @@ export function CubsDatabase({
             onCreateChild={onRequestCreateRow ? (parentPageId, destinationLabel) => onRequestCreateRow({viewType: 'graph', viewId: currentViewId, parentPageId, destinationLabel}) : undefined}
             onEditRow={onRequestEditRow ? (rowId, parentPageId, destinationLabel) => onRequestEditRow({viewType: 'graph', viewId: parentPageId === (pageId ?? currentViewId) ? currentViewId : undefined, rowId, parentPageId, destinationLabel}) : undefined}
           />
-        ) : currentView.view === 'form' ? (
+        ) : currentView.view === 'form' ? formEntry?.pending ? (
+          <p role="status" className="px-4 py-3 text-sm opacity-60">Carregando formulário…</p>
+        ) : (
+          <>
+          {formEntry?.templateUnavailable && <p role="status" className="mx-auto max-w-3xl px-4 text-sm opacity-70">{formEntry.templateUnavailable}</p>}
           <FormView
             lockedColumnKeys={lockedColumnKeys}
-            key={currentViewId}
-            columns={orderedColumns}
+            key={formEntry ? currentViewId + ':toolbar:' + (formEntry.templatePageId ?? '') : currentViewId}
+            initialMode={formEntry ? 'preview' : 'builder'}
+            onModeChange={mode => { if (mode === 'builder') formEntry?.onLeavePreview?.() }}
+            defaultValues={formEntry?.defaultValues}
+            columns={formEntry?.relationTargets ? orderedColumns.map(column => column.type === 'relation'
+              ? { ...column, relationTargets: { ...formEntry.relationTargets, ...column.relationTargets } }
+              : column) : orderedColumns}
             config={stableForm}
             labels={formLabels}
+            fieldActions={{
+              onColumnTypeChange,
+              onColumnOptionsChange,
+              onColumnConfigChange: onColumnConfigChange || onPageTitleColumnChange ? handleColumnConfigChange : undefined,
+              labels,
+            }}
+            fieldLocks={canManageColumnLocks && currentUserId && onColumnLockChange ? {
+              locks: columnLocks, editors: columnLockEditors, currentUserId, onChange: onColumnLockChange,
+              labels: {
+                search: resolvedToolbarLabels.columnLockSearch ?? 'Buscar pessoa',
+                empty: resolvedToolbarLabels.columnLockEmpty ?? 'Nenhum editor disponível',
+                allowed: resolvedToolbarLabels.columnLockAllowed ?? 'Pode editar',
+                locked: resolvedToolbarLabels.columnLocked ?? 'Coluna bloqueada',
+              },
+            } : undefined}
             headerPortalTarget={formHeaderPortalTarget}
             onConfigChange={onFormConfigChange ? (form) => onFormConfigChange(currentViewId, form) : undefined}
             onFieldOrderChange={onColumnOrderChange ? (ids) => onColumnOrderChange(currentViewId, ids) : undefined}
             onSubmit={onFormSubmit ? (input) => onFormSubmit(currentViewId, input) : undefined}
           />
+          </>
         ) : (
           <div
             key={`${currentViewId}:${currentView.view}`}
@@ -776,6 +1029,7 @@ export function CubsDatabase({
             <span className="text-sm">{placeholderLabel}</span>
           </div>
         )}
+      </CellPresenceContext.Provider>
       </div>
     </section>
     </DatabaseMentionColumnsProvider>

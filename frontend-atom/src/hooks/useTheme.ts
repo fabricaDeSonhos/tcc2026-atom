@@ -1,19 +1,17 @@
-import { useState } from 'react'
+import { useSyncExternalStore } from 'react'
 
-import { resolveInitialTheme, setTheme, type ThemePreference } from '@/lib/theme'
+import { getTheme, setTheme, subscribeToTheme, type ThemePreference } from '@/lib/theme'
 
 /**
  * Preferência de tema (light/dark) com persistência em localStorage.
- * O valor inicial já vem aplicado no <html> pelo script inline do index.html;
- * aqui só mantemos o estado React em sincronia e expomos o toggle.
+ * O tema inicial vem do script carregado pelo index.html. Os controles da
+ * mesma aba observam a preferência compartilhada.
  */
 export function useTheme(): { theme: ThemePreference; toggleTheme: () => void } {
-  const [theme, setThemeState] = useState<ThemePreference>(() => resolveInitialTheme())
+  const theme = useSyncExternalStore(subscribeToTheme, getTheme)
 
   function toggleTheme(): void {
-    const next: ThemePreference = theme === 'dark' ? 'light' : 'dark'
-    setTheme(next)
-    setThemeState(next)
+    setTheme(getTheme() === 'dark' ? 'light' : 'dark')
   }
 
   return { theme, toggleTheme }

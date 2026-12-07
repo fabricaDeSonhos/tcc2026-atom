@@ -7,11 +7,11 @@ afterEach(() => cleanup())
 
 describe('Avatar', () => {
   it('renderiza a projeção visual recebida do utilitário', () => {
-    render(<Avatar slug="HX" color="green" label="Helder Xavier" active />)
+    render(<Avatar slug="AX" color="green" label="Alex Xavier" active />)
 
-    const avatar = screen.getByRole('img', { name: 'Helder Xavier' })
-    expect(avatar.textContent).toBe('HX')
+    const avatar = screen.getByRole('img', { name: 'Alex Xavier' })
+    expect(avatar.textContent).toBe('AX')
     expect(avatar.className).toContain('bg-p-green-500')
-    expect(avatar.className).toContain('outline-p-purple-500')
+    expect(avatar.className).toContain('outline-primary-ring')
   })
 })

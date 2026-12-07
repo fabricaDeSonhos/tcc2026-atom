@@ -29,6 +29,8 @@ export type ThemeToken = keyof typeof THEME
 export type ThemePreference = 'light' | 'dark'
 
 const THEME_KEY = 'theme'
+const themeListeners = new Set<() => void>()
+let currentTheme: ThemePreference | undefined
 
 export function getStoredTheme(): ThemePreference | null {
   const stored = clientLocalStorage.get<ThemePreference>(THEME_KEY)
@@ -39,12 +41,23 @@ export function getStoredTheme(): ThemePreference | null {
 export function resolveInitialTheme(): ThemePreference {
   return (
     getStoredTheme() ??
-    (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
   )
+}
+
+export function getTheme(): ThemePreference {
+  return currentTheme ?? resolveInitialTheme()
+}
+
+export function subscribeToTheme(listener: () => void): () => void {
+  themeListeners.add(listener)
+  return () => { themeListeners.delete(listener) }
 }
 
 /** Aplica no <html> e persiste. */
 export function setTheme(theme: ThemePreference): void {
+  currentTheme = theme
   document.documentElement.classList.toggle('dark', theme === 'dark')
   clientLocalStorage.set(THEME_KEY, theme)
+  themeListeners.forEach((listener) => listener())
 }

@@ -21,6 +21,7 @@ import { Route as LangAuthenticatedAppRouteRouteImport } from './routes/$lang/_a
 import { Route as LangAuthenticatedWorkspacesIndexRouteImport } from './routes/$lang/_authenticated/workspaces/index'
 import { Route as LangAuthenticatedOrganizationsIndexRouteImport } from './routes/$lang/_authenticated/organizations/index'
 import { Route as LangPublicVerifyEmailTokenRouteImport } from './routes/$lang/_public/verify-email/$token'
+import { Route as LangPublicPublicPagePublicationIdRouteImport } from './routes/$lang/_public/public-page/$publicationId'
 import { Route as LangPublicInviteTokenRouteImport } from './routes/$lang/_public/invite/$token'
 import { Route as LangPublicGuestSignUpRouteImport } from './routes/$lang/_public/_guest/sign-up'
 import { Route as LangPublicGuestSignInRouteImport } from './routes/$lang/_public/_guest/sign-in'
@@ -29,7 +30,9 @@ import { Route as LangAuthenticatedWorkspaceWorkspaceIdRouteImport } from './rou
 import { Route as LangAuthenticatedOrganizationsNewRouteImport } from './routes/$lang/_authenticated/organizations/new'
 import { Route as LangAuthenticatedAppScheduleRouteImport } from './routes/$lang/_authenticated/_app/schedule'
 import { Route as LangAuthenticatedAppMyChatRouteImport } from './routes/$lang/_authenticated/_app/my-chat'
+import { Route as LangAuthenticatedAppInboxRouteImport } from './routes/$lang/_authenticated/_app/inbox'
 import { Route as LangAuthenticatedAppColaborandoRouteImport } from './routes/$lang/_authenticated/_app/colaborando'
+import { Route as LangAuthenticatedAppAlertsRouteImport } from './routes/$lang/_authenticated/_app/alerts'
 import { Route as LangAuthenticatedWorkspacesWorkspaceIdRouteRouteImport } from './routes/$lang/_authenticated/workspaces/$workspaceId/route'
 import { Route as LangAuthenticatedOrganizationsOrganizationIdRouteRouteImport } from './routes/$lang/_authenticated/organizations/$organizationId/route'
 import { Route as LangPublicFormsPublicationIdIndexRouteImport } from './routes/$lang/_public/forms/$publicationId/index'
@@ -39,6 +42,7 @@ import { Route as LangAuthenticatedOrganizationsOrganizationIdWorkspacesRouteImp
 import { Route as LangAuthenticatedOrganizationsOrganizationIdVariablesRouteImport } from './routes/$lang/_authenticated/organizations/$organizationId/variables'
 import { Route as LangAuthenticatedOrganizationsOrganizationIdPermissionsRouteImport } from './routes/$lang/_authenticated/organizations/$organizationId/permissions'
 import { Route as LangAuthenticatedOrganizationsOrganizationIdMembersRouteImport } from './routes/$lang/_authenticated/organizations/$organizationId/members'
+import { Route as LangAuthenticatedOrganizationsOrganizationIdAppearanceRouteImport } from './routes/$lang/_authenticated/organizations/$organizationId/appearance'
 import { Route as LangAuthenticatedAppPagePageIdRouteImport } from './routes/$lang/_authenticated/_app/page/$pageId'
 import { Route as LangAuthenticatedWorkspacesWorkspaceIdSettingsRouteRouteImport } from './routes/$lang/_authenticated/workspaces/$workspaceId/settings/route'
 import { Route as LangAuthenticatedAccessScopeScopeIdRouteRouteImport } from './routes/$lang/_authenticated/access/$scope/$scopeId/route'
@@ -115,6 +119,12 @@ const LangPublicVerifyEmailTokenRoute =
     path: '/verify-email/$token',
     getParentRoute: () => LangPublicRouteRoute,
   } as any)
+const LangPublicPublicPagePublicationIdRoute =
+  LangPublicPublicPagePublicationIdRouteImport.update({
+    id: '/public-page/$publicationId',
+    path: '/public-page/$publicationId',
+    getParentRoute: () => LangPublicRouteRoute,
+  } as any)
 const LangPublicInviteTokenRoute = LangPublicInviteTokenRouteImport.update({
   id: '/invite/$token',
   path: '/invite/$token',
@@ -160,10 +170,22 @@ const LangAuthenticatedAppMyChatRoute =
     path: '/my-chat',
     getParentRoute: () => LangAuthenticatedAppRouteRoute,
   } as any)
+const LangAuthenticatedAppInboxRoute =
+  LangAuthenticatedAppInboxRouteImport.update({
+    id: '/inbox',
+    path: '/inbox',
+    getParentRoute: () => LangAuthenticatedAppRouteRoute,
+  } as any)
 const LangAuthenticatedAppColaborandoRoute =
   LangAuthenticatedAppColaborandoRouteImport.update({
     id: '/colaborando',
     path: '/colaborando',
+    getParentRoute: () => LangAuthenticatedAppRouteRoute,
+  } as any)
+const LangAuthenticatedAppAlertsRoute =
+  LangAuthenticatedAppAlertsRouteImport.update({
+    id: '/alerts',
+    path: '/alerts',
     getParentRoute: () => LangAuthenticatedAppRouteRoute,
   } as any)
 const LangAuthenticatedWorkspacesWorkspaceIdRouteRoute =
@@ -222,6 +244,13 @@ const LangAuthenticatedOrganizationsOrganizationIdMembersRoute =
   LangAuthenticatedOrganizationsOrganizationIdMembersRouteImport.update({
     id: '/members',
     path: '/members',
+    getParentRoute: () =>
+      LangAuthenticatedOrganizationsOrganizationIdRouteRoute,
+  } as any)
+const LangAuthenticatedOrganizationsOrganizationIdAppearanceRoute =
+  LangAuthenticatedOrganizationsOrganizationIdAppearanceRouteImport.update({
+    id: '/appearance',
+    path: '/appearance',
     getParentRoute: () =>
       LangAuthenticatedOrganizationsOrganizationIdRouteRoute,
   } as any)
@@ -317,7 +346,9 @@ export interface FileRoutesByFullPath {
   '/$lang/access-denied': typeof LangAuthenticatedAccessDeniedRoute
   '/$lang/organizations/$organizationId': typeof LangAuthenticatedOrganizationsOrganizationIdRouteRouteWithChildren
   '/$lang/workspaces/$workspaceId': typeof LangAuthenticatedWorkspacesWorkspaceIdRouteRouteWithChildren
+  '/$lang/alerts': typeof LangAuthenticatedAppAlertsRoute
   '/$lang/colaborando': typeof LangAuthenticatedAppColaborandoRoute
+  '/$lang/inbox': typeof LangAuthenticatedAppInboxRoute
   '/$lang/my-chat': typeof LangAuthenticatedAppMyChatRoute
   '/$lang/schedule': typeof LangAuthenticatedAppScheduleRoute
   '/$lang/organizations/new': typeof LangAuthenticatedOrganizationsNewRoute
@@ -326,12 +357,14 @@ export interface FileRoutesByFullPath {
   '/$lang/sign-in': typeof LangPublicGuestSignInRoute
   '/$lang/sign-up': typeof LangPublicGuestSignUpRoute
   '/$lang/invite/$token': typeof LangPublicInviteTokenRoute
+  '/$lang/public-page/$publicationId': typeof LangPublicPublicPagePublicationIdRoute
   '/$lang/verify-email/$token': typeof LangPublicVerifyEmailTokenRoute
   '/$lang/organizations/': typeof LangAuthenticatedOrganizationsIndexRoute
   '/$lang/workspaces/': typeof LangAuthenticatedWorkspacesIndexRoute
   '/$lang/access/$scope/$scopeId': typeof LangAuthenticatedAccessScopeScopeIdRouteRouteWithChildren
   '/$lang/workspaces/$workspaceId/settings': typeof LangAuthenticatedWorkspacesWorkspaceIdSettingsRouteRouteWithChildren
   '/$lang/page/$pageId': typeof LangAuthenticatedAppPagePageIdRoute
+  '/$lang/organizations/$organizationId/appearance': typeof LangAuthenticatedOrganizationsOrganizationIdAppearanceRoute
   '/$lang/organizations/$organizationId/members': typeof LangAuthenticatedOrganizationsOrganizationIdMembersRoute
   '/$lang/organizations/$organizationId/permissions': typeof LangAuthenticatedOrganizationsOrganizationIdPermissionsRoute
   '/$lang/organizations/$organizationId/variables': typeof LangAuthenticatedOrganizationsOrganizationIdVariablesRoute
@@ -355,7 +388,9 @@ export interface FileRoutesByTo {
   '/$lang': typeof LangIndexRoute
   '/$lang/access-denied': typeof LangAuthenticatedAccessDeniedRoute
   '/$lang/workspaces/$workspaceId': typeof LangAuthenticatedWorkspacesWorkspaceIdRouteRouteWithChildren
+  '/$lang/alerts': typeof LangAuthenticatedAppAlertsRoute
   '/$lang/colaborando': typeof LangAuthenticatedAppColaborandoRoute
+  '/$lang/inbox': typeof LangAuthenticatedAppInboxRoute
   '/$lang/my-chat': typeof LangAuthenticatedAppMyChatRoute
   '/$lang/schedule': typeof LangAuthenticatedAppScheduleRoute
   '/$lang/organizations/new': typeof LangAuthenticatedOrganizationsNewRoute
@@ -364,10 +399,12 @@ export interface FileRoutesByTo {
   '/$lang/sign-in': typeof LangPublicGuestSignInRoute
   '/$lang/sign-up': typeof LangPublicGuestSignUpRoute
   '/$lang/invite/$token': typeof LangPublicInviteTokenRoute
+  '/$lang/public-page/$publicationId': typeof LangPublicPublicPagePublicationIdRoute
   '/$lang/verify-email/$token': typeof LangPublicVerifyEmailTokenRoute
   '/$lang/organizations': typeof LangAuthenticatedOrganizationsIndexRoute
   '/$lang/workspaces': typeof LangAuthenticatedWorkspacesIndexRoute
   '/$lang/page/$pageId': typeof LangAuthenticatedAppPagePageIdRoute
+  '/$lang/organizations/$organizationId/appearance': typeof LangAuthenticatedOrganizationsOrganizationIdAppearanceRoute
   '/$lang/organizations/$organizationId/members': typeof LangAuthenticatedOrganizationsOrganizationIdMembersRoute
   '/$lang/organizations/$organizationId/permissions': typeof LangAuthenticatedOrganizationsOrganizationIdPermissionsRoute
   '/$lang/organizations/$organizationId/variables': typeof LangAuthenticatedOrganizationsOrganizationIdVariablesRoute
@@ -399,7 +436,9 @@ export interface FileRoutesById {
   '/$lang/_authenticated/access-denied': typeof LangAuthenticatedAccessDeniedRoute
   '/$lang/_authenticated/organizations/$organizationId': typeof LangAuthenticatedOrganizationsOrganizationIdRouteRouteWithChildren
   '/$lang/_authenticated/workspaces/$workspaceId': typeof LangAuthenticatedWorkspacesWorkspaceIdRouteRouteWithChildren
+  '/$lang/_authenticated/_app/alerts': typeof LangAuthenticatedAppAlertsRoute
   '/$lang/_authenticated/_app/colaborando': typeof LangAuthenticatedAppColaborandoRoute
+  '/$lang/_authenticated/_app/inbox': typeof LangAuthenticatedAppInboxRoute
   '/$lang/_authenticated/_app/my-chat': typeof LangAuthenticatedAppMyChatRoute
   '/$lang/_authenticated/_app/schedule': typeof LangAuthenticatedAppScheduleRoute
   '/$lang/_authenticated/organizations/new': typeof LangAuthenticatedOrganizationsNewRoute
@@ -408,12 +447,14 @@ export interface FileRoutesById {
   '/$lang/_public/_guest/sign-in': typeof LangPublicGuestSignInRoute
   '/$lang/_public/_guest/sign-up': typeof LangPublicGuestSignUpRoute
   '/$lang/_public/invite/$token': typeof LangPublicInviteTokenRoute
+  '/$lang/_public/public-page/$publicationId': typeof LangPublicPublicPagePublicationIdRoute
   '/$lang/_public/verify-email/$token': typeof LangPublicVerifyEmailTokenRoute
   '/$lang/_authenticated/organizations/': typeof LangAuthenticatedOrganizationsIndexRoute
   '/$lang/_authenticated/workspaces/': typeof LangAuthenticatedWorkspacesIndexRoute
   '/$lang/_authenticated/access/$scope/$scopeId': typeof LangAuthenticatedAccessScopeScopeIdRouteRouteWithChildren
   '/$lang/_authenticated/workspaces/$workspaceId/settings': typeof LangAuthenticatedWorkspacesWorkspaceIdSettingsRouteRouteWithChildren
   '/$lang/_authenticated/_app/page/$pageId': typeof LangAuthenticatedAppPagePageIdRoute
+  '/$lang/_authenticated/organizations/$organizationId/appearance': typeof LangAuthenticatedOrganizationsOrganizationIdAppearanceRoute
   '/$lang/_authenticated/organizations/$organizationId/members': typeof LangAuthenticatedOrganizationsOrganizationIdMembersRoute
   '/$lang/_authenticated/organizations/$organizationId/permissions': typeof LangAuthenticatedOrganizationsOrganizationIdPermissionsRoute
   '/$lang/_authenticated/organizations/$organizationId/variables': typeof LangAuthenticatedOrganizationsOrganizationIdVariablesRoute
@@ -442,7 +483,9 @@ export interface FileRouteTypes {
     | '/$lang/access-denied'
     | '/$lang/organizations/$organizationId'
     | '/$lang/workspaces/$workspaceId'
+    | '/$lang/alerts'
     | '/$lang/colaborando'
+    | '/$lang/inbox'
     | '/$lang/my-chat'
     | '/$lang/schedule'
     | '/$lang/organizations/new'
@@ -451,12 +494,14 @@ export interface FileRouteTypes {
     | '/$lang/sign-in'
     | '/$lang/sign-up'
     | '/$lang/invite/$token'
+    | '/$lang/public-page/$publicationId'
     | '/$lang/verify-email/$token'
     | '/$lang/organizations/'
     | '/$lang/workspaces/'
     | '/$lang/access/$scope/$scopeId'
     | '/$lang/workspaces/$workspaceId/settings'
     | '/$lang/page/$pageId'
+    | '/$lang/organizations/$organizationId/appearance'
     | '/$lang/organizations/$organizationId/members'
     | '/$lang/organizations/$organizationId/permissions'
     | '/$lang/organizations/$organizationId/variables'
@@ -480,7 +525,9 @@ export interface FileRouteTypes {
     | '/$lang'
     | '/$lang/access-denied'
     | '/$lang/workspaces/$workspaceId'
+    | '/$lang/alerts'
     | '/$lang/colaborando'
+    | '/$lang/inbox'
     | '/$lang/my-chat'
     | '/$lang/schedule'
     | '/$lang/organizations/new'
@@ -489,10 +536,12 @@ export interface FileRouteTypes {
     | '/$lang/sign-in'
     | '/$lang/sign-up'
     | '/$lang/invite/$token'
+    | '/$lang/public-page/$publicationId'
     | '/$lang/verify-email/$token'
     | '/$lang/organizations'
     | '/$lang/workspaces'
     | '/$lang/page/$pageId'
+    | '/$lang/organizations/$organizationId/appearance'
     | '/$lang/organizations/$organizationId/members'
     | '/$lang/organizations/$organizationId/permissions'
     | '/$lang/organizations/$organizationId/variables'
@@ -523,7 +572,9 @@ export interface FileRouteTypes {
     | '/$lang/_authenticated/access-denied'
     | '/$lang/_authenticated/organizations/$organizationId'
     | '/$lang/_authenticated/workspaces/$workspaceId'
+    | '/$lang/_authenticated/_app/alerts'
     | '/$lang/_authenticated/_app/colaborando'
+    | '/$lang/_authenticated/_app/inbox'
     | '/$lang/_authenticated/_app/my-chat'
     | '/$lang/_authenticated/_app/schedule'
     | '/$lang/_authenticated/organizations/new'
@@ -532,12 +583,14 @@ export interface FileRouteTypes {
     | '/$lang/_public/_guest/sign-in'
     | '/$lang/_public/_guest/sign-up'
     | '/$lang/_public/invite/$token'
+    | '/$lang/_public/public-page/$publicationId'
     | '/$lang/_public/verify-email/$token'
     | '/$lang/_authenticated/organizations/'
     | '/$lang/_authenticated/workspaces/'
     | '/$lang/_authenticated/access/$scope/$scopeId'
     | '/$lang/_authenticated/workspaces/$workspaceId/settings'
     | '/$lang/_authenticated/_app/page/$pageId'
+    | '/$lang/_authenticated/organizations/$organizationId/appearance'
     | '/$lang/_authenticated/organizations/$organizationId/members'
     | '/$lang/_authenticated/organizations/$organizationId/permissions'
     | '/$lang/_authenticated/organizations/$organizationId/variables'
@@ -648,6 +701,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LangPublicVerifyEmailTokenRouteImport
       parentRoute: typeof LangPublicRouteRoute
     }
+    '/$lang/_public/public-page/$publicationId': {
+      id: '/$lang/_public/public-page/$publicationId'
+      path: '/public-page/$publicationId'
+      fullPath: '/$lang/public-page/$publicationId'
+      preLoaderRoute: typeof LangPublicPublicPagePublicationIdRouteImport
+      parentRoute: typeof LangPublicRouteRoute
+    }
     '/$lang/_public/invite/$token': {
       id: '/$lang/_public/invite/$token'
       path: '/invite/$token'
@@ -704,11 +764,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LangAuthenticatedAppMyChatRouteImport
       parentRoute: typeof LangAuthenticatedAppRouteRoute
     }
+    '/$lang/_authenticated/_app/inbox': {
+      id: '/$lang/_authenticated/_app/inbox'
+      path: '/inbox'
+      fullPath: '/$lang/inbox'
+      preLoaderRoute: typeof LangAuthenticatedAppInboxRouteImport
+      parentRoute: typeof LangAuthenticatedAppRouteRoute
+    }
     '/$lang/_authenticated/_app/colaborando': {
       id: '/$lang/_authenticated/_app/colaborando'
       path: '/colaborando'
       fullPath: '/$lang/colaborando'
       preLoaderRoute: typeof LangAuthenticatedAppColaborandoRouteImport
+      parentRoute: typeof LangAuthenticatedAppRouteRoute
+    }
+    '/$lang/_authenticated/_app/alerts': {
+      id: '/$lang/_authenticated/_app/alerts'
+      path: '/alerts'
+      fullPath: '/$lang/alerts'
+      preLoaderRoute: typeof LangAuthenticatedAppAlertsRouteImport
       parentRoute: typeof LangAuthenticatedAppRouteRoute
     }
     '/$lang/_authenticated/workspaces/$workspaceId': {
@@ -772,6 +846,13 @@ declare module '@tanstack/react-router' {
       path: '/members'
       fullPath: '/$lang/organizations/$organizationId/members'
       preLoaderRoute: typeof LangAuthenticatedOrganizationsOrganizationIdMembersRouteImport
+      parentRoute: typeof LangAuthenticatedOrganizationsOrganizationIdRouteRoute
+    }
+    '/$lang/_authenticated/organizations/$organizationId/appearance': {
+      id: '/$lang/_authenticated/organizations/$organizationId/appearance'
+      path: '/appearance'
+      fullPath: '/$lang/organizations/$organizationId/appearance'
+      preLoaderRoute: typeof LangAuthenticatedOrganizationsOrganizationIdAppearanceRouteImport
       parentRoute: typeof LangAuthenticatedOrganizationsOrganizationIdRouteRoute
     }
     '/$lang/_authenticated/_app/page/$pageId': {
@@ -869,7 +950,9 @@ declare module '@tanstack/react-router' {
 }
 
 interface LangAuthenticatedAppRouteRouteChildren {
+  LangAuthenticatedAppAlertsRoute: typeof LangAuthenticatedAppAlertsRoute
   LangAuthenticatedAppColaborandoRoute: typeof LangAuthenticatedAppColaborandoRoute
+  LangAuthenticatedAppInboxRoute: typeof LangAuthenticatedAppInboxRoute
   LangAuthenticatedAppMyChatRoute: typeof LangAuthenticatedAppMyChatRoute
   LangAuthenticatedAppScheduleRoute: typeof LangAuthenticatedAppScheduleRoute
   LangAuthenticatedAppPagePageIdRoute: typeof LangAuthenticatedAppPagePageIdRoute
@@ -877,7 +960,9 @@ interface LangAuthenticatedAppRouteRouteChildren {
 
 const LangAuthenticatedAppRouteRouteChildren: LangAuthenticatedAppRouteRouteChildren =
   {
+    LangAuthenticatedAppAlertsRoute: LangAuthenticatedAppAlertsRoute,
     LangAuthenticatedAppColaborandoRoute: LangAuthenticatedAppColaborandoRoute,
+    LangAuthenticatedAppInboxRoute: LangAuthenticatedAppInboxRoute,
     LangAuthenticatedAppMyChatRoute: LangAuthenticatedAppMyChatRoute,
     LangAuthenticatedAppScheduleRoute: LangAuthenticatedAppScheduleRoute,
     LangAuthenticatedAppPagePageIdRoute: LangAuthenticatedAppPagePageIdRoute,
@@ -951,6 +1036,7 @@ const LangAuthenticatedWorkspacesRouteRouteWithChildren =
   )
 
 interface LangAuthenticatedOrganizationsOrganizationIdRouteRouteChildren {
+  LangAuthenticatedOrganizationsOrganizationIdAppearanceRoute: typeof LangAuthenticatedOrganizationsOrganizationIdAppearanceRoute
   LangAuthenticatedOrganizationsOrganizationIdMembersRoute: typeof LangAuthenticatedOrganizationsOrganizationIdMembersRoute
   LangAuthenticatedOrganizationsOrganizationIdPermissionsRoute: typeof LangAuthenticatedOrganizationsOrganizationIdPermissionsRoute
   LangAuthenticatedOrganizationsOrganizationIdVariablesRoute: typeof LangAuthenticatedOrganizationsOrganizationIdVariablesRoute
@@ -960,6 +1046,8 @@ interface LangAuthenticatedOrganizationsOrganizationIdRouteRouteChildren {
 
 const LangAuthenticatedOrganizationsOrganizationIdRouteRouteChildren: LangAuthenticatedOrganizationsOrganizationIdRouteRouteChildren =
   {
+    LangAuthenticatedOrganizationsOrganizationIdAppearanceRoute:
+      LangAuthenticatedOrganizationsOrganizationIdAppearanceRoute,
     LangAuthenticatedOrganizationsOrganizationIdMembersRoute:
       LangAuthenticatedOrganizationsOrganizationIdMembersRoute,
     LangAuthenticatedOrganizationsOrganizationIdPermissionsRoute:
@@ -1054,6 +1142,7 @@ const LangPublicGuestRouteRouteWithChildren =
 interface LangPublicRouteRouteChildren {
   LangPublicGuestRouteRoute: typeof LangPublicGuestRouteRouteWithChildren
   LangPublicInviteTokenRoute: typeof LangPublicInviteTokenRoute
+  LangPublicPublicPagePublicationIdRoute: typeof LangPublicPublicPagePublicationIdRoute
   LangPublicVerifyEmailTokenRoute: typeof LangPublicVerifyEmailTokenRoute
   LangPublicFormsPublicationIdReviewRoute: typeof LangPublicFormsPublicationIdReviewRoute
   LangPublicFormsPublicationIdIndexRoute: typeof LangPublicFormsPublicationIdIndexRoute
@@ -1062,6 +1151,8 @@ interface LangPublicRouteRouteChildren {
 const LangPublicRouteRouteChildren: LangPublicRouteRouteChildren = {
   LangPublicGuestRouteRoute: LangPublicGuestRouteRouteWithChildren,
   LangPublicInviteTokenRoute: LangPublicInviteTokenRoute,
+  LangPublicPublicPagePublicationIdRoute:
+    LangPublicPublicPagePublicationIdRoute,
   LangPublicVerifyEmailTokenRoute: LangPublicVerifyEmailTokenRoute,
   LangPublicFormsPublicationIdReviewRoute:
     LangPublicFormsPublicationIdReviewRoute,

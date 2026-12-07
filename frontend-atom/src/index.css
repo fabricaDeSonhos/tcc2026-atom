@@ -1,5 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./branding.css";
+/* Scrollbar global (light/dark), ver o próprio arquivo. */
+@import "./shared/cubs-components/scrollbar.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -268,7 +271,6 @@
 }
 
 @layer base {
-
   html {
     cursor: url('/cursor-dark.svg') 2 2, auto;
   }
@@ -284,5 +286,10 @@
 
   body {
     @apply min-h-dvh bg-background text-foreground antialiased;
+  }
+
+  :root:has([data-app-layout]) {
+    overflow: hidden;
+    overscroll-behavior: none;
   }
 }

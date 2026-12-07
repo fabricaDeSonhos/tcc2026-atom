@@ -9,6 +9,7 @@ import type { ApiPageCollaborator } from '@/services/SharedPagesService'
 import { ModalProvider } from '@/contexts/ModalContext'
 import { PageShell } from './PageShell'
 import { MentionProvider } from '@/hooks/useMention'
+import { mentionId, mentionToken, resolveMentionText } from '@/shared/mentions'
 
 const render = (ui: ReactElement) => testingRender(ui, { wrapper: ModalProvider })
 
@@ -314,6 +315,32 @@ describe('PageShell — carregamento inicial', () => {
 })
 
 describe('PageShell — edição do título', () => {
+  it('renderiza @hoje no título provisório e resolve menções coladas antes de salvar', async () => {
+    dependencies.permissions = { read: ['view'], write: ['update'] }
+    const initialTitle = 'Entrada @{2026-11-15T17:00:00.000Z}'
+    const request = deferred<ApiPage>()
+    dependencies.getPage.mockReturnValueOnce(request.promise)
+    const id = mentionId('workspace', '01M00000000000000000000001', 'data.estoque')
+    const token = mentionToken(id)
+    const register = vi.fn()
+    const tree = (values: Record<string, string>) => <MentionProvider value={{
+      mentions: {}, addMentionsGroup: vi.fn(), register, loading: false, scope: {pageId: PAGE_ID},
+      options: [], values, resolve: text => resolveMentionText(text, values, 'Indisponível'),
+    }}><PageShell pageId={PAGE_ID} initialTitle={initialTitle} /></MentionProvider>
+    const {rerender} = render(tree({}))
+    expect(screen.getByText('Entrada 15/11/2026 às 14:00')).toBeTruthy()
+    await act(async () => { request.resolve(page(initialTitle)) })
+
+    const input = await screen.findByRole('combobox', {name: 'pages.app.pagina.title-label'}) as HTMLTextAreaElement
+    fireEvent.change(input, {target: {value: `${input.value} ${token}`}})
+    expect(register).toHaveBeenCalledWith(['2026-11-15T17:00:00.000Z', id])
+    expect(dependencies.updateTitle).not.toHaveBeenCalled()
+    rerender(tree({[id]: 'Estoque central'}))
+    expect(input.value).toBe('Entrada 15/11/2026 às 14:00 Estoque central')
+    fireEvent.blur(input)
+    await waitFor(() => expect(dependencies.updateTitle).toHaveBeenCalledWith(PAGE_ID, `${initialTitle} ${token}`))
+  })
+
   it('selects the current page Lote property as a stable mention inside the multiline title', async () => {
     dependencies.permissions = { read: ['view'], write: ['update'] }
     const id = `pages:${PAGE_ID}:columns.01M00000000000000000000015`, token = `@{${id}}`
@@ -475,6 +502,25 @@ describe('PageShell — colaboradores e deep-link', () => {
     dependencies.listCollaborators.mockResolvedValue([])
     fireEvent.click(within(dialog).getByRole('button', {name:'Atualizar colaboradores'}))
     await waitFor(() => expect(trigger.dataset.participants).toBe('1'))
+  })
+
+  it('reflete a seção na URL sem empilhar passos no histórico do navegador', async () => {
+    render(<PageShell pageId={PAGE_ID} />)
+    const trigger = await screen.findByRole('button', { name: 'pages.app.page-settings.open-collaborators' })
+    const historyLength = window.history.length
+
+    fireEvent.click(trigger)
+    const dialog = await screen.findByRole('dialog')
+    expect(window.location.hash).toBe('#collaborators')
+    fireEvent.click(within(dialog).getByRole('tab', { name: 'pages.app.page-settings.general' }))
+    expect(window.location.hash).toBe('#general')
+    fireEvent.click(within(dialog).getByRole('tab', { name: 'pages.app.page-settings.collaborators' }))
+    expect(window.location.hash).toBe('#collaborators')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'common.fechar' }))
+
+    expect(window.location.hash).toBe('')
+    // Voltar deve sair da página, não percorrer #collaborators/#general.
+    expect(window.history.length).toBe(historyLength)
   })
 
   it('carrega #collaborators diretamente e ao fechar remove somente seu fragmento', async () => {

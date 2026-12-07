@@ -22,6 +22,7 @@ export const CELL_EDITORS: Record<ColumnDataType, CellEditor> = {
   text: TextCellEditor,
   numeric: NumericCellEditor,
   select: SelectCellEditor,
+  'multi-select': SelectCellEditor,
   checkbox: CheckboxCellEditor,
   date: DateCellEditor,
   flow: null,

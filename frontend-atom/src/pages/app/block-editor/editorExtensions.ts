@@ -1,10 +1,11 @@
-import { Extension, mergeAttributes, Node, type Editor } from '@tiptap/core'
+import { Extension, isNodeEmpty, mergeAttributes, Node, type Editor } from '@tiptap/core'
 import { Highlight } from '@tiptap/extension-highlight'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { Mathematics } from '@tiptap/extension-mathematics'
+import { TextAlign } from '@tiptap/extension-text-align'
 import { Color, TextStyle } from '@tiptap/extension-text-style'
 import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model'
-import { Plugin, Selection } from '@tiptap/pm/state'
+import { NodeSelection, Plugin, Selection, TextSelection } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { ReactNodeViewRenderer } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -18,22 +19,25 @@ import {
   CalloutView,
   EditableBlockView,
 } from './EditorNodeViews'
-import { ImageBlock, ImageClipboard } from './imageBlock'
+import { EditorInlineLink, LinkCard } from './editorLinks'
 import { EditorCodeBlock } from './codeBlock'
 import { createEditorMention, EDITOR_MENTION_PLUGIN_KEY } from './editorMention'
 import type { MentionOption } from '@/shared/mentions'
 import type { EditorBlockKind } from './types'
+import { isFormBlockKind, reconcileFormBlocks } from './formBlockPair'
 
 const BLOCK_KINDS = new Set<EditorBlockKind>([
   'richText',
   'bulletList',
   'enumerateList',
   'checkList',
-  'image',
+  'linkCard',
   'mathBlock',
   'codeBlock',
   'tableRecursive',
   'calendarRecursive',
+  'form',
+  'formSubmit',
 ])
 
 function normalizeIndent(value: unknown): number {
@@ -139,18 +143,34 @@ export function createNextBlockSeed(
 }
 
 function insertBlockAfterCurrentItem(editor: Editor): boolean {
+  const { state } = editor
+  const { selection } = state
+  if (selection instanceof NodeSelection && (isFormBlockKind(selection.node.attrs.kind) || selection.node.attrs.kind === 'linkCard')) {
+    const { to } = selection
+    const newBlock = state.schema.nodes.editableBlock.create(
+      { id: crypto.randomUUID(), kind: 'richText' },
+      emptyParagraph(state.schema),
+    )
+    const transaction = state.tr.insert(to, newBlock)
+    editor.view.dispatch(transaction.setSelection(Selection.near(transaction.doc.resolve(to + 1))).scrollIntoView())
+    return true
+  }
   const blockDepth = ancestorDepth(editor, 'editableBlock')
   const columnDepth = ancestorDepth(editor, 'blockColumn')
   if (blockDepth === null || columnDepth === null) return false
 
-  const { state } = editor
   const { $from } = state.selection
   const sourceBlock = $from.node(blockDepth)
+  if (isFormBlockKind(sourceBlock.attrs.kind)) return false
   const blockEnd = $from.after(blockDepth)
   const nextBlockSeed = createNextBlockSeed(sourceBlock, state.schema)
   const newBlock = sourceBlock.type.create(
     {
       ...sourceBlock.attrs,
+      formViewId: null,
+      formAlignment: null,
+      formPartnerId: null,
+      formFullWidth: false,
       id: crypto.randomUUID(),
       kind: nextBlockSeed.kind,
       indent: nextBlockSeed.indent,
@@ -166,12 +186,52 @@ function insertBlockAfterCurrentItem(editor: Editor): boolean {
   return true
 }
 
-const NewBlockOnEnter = Extension.create({
-  name: 'newBlockOnEnter',
+function deleteEmptyBlock(editor: Editor): boolean {
+  const { state, view } = editor
+  const { selection } = state
+  if (!editor.isEditable || !(selection instanceof TextSelection) || !selection.empty) return false
+
+  const blockDepth = ancestorDepth(editor, 'editableBlock')
+  if (blockDepth === null) return false
+  const { $from } = selection
+  const block = $from.node(blockDepth)
+  const kind = normalizeKind(block.attrs.kind)
+  if (kind === 'tableRecursive' || kind === 'calendarRecursive' || isFormBlockKind(kind) || !isNodeEmpty(block)) return false
+
+  // Remove empty columns and rows when the schema requires them to have children.
+  for (let depth = blockDepth; depth > 0; depth -= 1) {
+    const parent = $from.node(depth - 1)
+    const index = $from.index(depth - 1)
+    if (!parent.canReplace(index, index + 1)) continue
+
+    const from = $from.before(depth)
+    const transaction = state.tr.delete(from, $from.after(depth))
+    const position = transaction.doc.resolve(from)
+    const selection = Selection.findFrom(position, -1, true)
+      ?? Selection.findFrom(position, 1, true)
+      ?? Selection.near(position, -1)
+    view.dispatch(transaction.setSelection(selection).scrollIntoView())
+    return true
+  }
+
+  // The document always needs one editable line.
+  const paragraph = emptyParagraph(state.schema)
+  if (kind !== 'richText' || block.childCount !== 1 || !block.firstChild?.eq(paragraph)) {
+    const from = $from.before(blockDepth)
+    const replacement = block.type.create(null, paragraph)
+    const transaction = state.tr.replaceWith(from, $from.after(blockDepth), replacement)
+    view.dispatch(transaction.setSelection(Selection.near(transaction.doc.resolve(from + 1))).scrollIntoView())
+  }
+  return true
+}
+
+const BlockKeyboardShortcuts = Extension.create({
+  name: 'blockKeyboardShortcuts',
   priority: 1_000,
 
   addKeyboardShortcuts() {
     return {
+      Backspace: () => deleteEmptyBlock(this.editor),
       Enter: () => this.editor.isActive('codeBlock') || EDITOR_MENTION_PLUGIN_KEY.getState(this.editor.state)?.active ? false : insertBlockAfterCurrentItem(this.editor),
       ArrowDown: () => {
         const { $from, empty } = this.editor.state.selection
@@ -250,15 +310,14 @@ const TextBlockPlaceholder = Extension.create({
               if ($from.node(depth).type.name === 'editableBlock') { block = $from.node(depth); break }
             }
             if ((!editor.isFocused && !documentEmpty) || !empty || !node.isTextblock || node.type.name === 'codeBlock' || node.content.size > 0
-              || !editor.isEditable || !block || ['image', 'mathBlock', 'codeBlock', 'tableRecursive', 'calendarRecursive'].includes(normalizeKind(block.attrs.kind))) {
+              || !editor.isEditable || !block || ['mathBlock', 'codeBlock', 'tableRecursive', 'calendarRecursive'].includes(normalizeKind(block.attrs.kind))
+              || isFormBlockKind(block.attrs.kind)) {
               return DecorationSet.empty
             }
             const position = $from.before()
             return DecorationSet.create(state.doc, [Decoration.node(position, position + node.nodeSize, {
                 class: 'cubs-editor-text-placeholder',
-                'data-placeholder': i18n(
-                  'pages.block-editor.editor.text-placeholder',
-                ),
+                'data-placeholder': i18n('pages.block-editor.editor.text-placeholder'),
             })])
           },
         },
@@ -341,7 +400,7 @@ export const EditableBlock = Node.create({
   name: 'editableBlock',
   group: 'blockItem',
   content:
-    '(paragraph|heading|bulletList|orderedList|taskList|blockquote|codeBlock|horizontalRule|callout|imageBlock|blockMath)+',
+    '(paragraph|heading|bulletList|orderedList|taskList|blockquote|codeBlock|horizontalRule|callout|blockMath|linkCard)+',
   defining: true,
   isolating: true,
 
@@ -363,6 +422,26 @@ export const EditableBlock = Node.create({
         renderHTML: ({ indent }) => ({ 'data-block-indent': normalizeIndent(indent) }),
       },
       recursive: { default: null, parseHTML: (element) => { try { return JSON.parse(element.getAttribute('data-recursive') ?? 'null') } catch { return null } }, renderHTML: ({ recursive }) => recursive ? { 'data-recursive': JSON.stringify(recursive) } : {} },
+      formViewId: {
+        default: null,
+        parseHTML: (element) => element.getAttribute('data-form-view-id'),
+        renderHTML: ({ formViewId }) => formViewId ? { 'data-form-view-id': formViewId } : {},
+      },
+      formAlignment: {
+        default: null,
+        parseHTML: (element) => element.getAttribute('data-form-alignment'),
+        renderHTML: ({ formAlignment }) => formAlignment ? { 'data-form-alignment': formAlignment } : {},
+      },
+      formPartnerId: {
+        default: null,
+        parseHTML: (element) => element.getAttribute('data-form-partner-id'),
+        renderHTML: ({ formPartnerId }) => formPartnerId ? { 'data-form-partner-id': formPartnerId } : {},
+      },
+      formFullWidth: {
+        default: false,
+        parseHTML: (element) => element.getAttribute('data-form-full-width') === 'true',
+        renderHTML: ({ formFullWidth }) => formFullWidth ? { 'data-form-full-width': 'true' } : {},
+      },
     }
   },
 
@@ -378,7 +457,7 @@ export const EditableBlock = Node.create({
     const createView = ReactNodeViewRenderer(EditableBlockView, { trackNodeViewPosition: true })
     return (props) => {
       const view = createView(props), stopEvent = view.stopEvent?.bind(view)
-      view.stopEvent = (event) => event.target instanceof Element && Boolean(event.target.closest('.recursive-table-editor'))
+      view.stopEvent = (event) => event.target instanceof Element && Boolean(event.target.closest('.recursive-table-editor, [data-form-controls]'))
         ? true : stopEvent?.(event) ?? false
       return view
     }
@@ -404,12 +483,13 @@ export const Callout = Node.create({
   },
 })
 
-export function createEditorExtensions(options: { onMathClick?: (position: number) => void; mentionOptions?: () => MentionOption[] } = {}) {
+export function createEditorExtensions(options: { onMathClick?: (position: number) => void; mentionOptions?: () => MentionOption[]; collaborative?: boolean; publicDocument?: boolean } = {}) {
   return [
     StarterKit.configure({
       document: false,
+      ...(options.collaborative && { undoRedo: false as const }),
       heading: { levels: [1, 2, 3] },
-      link: { openOnClick: false, defaultProtocol: 'https' },
+      link: { openOnClick: options.publicDocument ?? false, defaultProtocol: 'https' },
       trailingNode: false,
       dropcursor: false,
       codeBlock: false,
@@ -430,6 +510,7 @@ export function createEditorExtensions(options: { onMathClick?: (position: numbe
     }),
     TextStyle,
     Color,
+    TextAlign.configure({ types: ['paragraph', 'heading'] }),
     Highlight.configure({ multicolor: true }),
     Mathematics.configure({ katexOptions: { throwOnError: false },
       inlineOptions: { onClick: options.onMathClick ? (_node, pos) => options.onMathClick?.(pos) : undefined },
@@ -441,10 +522,25 @@ export function createEditorExtensions(options: { onMathClick?: (position: numbe
     BlockColumn,
     EditableBlock,
     Callout,
-    ImageBlock,
-    ImageClipboard,
+    LinkCard,
+    EditorInlineLink,
     BlockIdentity,
+    Extension.create({
+      name: 'linkedFormBlocks',
+      onCreate() {
+        const transaction = reconcileFormBlocks(this.editor.state.tr)
+        if (transaction.docChanged) this.editor.view.dispatch(transaction.setMeta('addToHistory', false)
+          .setMeta('preventUpdate', !this.editor.isEditable))
+      },
+      addProseMirrorPlugins() {
+        return [new Plugin({ appendTransaction(transactions, _oldState, state) {
+          if (!transactions.some((transaction) => transaction.docChanged)) return null
+          const transaction = reconcileFormBlocks(state.tr)
+          return transaction.docChanged ? transaction : null
+        } })]
+      },
+    }),
     TextBlockPlaceholder,
-    NewBlockOnEnter,
+    BlockKeyboardShortcuts,
   ]
 }

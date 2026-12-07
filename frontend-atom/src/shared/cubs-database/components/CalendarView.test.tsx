@@ -75,4 +75,19 @@ describe('CalendarView', () => {
     expect(screen.getByText('Status:').className).toContain('sr-only')
     expect(screen.getByText('Em andamento')).not.toBeNull()
   })
+
+  it('só usa barras altas no mês quando há propriedades visíveis abaixo do título', () => {
+    const rowHeights = (container: HTMLElement) => [...new Set([...container.querySelectorAll<HTMLElement>('[style*="grid-auto-rows"]')].map((grid) => grid.style.gridAutoRows))]
+    const titleAndDate = [{ id: 'title', key: 'title' as const, title: 'Nome', type: 'text' as const }, { id: 'date', title: 'Data', type: 'date' as const }]
+
+    const plain = render(<CalendarView columns={titleAndDate}
+      rows={[{ id: 'page-1', cells: { title: { value: 'Entrega' }, date: { value: '2026-09-28T00:00:00.000Z' } } }]} />)
+    expect(rowHeights(plain.container)).toEqual(['20px'])
+    plain.unmount()
+
+    const withProperty = render(<CalendarView
+      columns={[...titleAndDate, { id: 'status', title: 'Status', type: 'select', options: [{ id: 'doing', label: 'Em andamento', color: 'blue' }] }]}
+      rows={[{ id: 'page-1', cells: { title: { value: 'Entrega' }, date: { value: '2026-09-28T00:00:00.000Z' }, status: { value: 'doing' } } }]} />)
+    expect(rowHeights(withProperty.container)).toEqual(['64px'])
+  })
 })

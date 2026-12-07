@@ -1,11 +1,12 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode, type ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDatabasePagination } from './useDatabasePagination'
 import { pageViewScopeKey, type PageViewQueryProjection, type PageViewQueryScope } from '@/shared/cubs-database/pageViewQueryContract'
 import type { DataViewType, HeaderCol, ViewFiltersV2 } from 'cubs-database'
 import { HeatmapView } from '@/shared/cubs-database/components/HeatmapView'
+import { TimelineView } from '@/shared/cubs-database/components/TimelineView'
 const queryView = vi.hoisted(() => vi.fn())
 const listRelationOptions = vi.hoisted(() => vi.fn())
 vi.mock('@/services/DatabaseService', () => ({ databaseService: { queryView, listRelationOptions } }))
@@ -34,8 +35,86 @@ function scopedProjection(scope: PageViewQueryScope, start = 0, kind: DataViewTy
   if (kind === 'board') result.selectColumnId = 'status'
   return result
 }
+
+const timelineColumns: HeaderCol[] = [
+  { id: 'page_title', key: 'title', title: 'Nome', type: 'text' },
+  { id: 'date', title: 'Entrega', type: 'date' },
+]
+const october = { type: 'calendar', from: '2026-10-01', to: '2026-10-31' } as const
+const november = { type: 'calendar', from: '2026-11-01', to: '2026-11-30' } as const
+
+function timelineProjection(period: Extract<PageViewQueryScope, { type: 'calendar' }>, title?: string): PageViewQueryProjection {
+  const response = scopedProjection(period, 0, 'timeline')
+  const rows = title ? [{
+    page_id: 'delivery',
+    page_title: title,
+    page_columns: { date: {
+      row_id: 'delivery-date', row_data: JSON.stringify({ value: `${period.from.slice(0, 7)}-05T00:00:00.000Z` }),
+      column_type: 'date' as const, column_name: null, column_data: null,
+    } },
+  }] : []
+  return { ...response, dateColumnId: 'date', total: rows.length, windows: [
+    { ...response.windows[0], rows, total: rows.length, nextCursor: null },
+  ] }
+}
+
 describe('SQL projection pagination transport', () => {
   beforeEach(() => { queryView.mockReset(); queryView.mockResolvedValue(projection()); listRelationOptions.mockReset() })
+  it('renders dated pages from the Timeline projection across scales and periods', async () => {
+    const octoberWeek = { type: 'calendar', from: '2026-10-05', to: '2026-10-11' } as const
+    queryView.mockResolvedValueOnce({ ...timelineProjection(october, 'Entrega de outubro'), initialDate: '2026-10-05' })
+      .mockResolvedValueOnce(timelineProjection(octoberWeek, 'Entrega de outubro'))
+      .mockResolvedValueOnce(timelineProjection(october, 'Entrega de outubro'))
+      .mockResolvedValueOnce(timelineProjection(november, 'Entrega de novembro'))
+
+    const client = new QueryClient()
+    const view = { view: 'timeline', name: 'Cronograma' } as DataViewType
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(320)
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800)
+    function Harness() {
+      const { pagination } = useDatabasePagination({ pageId: 'page', viewId: 'view', view, columns: timelineColumns, enabled: true, filters, onRows: () => undefined })
+      return <TimelineView pagination={pagination} columns={timelineColumns} rows={[]} />
+    }
+    const mounted = render(<QueryClientProvider client={client}><Harness /></QueryClientProvider>)
+    try {
+      await screen.findByRole('button', { name: 'Editar Entrega de outubro' })
+      expect(queryView).toHaveBeenCalledTimes(1)
+      expect(queryView.mock.calls[0][2]).toMatchObject({ view: 'timeline', scope: { type: 'root' } })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Semana' }))
+      await screen.findByRole('button', { name: 'Editar Entrega de outubro' })
+      fireEvent.click(screen.getByRole('button', { name: 'Mês' }))
+      await screen.findByRole('button', { name: 'Editar Entrega de outubro' })
+      fireEvent.click(screen.getByRole('button', { name: 'Próximo período' }))
+      await screen.findByRole('button', { name: 'Editar Entrega de novembro' })
+      expect(queryView.mock.calls.slice(1).map(call => call[2].scope)).toEqual([octoberWeek, october, november])
+      expect(screen.queryByRole('button', { name: 'Editar Entrega de outubro' })).toBeNull()
+    } finally {
+      mounted.unmount()
+      client.clear()
+      height.mockRestore()
+      width.mockRestore()
+    }
+  })
+  it('finds the first dated Timeline page even when its date is outside the initial empty month', async () => {
+    queryView.mockResolvedValueOnce({ ...projection(), kind: 'timeline', windows: [] })
+      .mockResolvedValueOnce({ ...timelineProjection(october), initialDate: '2026-10-01' })
+      .mockResolvedValueOnce({ ...timelineProjection(november, 'Primeira entrega'), initialDate: '2026-11-05' })
+    const hook = dynamicSetup('timeline', filters, undefined, timelineColumns.slice(0, 1))
+    await waitFor(() => expect(hook.result.current.pagination.projection?.kind).toBe('timeline'))
+
+    hook.rerender({ ...hook.initialProps, columns: timelineColumns })
+    await waitFor(() => expect(hook.result.current.pagination.streams[pageViewScopeKey(october)]?.total).toBe(0))
+    act(() => hook.result.current.bridge.onEvent({
+      type: 'cell-updated',
+      payload: { pageId: 'page', rowId: 'delivery', columnId: 'date', columnType: 'date', value: '2026-11-05T00:00:00.000Z', updatedAt: '2026-10-01T00:00:00.000Z', originUserId: 'user' },
+    }))
+
+    await waitFor(() => expect(hook.result.current.pagination.projection?.initialDate).toBe('2026-11-05'))
+    expect(hook.result.current.pagination.streams[pageViewScopeKey(november)]?.rows.map(row => row.id)).toEqual(['delivery'])
+    expect(hook.result.current.pagination.streams[pageViewScopeKey(october)]).toBeUndefined()
+    expect(queryView.mock.calls.map(call => call[2].scope)).toEqual([{ type: 'root' }, { type: 'root' }, { type: 'root' }])
+  })
   it('loads heatmap day details through the real hook, preserving aggregates and isolating delayed day responses', async () => {
     const days = { '2026-10-01': { total: 70, checked: 13 }, '2026-10-02': { total: 0, checked: 0 } }
     const period = { type: 'heatmap', from: '2026-10-01', to: '2026-10-02' } as const
@@ -170,6 +249,40 @@ describe('SQL projection pagination transport', () => {
     await waitFor(() => expect(hook.result.current.pagination.streams.root.rows).toHaveLength(100))
     expect(queryView.mock.calls[1][2].cursor).toBe('cursor-50')
   })
+  it('settles the initial loading indicator when the browser is offline and the request fails', async () => {
+    const wasOnline = onlineManager.isOnline()
+    onlineManager.setOnline(false)
+    try {
+      const failure = new Error('offline')
+      queryView.mockRejectedValueOnce(failure)
+      const hook = dynamicSetup('grid')
+      await waitFor(() => expect(hook.result.current.pagination.error).toBe(failure))
+      expect(hook.result.current.pagination.loading).toBe(false)
+      expect(queryView).toHaveBeenCalledTimes(1)
+    } finally {
+      onlineManager.setOnline(wasOnline)
+    }
+  })
+  it('refreshes a Grid after creation in the background and keeps the first batch at the beginning', async () => {
+    const hook = dynamicSetup('grid')
+    await waitFor(() => expect(hook.result.current.pagination.streams.root?.rows).toHaveLength(50))
+    let finish!: (value: PageViewQueryProjection) => void
+    queryView.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    act(() => {
+      hook.result.current.bridge.onCreatedRow({ id: 'new-product', cells: {} })
+      hook.result.current.bridge.onResync()
+    })
+    const visible = hook.result.current.pagination
+    await waitFor(() => expect(finish).toBeTypeOf('function'))
+    expect(hook.result.current.pagination).toBe(visible)
+    expect(hook.result.current.pagination.loading).toBe(false)
+    expect(hook.result.current.pagination.streams.root.rows.at(-1)?.id).toBe('new-product')
+    expect(queryView.mock.calls[1][2].anchorId).toBeUndefined()
+    await act(async () => finish(projection()))
+    await waitFor(() => expect(hook.result.current.pagination.streams.root.isFetching).toBe(false))
+    expect(hook.result.current.pagination.streams.root.hasPreviousPage).toBe(false)
+    expect(queryView).toHaveBeenCalledTimes(2)
+  })
   it('does not materialize an unseen row from a socket fact', async () => {
     const hook = setup()
     await waitFor(() => expect(hook.result.current.pagination.streams.root?.rows).toHaveLength(50))
@@ -193,6 +306,26 @@ describe('SQL projection pagination transport', () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 230)) })
     expect(hook.result.current.pagination.streams.root.rows.filter((row) => row.id === 'new-page')).toHaveLength(1)
     expect(queryView).toHaveBeenCalledTimes(1)
+  })
+  it('places a new Graph child under its parent while the branch read is pending', async () => {
+    const root = { type: 'graph', parentId: 'page' } as const
+    const childScope = { type: 'graph', parentId: 'row-0' } as const
+    queryView.mockResolvedValueOnce(scopedProjection(root, 0, 'graph'))
+    const hook = dynamicSetup('graph')
+    await waitFor(() => expect(hook.result.current.pagination.streams['graph:page']?.rows).toHaveLength(50))
+    let finish!: (result: PageViewQueryProjection) => void
+    queryView.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    act(() => hook.result.current.pagination.ensureScope(childScope))
+    await waitFor(() => expect(finish).toBeTypeOf('function'))
+    act(() => hook.result.current.bridge.onCreatedRow({ id: 'child', cells: {} }, 'row-0'))
+    expect(hook.result.current.pagination.streams['graph:row-0']?.rows.map(row => row.id)).toEqual(['child'])
+    expect(hook.result.current.pagination.streams['graph:page'].rows).toHaveLength(50)
+    const branch = scopedProjection(childScope, 50, 'graph')
+    branch.windows[0].rows = [{ page_id: 'child', page_title: 'Nova página', page_columns: {} }]
+    await act(async () => finish(branch))
+    await waitFor(() => expect(hook.result.current.pagination.streams['graph:row-0'].rows).toEqual([
+      { id: 'child', cells: { page_title: { value: 'Nova página' } } },
+    ]))
   })
   it('hydrates the new Lote index outside retained windows and accepts recalculated values while pinned', async () => {
     const columns: HeaderCol[] = [{ id: 'lote', title: 'Lote', type: 'formula', formula: { version: 1, source: 'padStart(toText(index()), 4, "0")', revision: 1 } }]
@@ -297,7 +430,7 @@ describe('SQL projection pagination transport', () => {
     ]))
     await waitFor(() => expect(queryView).toHaveBeenCalledTimes(2))
     expect(hook.result.current.pagination.loading).toBe(false)
-    expect(hook.result.current.pagination.streams['board:one'].isRefreshing).toBe(true)
+    expect(hook.result.current.pagination.streams['board:one'].isFetching).toBe(false)
     expect(hook.result.current.pagination.streams['board:one'].rows).toHaveLength(49)
     await act(async () => { resolve(scopedProjection({ type: 'board', optionId: 'one' }, 1, 'board')); await Promise.resolve() })
   })
@@ -458,6 +591,49 @@ describe('SQL projection pagination transport', () => {
     act(() => hook.result.current.pagination.retry?.())
     await waitFor(() => expect(hook.result.current.pagination.streams.root.rows).toHaveLength(50))
     expect(queryView).toHaveBeenCalledTimes(2)
+  })
+  describe('409 da consulta (view/seleção mudou entre a leitura e a consulta)', () => {
+    const conflict = (code = 'VIEW_CHANGED') => Object.assign(new Error('A visualização mudou. Recarregue a página.'), { status: 409, code })
+    function conflictSetup() {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      const onReloadMetadata = vi.fn()
+      const hook = renderHook(() => useDatabasePagination({ pageId: 'page', viewId: 'view', view: { view: 'table', name: 'Tabela' } as DataViewType, filters, enabled: true, onRows: vi.fn(), onReloadMetadata }), { wrapper })
+      return { ...hook, onReloadMetadata }
+    }
+
+    it('relê os metadados e recupera a carga inicial após VIEW_CHANGED, sem exigir F5', async () => {
+      queryView.mockRejectedValueOnce(conflict())
+      const hook = conflictSetup()
+      await waitFor(() => expect(hook.result.current.pagination.streams.root?.rows).toHaveLength(50), { timeout: 3000 })
+      expect(hook.onReloadMetadata).toHaveBeenCalledTimes(1)
+      expect(hook.result.current.pagination.error).toBeUndefined()
+      expect(queryView).toHaveBeenCalledTimes(2)
+    })
+
+    it('expõe o erro só depois das novas tentativas e o "Tentar novamente" relê os metadados', async () => {
+      queryView.mockRejectedValueOnce(conflict()).mockRejectedValueOnce(conflict()).mockRejectedValueOnce(conflict()).mockRejectedValueOnce(conflict())
+      const hook = conflictSetup()
+      await waitFor(() => expect(hook.result.current.pagination.error).toBeTruthy(), { timeout: 5000 })
+      expect(queryView).toHaveBeenCalledTimes(4)
+      expect(hook.onReloadMetadata).toHaveBeenCalledTimes(3)
+      act(() => hook.result.current.pagination.retry?.())
+      await waitFor(() => expect(hook.result.current.pagination.streams.root?.rows).toHaveLength(50))
+      expect(hook.onReloadMetadata).toHaveBeenCalledTimes(4)
+      expect(hook.result.current.pagination.error).toBeUndefined()
+    })
+
+    it('tenta de novo um lote seguinte após 409 em vez de prender o stream', async () => {
+      const hook = conflictSetup()
+      await waitFor(() => expect(hook.result.current.pagination.streams.root?.rows).toHaveLength(50))
+      queryView.mockRejectedValueOnce(conflict('SELECTION_CHANGED')).mockRejectedValueOnce(conflict('SELECTION_CHANGED'))
+      queryView.mockResolvedValueOnce(projection(50))
+      act(() => hook.result.current.pagination.loadNext({ type: 'root' }))
+      await waitFor(() => expect(hook.result.current.pagination.streams.root.rows.length).toBeGreaterThanOrEqual(50), { timeout: 3000 })
+      await waitFor(() => expect(queryView).toHaveBeenCalledTimes(4), { timeout: 3000 })
+      expect(hook.result.current.pagination.streams.root.error).toBeUndefined()
+      expect(hook.onReloadMetadata).not.toHaveBeenCalled()
+    })
   })
   it('never rehydrates a revoked view from a late response', async () => {
     const hook = setup()

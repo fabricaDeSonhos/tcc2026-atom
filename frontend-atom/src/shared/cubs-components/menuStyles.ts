@@ -9,14 +9,14 @@ export const FLOATING_SURFACE_CLASSES =
   'dark:border-divider-contrast dark:shadow-dark-900/40 dark:ring-light-100/5'
 
 /** Seleção suave: texto roxo do tema e fundo da mesma cor com 10% de opacidade. */
-export const SOFT_SELECTION_CLASSES = 'bg-p-purple/10 text-p-purple'
+export const SOFT_SELECTION_CLASSES = 'bg-primary/10 text-primary-ink'
 
 const MENU_ROW_BASE_CLASSES =
   'flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm focus-visible:outline-none '
 
 /** Linha interativa comum a menus planos e recursivos. */
 export const MENU_ROW_CLASSES =
-  MENU_ROW_BASE_CLASSES + 'glow-purple-hover transition-[color,background-color,box-shadow] hover:bg-active focus-visible:bg-active'
+  MENU_ROW_BASE_CLASSES + 'glow-primary-hover transition-[color,background-color,box-shadow] hover:bg-active focus-visible:bg-active'
 
 /** Ações destrutivas seguem o vermelho suave do menu da conta, sem glow. */
 export const MENU_DANGER_ROW_CLASSES =

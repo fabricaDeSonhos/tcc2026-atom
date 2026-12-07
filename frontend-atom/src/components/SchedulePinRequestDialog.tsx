@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Icon } from '@iconify/react'
 import { Button, cn } from 'cubs-components'
+import { TextInput } from 'cubs-components/forms'
 import type { CalendarPinInput } from 'cubs-database'
 
 import { useFeedback } from '@/contexts/FeedbackContext'
@@ -66,20 +67,16 @@ export function SchedulePinRequestDialog({
     <p className={cn('mt-1 text-sm', THEME.textMuted)}>
       {i18n('pages.app.schedule.requestPinDescription', { title: target.title })}
     </p>
-    <label className="mt-4 block">
-      <span className="sr-only">{i18n('pages.app.schedule.searchRecipients')}</span>
-      <span className="flex items-center gap-2 rounded-lg border border-divider bg-background px-3 focus-within:border-p-purple/50 focus-within:ring-2 focus-within:ring-p-purple/15">
-        <Icon icon="lucide:search" className={cn('size-4', THEME.textMuted)} />
-        <input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder={i18n('pages.app.schedule.searchRecipients')}
-          className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none"
-        />
-      </span>
-    </label>
+    <TextInput
+      className="mt-4"
+      value={search}
+      onChange={(event) => setSearch(event.target.value)}
+      aria-label={i18n('pages.app.schedule.searchRecipients')}
+      placeholder={i18n('pages.app.schedule.searchRecipients')}
+      startAdornment={<Icon icon="lucide:search" aria-hidden="true" className={cn('size-4', THEME.textMuted)} />}
+    />
     <div className="mt-3 max-h-64 space-y-1 overflow-y-auto">
-      {recipients.isPending && <div className="flex min-h-24 items-center justify-center"><Icon icon="lucide:loader-circle" className="size-5 animate-spin text-p-purple" /></div>}
+      {recipients.isPending && <div className="flex min-h-24 items-center justify-center"><Icon icon="lucide:loader-circle" className="size-5 animate-spin text-primary-ink" /></div>}
       {recipients.isError && <p className={cn('p-3 text-sm', THEME.textMuted)}>{i18n('pages.app.schedule.recipientsError')}</p>}
       {!recipients.isPending && !recipients.isError && !filtered.length && <p className={cn('p-3 text-sm', THEME.textMuted)}>{i18n('pages.app.schedule.noRecipients')}</p>}
       {filtered.map((recipient) => <button
@@ -88,8 +85,8 @@ export function SchedulePinRequestDialog({
         aria-pressed={recipientId === recipient.id}
         onClick={() => setRecipientId(recipient.id)}
         className={cn(
-          'flex w-full items-center gap-3 rounded-lg border p-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-p-purple',
-          recipientId === recipient.id ? 'border-p-purple/40 bg-p-purple/10' : 'border-divider hover:bg-active',
+          'flex w-full items-center gap-3 rounded-lg border p-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary-ring',
+          recipientId === recipient.id ? 'border-primary-ring/40 bg-primary/10' : 'border-divider hover:bg-active',
         )}
       >
         <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-active text-xs font-semibold">
@@ -99,12 +96,12 @@ export function SchedulePinRequestDialog({
           <span className="block truncate text-sm font-medium">{recipient.name || recipient.email}</span>
           {recipient.name && <span className={cn('block truncate text-xs', THEME.textMuted)}>{recipient.email}</span>}
         </span>
-        {recipientId === recipient.id && <Icon icon="lucide:check" className="size-4 text-p-purple" />}
+        {recipientId === recipient.id && <Icon icon="lucide:check" className="size-4 text-primary-ink" />}
       </button>)}
     </div>
     <div className="mt-4 flex justify-end gap-2">
       <Button variant="text" color="from-theme" onClick={onClose}>{i18n('pages.app.schedule.cancel')}</Button>
-      <Button variant="filled" color="purple" disabled={!recipientId || request.isPending} onClick={() => request.mutate()}>
+      <Button variant="filled" color="primary" disabled={!recipientId || request.isPending} onClick={() => request.mutate()}>
         {request.isPending ? <Icon icon="lucide:loader-circle" className="size-4 animate-spin" /> : <Icon icon="solar:pin-bold" className="size-4" />}
         {i18n('pages.app.schedule.requestPinAction')}
       </Button>

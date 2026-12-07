@@ -26,8 +26,8 @@ const filters: ViewFiltersV2 = {
 const settings: DataViewSettings = {
   [VIEW_ID]: {
     view: 'table',
-    name: 'Docentes',
-    urlKey: { key: 'docentes', aliases: ['professores'] },
+    name: 'Gestores',
+    urlKey: { key: 'gestores', aliases: ['consultores'] },
     filters,
     orderedHeaderCols: [COLUMN_ID],
   },
@@ -55,7 +55,7 @@ describe('viewFilterUrl', () => {
   it('codifica somente keys legíveis e preserva prioridade/múltiplos valores', () => {
     const encoded = encodeViewFiltersUrl(VIEW_ID, filters, settings, columns)
     expect(encoded).toEqual({
-      view: 'docentes',
+      view: 'gestores',
       fv: '2',
       group: 'area_de_atuacao',
       'f.area_de_atuacao.equals': ['administracao', 'computacao'],
@@ -68,7 +68,7 @@ describe('viewFilterUrl', () => {
   it('resolve aliases e pede canonicalização sem trocar identidades internas', () => {
     const decoded = decodeViewFiltersUrl(
       {
-        view: 'professores',
+        view: 'consultores',
         fv: '2',
         group: 'area',
         'f.area.equals': ['administracao', 'computacao'],
@@ -125,7 +125,7 @@ describe('viewFilterUrl', () => {
       },
     ]
     const decoded = decodeViewFiltersUrl(
-      { view: 'docentes', fv: '2', group: 'area_de_atuacao' },
+      { view: 'gestores', fv: '2', group: 'area_de_atuacao' },
       settings,
       ambiguousColumns,
     )
@@ -162,7 +162,7 @@ describe('viewFilterUrl', () => {
 
     const decoded = decodeViewFiltersUrl(
       {
-        view: 'docentes',
+        view: 'gestores',
         'f.area_de_atuacao': 'administracao',
         'f1..equals': 'administracao',
         'f2.area_de_atuacao.equals.extra': 'administracao',
@@ -184,5 +184,20 @@ describe('viewFilterUrl', () => {
     }
     expect(isViewFilterQueryKey('f.area_de_atuacao.equals')).toBe(true)
     expect(isViewFilterQueryKey('f12.area_de_atuacao.equals')).toBe(true)
+  })
+
+  it('codifica "Não vazio" sem valor e só o aceita em colunas de texto', () => {
+    const notes: HeaderCol = { id: '01KXVZ0000COLUMN000000003', title: 'Notas', type: 'text', publicKey: { key: 'notas', aliases: [] } }
+    const document: ViewFiltersV2 = {
+      version: 2, updatedAt: null, groupBy: [], passthrough: [],
+      clauses: [{ columnId: notes.id, condition: 'isNotEmpty', values: [] }],
+    }
+    const encoded = encodeViewFiltersUrl(VIEW_ID, document, settings, [...columns, notes])
+    expect(encoded).toMatchObject({ 'f.notas.not_empty': 'true' })
+    const decoded = decodeViewFiltersUrl(encoded, settings, [...columns, notes])
+    expect(decoded.filters.clauses).toEqual(document.clauses)
+    const invalid = decodeViewFiltersUrl({ view: 'gestores', fv: '2', 'f.data_de_ingresso.not_empty': 'true' }, settings, columns)
+    expect(invalid.filters.clauses).toEqual([])
+    expect(invalid.diagnostics).toContainEqual({ kind: 'invalid', domain: 'condition', key: 'not_empty' })
   })
 })

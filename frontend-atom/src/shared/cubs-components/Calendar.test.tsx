@@ -71,9 +71,9 @@ describe('calendar interaction', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-09-28T12:00:00Z'))
     const { rerender } = render(<Calendar items={[]} date="2026-09-28" />)
-    expect(document.querySelector('[data-calendar-today]')?.className).toContain('bg-p-purple/5')
+    expect(document.querySelector('[data-calendar-today]')?.className).toContain('bg-primary/5')
     rerender(<Calendar items={[]} date="2026-09-28" mode="week" />)
-    expect(document.querySelector('[data-calendar-today]')?.className).toContain('bg-p-purple/5')
+    expect(document.querySelector('[data-calendar-today]')?.className).toContain('bg-primary/5')
   })
 
   it('keeps overflow items available in a popover and opens the original payload', async () => {

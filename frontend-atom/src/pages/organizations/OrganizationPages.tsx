@@ -2,7 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { FormProvider, useForm } from 'react-hook-form'
 import { Icon } from '@iconify/react'
-import { Button, TextField } from 'cubs-components'
+import { Button } from 'cubs-components'
+import { TextInput } from 'cubs-components/forms'
 import { Typography } from '@/components/Typography'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
@@ -24,8 +25,8 @@ export function NewOrganizationPage() {
     <Typography variant="body" as="p" className="my-4 text-foreground/65">{i18n('organization.create-help')}</Typography>
     <div className="my-6 rounded-xl bg-contrast p-4"><Typography variant="subtitle" as="p">{user?.name}</Typography><Typography variant="body" as="p">{user?.email}</Typography></div>
     <FormProvider {...form}><form className="flex flex-col gap-5" onSubmit={form.handleSubmit((input) => create.mutate(input))}>
-      <TextField name="name" label={i18n('organization.name')} autoComplete="organization" rules={{ ...validators.required(), maxLength: 120 }} />
-      <Button type="submit" variant="filled" color="purple" disabled={create.isPending}>{i18n(create.isPending ? 'organization.creating' : 'organization.create')}</Button>
+      <TextInput name="name" label={i18n('organization.name')} autoComplete="organization" rules={{ ...validators.required(), maxLength: 120 }} />
+      <Button type="submit" variant="filled" color="primary" disabled={create.isPending}>{i18n(create.isPending ? 'organization.creating' : 'organization.create')}</Button>
       {create.isError && <Feedback error message={i18n('organization.create-error')} />}
     </form></FormProvider>
   </section></main>

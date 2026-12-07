@@ -3,6 +3,8 @@ export const PAGE_DOCUMENT_MAX_LENGTH = 240_000;
 const MAX_DEPTH = 64;
 const MAX_NODES = 10_000;
 
+// `imageBlock` (16) saiu do editor, mas o código continua reservado: a tabela é
+// append-only e removê-lo deslocaria os tipos seguintes em documentos salvos.
 const NODE_TYPES = ['paragraph', 'text', 'blockRow', 'blockColumn', 'editableBlock',
   'heading', 'bulletList', 'orderedList', 'listItem', 'taskList', 'taskItem',
   'blockquote', 'codeBlock', 'horizontalRule', 'hardBreak', 'callout', 'imageBlock',
@@ -37,6 +39,10 @@ function typeName(value: unknown, types: readonly string[]): string {
   // Named extension types remain lossless even before they get a numeric code.
   if (typeof value === 'string' && value.length > 0 && value.length <= 80) return value;
   return invalid();
+}
+/** Imagens não fazem mais parte do documento; o lugar vira um parágrafo vazio. */
+function withoutImage(node: DocumentNode): DocumentNode {
+  return node.type === 'imageBlock' ? { type: 'paragraph' } : node;
 }
 function code(type: string, types: readonly string[]): TypeCode {
   const index = types.indexOf(type);
@@ -75,7 +81,7 @@ export function decodePageDocument(value: unknown): DocumentNode {
       if (body !== undefined && body !== null && typeof body !== 'string' && !Array.isArray(body)) return invalid();
       if (attrs !== undefined && attrs !== null && !record(attrs)) return invalid();
       return { type: typeName(type, NODE_TYPES),
-        ...(Array.isArray(body) && { content: body.map((child) => node(child, depth + 1, true)) }),
+        ...(Array.isArray(body) && { content: body.map((child) => withoutImage(node(child, depth + 1, true))) }),
         ...(typeof body === 'string' && { text: body }),
         ...(attrs != null && { attrs }),
         ...(nodeMarks !== undefined && { marks: marks(nodeMarks, true) }),
@@ -88,7 +94,7 @@ export function decodePageDocument(value: unknown): DocumentNode {
       || (raw.content !== undefined && raw.text !== undefined)) return invalid();
     return { type: typeName(raw.type, NODE_TYPES),
       ...(raw.attrs !== undefined && { attrs: raw.attrs }),
-      ...(Array.isArray(raw.content) && { content: raw.content.map((child) => node(child, depth + 1, false)) }),
+      ...(Array.isArray(raw.content) && { content: raw.content.map((child) => withoutImage(node(child, depth + 1, false))) }),
       ...(raw.text !== undefined && { text: raw.text }),
       ...(raw.marks !== undefined && { marks: marks(raw.marks, false) }),
     };
@@ -100,7 +106,7 @@ export function decodePageDocument(value: unknown): DocumentNode {
   } else {
     if (value.v !== 1 || !Array.isArray(value.b) || Object.keys(value).some((key) => !['v', 'b', 'a', 'm'].includes(key))
       || (value.a !== undefined && !record(value.a))) return invalid();
-    document = { type: 'doc', content: value.b.map((child) => node(child, 1, true)),
+    document = { type: 'doc', content: value.b.map((child) => withoutImage(node(child, 1, true))),
       ...(value.a !== undefined && { attrs: value.a }),
       ...(value.m !== undefined && { marks: marks(value.m, true) }),
     };

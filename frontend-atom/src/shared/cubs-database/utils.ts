@@ -1,6 +1,6 @@
 import { applyMask } from 'cubs-components'
 
-import type { ColumnDataType, HeaderCol, NumberFormat, RowData } from './types'
+import type { ColumnDataType, ColumnMask, HeaderCol, NumberFormat, RowData } from './types'
 
 /** Formata um valor de célula para exibição na tabela. */
 export function formatCellValue(value: unknown): string {
@@ -9,6 +9,11 @@ export function formatCellValue(value: unknown): string {
   if (value instanceof Date) return value.toISOString()
   if (typeof value === 'object') return JSON.stringify(value)
   return String(value)
+}
+
+export function formatTextValue(value: string, mask?: ColumnMask): string {
+  // Keep stored mentions intact for the renderer and leave older free text legible.
+  return mask && /^[\d\s()./-]+$/.test(value) ? applyMask(mask, value) || value : value
 }
 
 /**
@@ -21,8 +26,11 @@ export function formatCellValue(value: unknown): string {
  */
 export function formatNumericValue(value: unknown, format: NumberFormat | undefined): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) return ''
-  if (format === 'currency') return applyMask('currency', String(Math.round(value)))
-  if (format === 'percentage') return applyMask('percentage', String(value))
+  if (format === 'currency') {
+    const cents = Math.round(Math.abs(value))
+    return (value < 0 && cents ? '-' : '') + applyMask('currency', String(cents))
+  }
+  if (format === 'percentage') return `${value}%`
   return String(value)
 }
 
@@ -147,6 +155,13 @@ export function ulid(seedTime: number = Date.now()): string {
     encoded += ULID_ALPHABET[Math.floor(Math.random() * 32)]
   }
   return encoded
+}
+
+export function ulidAfter(previous?: string): string {
+  const lastTime = [...(previous?.slice(0, 10) ?? '')].reduce(
+    (time, char) => time * 32 + ULID_ALPHABET.indexOf(char), 0,
+  )
+  return ulid(Math.max(Date.now(), lastTime + 1))
 }
 
 /**

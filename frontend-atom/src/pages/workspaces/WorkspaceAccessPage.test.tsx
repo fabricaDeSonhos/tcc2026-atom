@@ -23,7 +23,7 @@ vi.mock('@/hooks/useQueryParams', () => ({
 }))
 
 vi.mock('@/contexts/AuthContext', () => ({
-  useAuth: () => ({ user: { id: 'user-1', name: 'Helder', email: 'helder@ifc.edu.br' } }),
+  useAuth: () => ({ user: { id: 'user-1', name: 'Alex', email: 'alex@acme.example' } }),
 }))
 
 vi.mock('@/services/WorkspaceService', () => ({
@@ -48,7 +48,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   window.localStorage.clear()
   mocks.listOrganizations.mockResolvedValue([
-    { id: 'organization-admin', name: 'IFC', data: {}, permissions: {read: ['view'], write: ['create']}, workspaceCount: 1 },
+    { id: 'organization-admin', name: 'Acme', data: {}, permissions: {read: ['view'], write: ['create']}, workspaceCount: 1 },
   ])
   mocks.listMine.mockResolvedValue([
     {
@@ -79,21 +79,21 @@ describe('WorkspaceAccessPage', () => {
 
     await waitFor(() => {
       const [organization] = screen.getAllByRole('combobox')
-      expect(organization.textContent).toContain('IFC')
+      expect(organization.textContent).toContain('Acme')
     })
   })
 
   it('mantém a criação separada e atualiza o cache antes de abrir as configurações', async () => {
     const workspace = {
       id: 'workspace-new', name: 'Nova equipe', organizationId: 'organization-admin',
-      organizationName: 'IFC', isPersonal: false, data: {}, pageRootId: 'workspace-new',
-      owner: { id: 'user-1', name: 'Helder', email: 'helder@ifc.edu.br' },
+      organizationName: 'Acme', isPersonal: false, data: {}, pageRootId: 'workspace-new',
+      owner: { id: 'user-1', name: 'Alex', email: 'alex@acme.example' },
     }
     mocks.create.mockResolvedValue(workspace)
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
     queryClient.setQueryData(workspacesQueryKey('user-1'), [{ id: 'personal', isPersonal: true }])
     render(<QueryClientProvider client={queryClient}><WorkspaceAccessPage /></QueryClientProvider>)
-    await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain('IFC'))
+    await waitFor(() => expect(screen.getByRole('combobox').textContent).toContain('Acme'))
     fireEvent.change(screen.getByRole('textbox', { name: 'Nome da área de trabalho' }), { target: { value: 'Nova equipe' } })
     fireEvent.click(screen.getByRole('button', { name: 'Criar espaço de trabalho' }))
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith({

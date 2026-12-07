@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { Navigate, Outlet, useLocation } from '@tanstack/react-router'
+import { SettingsShell } from '@/components/SettingsShell'
 import { Typography } from '@/components/Typography'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { useOrganizationBranding } from '@/lib/organizationBranding'
 import { i18n } from '@/lib/i18n'
 import { defineWorkspaceAbility, type WorkspaceSubject } from '@/lib/workspaceAbility'
 import { workspaceQueryKey } from '@/lib/workspaceQueryKeys'
@@ -22,6 +24,7 @@ export function WorkspaceSettingsLayout({ workspaceId }: { workspaceId: string }
     queryKey: workspaceQueryKey(user?.id ?? 'anonymous', workspaceId),
     queryFn: () => workspaceService.getWorkspace(workspaceId), enabled: Boolean(workspaceId && user),
   })
+  useOrganizationBranding(workspace.data?.organizationBrandingTemplate?.preset)
   if (workspace.isPending) return <FullScreenMessage message={i18n('pages.workspaces.settings.loading')} />
   if (workspace.isError || !workspace.data) return <FullScreenMessage message={i18n('pages.workspaces.settings.load-error')} error />
   const ability = defineWorkspaceAbility(workspace.data)
@@ -29,18 +32,13 @@ export function WorkspaceSettingsLayout({ workspaceId }: { workspaceId: string }
 
   return (
     <WorkspaceSettingsProvider workspace={workspace.data}>
-      <div className="grid min-h-dvh grid-cols-1 bg-background text-foreground md:grid-cols-[18rem_minmax(0,1fr)]">
-        <WorkspaceSettingsSidebar />
-        <main className="min-w-0 p-5 sm:p-8 lg:p-10">
-          <div className="mx-auto w-full max-w-5xl">
-            <WorkspaceSettingsHeader
-              key={workspaceId}
-              section={i18n('pages.workspaces.settings.' + section)}
-            />
-            <Outlet />
-          </div>
-        </main>
-      </div>
+      <SettingsShell title={i18n('pages.workspaces.settings.' + section)} sidebar={<WorkspaceSettingsSidebar />}>
+        <WorkspaceSettingsHeader
+          key={workspaceId}
+          section={i18n('pages.workspaces.settings.' + section)}
+        />
+        <Outlet />
+      </SettingsShell>
     </WorkspaceSettingsProvider>
   )
 }

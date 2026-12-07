@@ -9,6 +9,7 @@ export const TYPE_ICON: Record<ColumnDataType, string> = {
   text: 'lucide:type',
   numeric: 'lucide:hash',
   select: 'lucide:list',
+  'multi-select': 'lucide:list-checks',
   date: 'lucide:calendar',
   checkbox: 'lucide:square-check',
   flow: 'lucide:workflow',

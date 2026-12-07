@@ -2,6 +2,7 @@ import { Icon } from '@iconify/react'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button, cn } from 'cubs-components'
+import { TextInput } from 'cubs-components/forms'
 
 import { formService, type FormPublicationSecrets } from '@/services/FormService'
 
@@ -61,7 +62,7 @@ export function FormPublicationDialog({
 
   return <>
     <p className="mt-1 text-sm opacity-60">Gere chaves separadas para responder e revisar. Novas chaves invalidam imediatamente os links anteriores.</p>
-    {status.isPending ? <div className="flex min-h-32 items-center justify-center"><Icon icon="lucide:loader-circle" className="size-5 animate-spin text-p-purple" /></div> : <div className="mt-5 grid gap-4">
+    {status.isPending ? <div className="flex min-h-32 items-center justify-center"><Icon icon="lucide:loader-circle" className="size-5 animate-spin text-primary-ink" /></div> : <div className="mt-5 grid gap-4">
       {active?.published && !secrets && <div className="rounded-xl border border-divider bg-active p-4 text-sm">
         <p className="font-medium">Formulário publicado</p>
         <p className="mt-1 opacity-60">Preenchimento: {active.fillKeyHint} · Review: {active.reviewKeyHint}</p>
@@ -81,18 +82,31 @@ export function FormPublicationDialog({
   </>
 }
 
-function SecretLink({ label, url }: { label: string; url: string }) {
-  const [copied, setCopied] = useState(false)
-  return <div>
-    <label className="text-sm font-medium">{label}</label>
-    <div className="mt-1 flex gap-2">
-      <input readOnly value={url} aria-label={label} className="min-w-0 flex-1 rounded-lg border border-divider bg-background px-3 py-2 text-xs outline-none" />
-      <Button variant="outlined" aria-label={`Copiar ${label}`} onClick={() => {
-        void navigator.clipboard.writeText(url).then(() => {
-          setCopied(true)
-          window.setTimeout(() => setCopied(false), 1500)
-        })
-      }}><Icon icon={copied ? 'lucide:check' : 'lucide:copy'} className={cn('size-4', copied && 'text-p-green')} /></Button>
+export function SecretLink({ label, url, showCopyLabel }: {
+  label: string
+  url: string
+  showCopyLabel?: boolean
+}) {
+  const [feedback, setFeedback] = useState<'copied' | 'error'>()
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url)
+      setFeedback('copied')
+    } catch {
+      setFeedback('error')
+    }
+  }
+  return <div className="min-w-0">
+    <div className="flex items-end gap-2">
+      <TextInput label={label} readOnly value={url}
+        className="min-w-0 flex-1" inputClassName="text-xs" onFocus={(event) => event.target.select()} />
+      <Button variant="outlined" aria-label={`Copiar ${label.toLowerCase()}`} onClick={() => { void copy() }}
+        className={cn('h-9 shrink-0', feedback === 'copied' && 'text-p-green')}>
+        <Icon aria-hidden="true" icon={feedback === 'copied' ? 'lucide:check' : 'lucide:copy'} className="size-4" />
+        {showCopyLabel && <span className="hidden min-[420px]:inline">{feedback === 'copied' ? 'Copiado' : 'Copiar'}</span>}
+      </Button>
     </div>
+    {feedback === 'copied' && <p role="status" className="sr-only">Link copiado.</p>}
+    {feedback === 'error' && <p role="alert" className="mt-2 text-xs text-p-red">Selecione o link no campo para copiá-lo manualmente.</p>}
   </div>
 }

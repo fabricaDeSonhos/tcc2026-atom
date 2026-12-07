@@ -19,7 +19,7 @@ export interface ApiSharedPage {
 
 /**
  * Fronteira com o `DatabaseService`: lá é o CONTEÚDO de uma página; aqui é a
- * LISTA das que outras pessoas dividiram comigo — a aba "Colaborando".
+ * lista das que outras pessoas dividiram comigo, na conta ou em uma workspace.
  *
  * A leitura dos vínculos alimenta o cabeçalho e a aba de colaboradores das
  * configurações da página. Adicionar/remover continua sendo uma operação da
@@ -28,6 +28,10 @@ export interface ApiSharedPage {
 export class SharedPagesService {
   listShared(): Promise<ApiSharedPage[]> {
     return apiService.get<ApiSharedPage[]>('/pages/shared')
+  }
+
+  listSharedInWorkspace(workspaceId: string): Promise<ApiSharedPage[]> {
+    return apiService.get<ApiSharedPage[]>(`/workspaces/${encodeURIComponent(workspaceId)}/shared-pages`)
   }
 
   /**

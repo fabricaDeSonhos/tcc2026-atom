@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WorkspaceVariablesPage } from './WorkspaceVariablesPage'
@@ -20,6 +20,20 @@ function mount(data = workspace) {
   render(<QueryClientProvider client={client}><Live /></QueryClientProvider>); return { client, key }
 }
 describe('workspace text variables', () => {
+  it('saves a new variable only after focus leaves the new row', async () => {
+    const { client, key } = mount()
+    const name = screen.getByRole('textbox', { name: 'Nova chave' })
+    const value = screen.getByRole('textbox', { name: 'Valor da variável' })
+    act(() => name.focus())
+    fireEvent.change(name, { target: { value: ' season ' } })
+    act(() => value.focus())
+    expect(mocks.set).not.toHaveBeenCalled()
+    fireEvent.change(value, { target: { value: 'Primavera' } })
+    act(() => value.blur())
+    await waitFor(() => expect(client.getQueryData<ApiWorkspace>(key)?.data.season).toBe('Primavera'))
+    expect(mocks.set).toHaveBeenCalledExactlyOnceWith('w', 'season', 'Primavera')
+    await waitFor(() => expect((name as HTMLInputElement).value).toBe(''))
+  })
   it('saves one key on blur and preserves other metadata in the shared cache', async () => {
     const { client, key } = mount()
     const input = screen.getByRole('textbox', { name: 'Valor de campaign' })

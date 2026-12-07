@@ -35,12 +35,12 @@
 }
 
 .recursive-table-editor .selectedCell {
-  background: color-mix(in srgb, var(--color-p-purple) 12%, transparent);
-  box-shadow: inset 0 0 0 1px var(--color-p-purple);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  box-shadow: inset 0 0 0 1px var(--primary);
 }
 
 [data-recursive-block='tableRecursive']:focus-within .recursive-table-editor.is-editable .is-current-cell {
-  outline: 2px solid var(--color-p-purple);
+  outline: 2px solid var(--primary);
   outline-offset: -2px;
 }
 
@@ -83,6 +83,7 @@
 .cubs-editor-column {
   position: relative;
   min-width: 0;
+  height: 100%;
 }
 
 .cubs-editor-column-content > [data-node-view-content-react] {
@@ -216,18 +217,18 @@
 }
 
 .cubs-editor .cubs-editor-block-content li[data-checked] > label input:hover {
-  border-color: var(--p-purple);
+  border-color: var(--primary);
   transform: scale(1.06);
 }
 
 .cubs-editor .cubs-editor-block-content li[data-checked] > label input:checked {
-  border-color: var(--p-purple);
-  background-color: var(--p-purple);
+  border-color: var(--primary);
+  background-color: var(--primary);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E");
 }
 
 .cubs-editor .cubs-editor-block-content li[data-checked] > label input:focus-visible {
-  outline: 2px solid color-mix(in oklab, var(--p-purple) 50%, transparent);
+  outline: 2px solid color-mix(in oklab, var(--primary) 50%, transparent);
   outline-offset: 2px;
 }
 
@@ -240,10 +241,36 @@
   margin: 0;
 }
 
-.cubs-editor .cubs-editor-block-content a {
-  color: var(--p-purple);
+.cubs-editor .cubs-editor-block-content a:not(.cubs-editor-card-link) {
+  color: var(--primary);
   text-decoration: underline;
   text-underline-offset: 0.15em;
+}
+
+.cubs-editor .cubs-editor-inline-link .cubs-editor-link-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-inline-start: 0.15em;
+  vertical-align: -0.15em;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 3h6v6m0-6-9 9m6 1v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/%3E%3C/svg%3E") center / contain no-repeat;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cubs-editor .cubs-editor-inline-link:is(:hover, :focus-visible) .cubs-editor-link-icon,
+.cubs-editor .cubs-editor-inline-link .cubs-editor-link-icon:hover {
+  opacity: 1;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+@media (hover: none) {
+  .cubs-editor .cubs-editor-inline-link .cubs-editor-link-icon {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .cubs-editor .cubs-editor-block-content code {
@@ -257,7 +284,7 @@
 .cubs-editor .tiptap-mathematics-render[data-type='inline-math'] {
   margin-inline: 0.25rem;
   border-radius: 0.35rem;
-  background: color-mix(in oklab, var(--p-purple) 10%, transparent);
+  background: color-mix(in oklab, var(--primary) 10%, transparent);
   padding: 0.1rem 0.35rem;
 }
 
@@ -267,7 +294,7 @@
   overflow-x: auto;
   padding: 0.75rem;
   border-radius: 0.65rem;
-  background: color-mix(in oklab, var(--p-purple) 7%, transparent);
+  background: color-mix(in oklab, var(--primary) 7%, transparent);
   cursor: pointer;
 }
 
@@ -345,7 +372,7 @@
   padding: 0;
   border: 2px solid var(--background);
   border-radius: 999px;
-  background: var(--p-purple);
+  background: var(--primary);
   box-shadow: 0 0.15rem 0.55rem color-mix(in oklab, black 28%, transparent);
   cursor: nwse-resize;
   opacity: 0;
@@ -361,7 +388,7 @@
 }
 
 .cubs-editor-image-resizer:focus-visible {
-  outline: 2px solid color-mix(in oklab, var(--p-purple) 45%, transparent);
+  outline: 2px solid color-mix(in oklab, var(--primary) 45%, transparent);
   outline-offset: 2px;
 }
 
@@ -422,13 +449,13 @@
   gap: 0.7rem;
   max-width: 28rem;
   overflow: hidden;
-  border: 1px solid color-mix(in oklab, var(--p-purple) 34%, var(--divider));
+  border: 1px solid color-mix(in oklab, var(--primary) 34%, var(--divider));
   border-radius: 0.8rem;
-  background: color-mix(in oklab, var(--background) 92%, var(--p-purple) 8%);
+  background: color-mix(in oklab, var(--background) 92%, var(--primary) 8%);
   padding: 0.65rem 0.8rem;
   color: var(--foreground);
   box-shadow:
-    0 0 0 0.2rem color-mix(in oklab, var(--p-purple) 10%, transparent),
+    0 0 0 0.2rem color-mix(in oklab, var(--primary) 10%, transparent),
     0 1rem 2.5rem color-mix(in oklab, black 24%, transparent);
   font-size: 0.9rem;
   line-height: 1.4;
@@ -442,8 +469,8 @@
   flex: none;
   place-items: center;
   border-radius: 0.65rem;
-  background: color-mix(in oklab, var(--p-purple) 15%, var(--background));
-  color: var(--p-purple);
+  background: color-mix(in oklab, var(--primary) 15%, var(--background));
+  color: var(--primary);
 }
 
 .cubs-editor-drag-preview-kind,
@@ -455,7 +482,7 @@
 }
 
 .cubs-editor-drag-preview-kind {
-  color: var(--p-purple);
+  color: var(--primary);
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -492,9 +519,10 @@
 }
 
 .cubs-editor-row-drop-indicator.is-over,
+.cubs-editor-column-drop-indicator.is-over,
 .cubs-editor-item-drop-indicator.is-over {
   /* The hit area is generous, but the feedback adds no layout space. */
-  --editor-drop-line-color: var(--p-purple);
+  --editor-drop-line-color: var(--primary);
 }
 
 .cubs-editor-row-drop-indicator::after,
@@ -520,21 +548,29 @@
 }
 
 .cubs-editor-column-drop-indicator {
+  z-index: 9;
   top: 0;
   bottom: 0;
-  width: 24%;
+  width: 1rem;
 }
 
 .cubs-editor-column-drop-indicator.is-left {
   left: 0;
+  transform: translateX(-50%);
 }
 
 .cubs-editor-column-drop-indicator.is-right {
   right: 0;
+  transform: translateX(50%);
 }
 
-.cubs-editor-column-drop-indicator.is-over {
-  background: color-mix(in oklab, var(--p-purple) 14%, transparent);
+.cubs-editor-column-drop-indicator::after {
+  position: absolute;
+  inset-block: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: var(--editor-drop-line-color, transparent);
+  content: '';
 }
 
 .cubs-editor-item-drop-indicator {
@@ -555,13 +591,13 @@
 
 .cubs-editor-column-link {
   position: absolute;
-  z-index: 9;
-  top: 0;
-  right: -0.3rem;
-  bottom: 0;
+  inset-block: 0;
+  left: 50%;
   display: flex;
   width: 0.5rem;
-  min-height: 2rem;
+  transform: translateX(-50%);
+  padding: 0;
+  pointer-events: auto;
   cursor: col-resize;
   touch-action: none;
   align-items: center;
@@ -583,10 +619,14 @@
 .cubs-editor-column-link:focus-visible > span,
 .cubs-editor-column-link:active > span {
   height: 2rem;
-  background: var(--p-purple);
+  background: var(--primary);
 }
 
 .cubs-editor:has(.is-dragging) .cubs-editor-column-link {
+  pointer-events: none;
+}
+
+.cubs-editor:has(.is-dragging) .cubs-editor-column-link > span {
   visibility: hidden;
 }
 
@@ -605,8 +645,26 @@
     flex-basis: auto;
   }
 
-  .cubs-editor-column-link,
   .cubs-editor-column-drop-indicator {
     display: none;
   }
+}
+.cubs-editor .collaboration-carets__caret {
+  position: relative;
+  border-inline-start: 2px solid;
+  margin-inline-start: -1px;
+  pointer-events: none;
+}
+
+.cubs-editor .collaboration-carets__label {
+  position: absolute;
+  inset-block-start: -1.4em;
+  inset-inline-start: -2px;
+  padding: 0.125rem 0.3rem;
+  border-radius: 0.2rem;
+  color: white;
+  font-size: 0.7rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  z-index: 1;
 }

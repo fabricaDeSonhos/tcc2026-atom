@@ -51,7 +51,7 @@ export const GuidedAddControl = forwardRef<HTMLButtonElement, GuidedAddControlPr
       onPointerMove={handlePointerMove}
       onPointerLeave={() => setPosition(INDICATOR_RADIUS)}
       className={cn(
-        'group/guided-add relative block cursor-pointer overflow-hidden bg-background text-p-purple transition-colors hover:bg-p-purple-50 dark:hover:bg-contrast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-p-purple-500/30',
+        'group/guided-add relative block cursor-pointer overflow-hidden bg-background text-primary-ink transition-colors hover:bg-primary/5 dark:hover:bg-contrast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-ring/30',
         axis === 'horizontal' ? 'h-9 w-full border-t border-divider' : 'h-full w-9 border-l border-divider',
         className,
         busy && 'cursor-default',
@@ -60,7 +60,7 @@ export const GuidedAddControl = forwardRef<HTMLButtonElement, GuidedAddControlPr
       <span
         aria-hidden
         className={cn(
-          'pointer-events-none absolute bg-divider transition-colors group-hover/guided-add:bg-p-purple-200',
+          'pointer-events-none absolute bg-divider transition-colors group-hover/guided-add:bg-primary-200',
           axis === 'horizontal'
             ? 'inset-x-3 top-1/2 h-px -translate-y-1/2'
             : 'inset-y-3 left-1/2 w-px -translate-x-1/2',
@@ -70,7 +70,7 @@ export const GuidedAddControl = forwardRef<HTMLButtonElement, GuidedAddControlPr
         data-guided-add-indicator
         aria-hidden
         style={indicatorStyle}
-        className="pointer-events-none absolute z-10 grid size-7 place-items-center rounded-full border border-p-purple/40 bg-contrast text-p-purple shadow-sm transition-[background-color,box-shadow] group-hover/guided-add:bg-p-purple-500 group-hover/guided-add:text-light-100 group-hover/guided-add:shadow-md group-hover/guided-add:shadow-p-purple/30"
+        className="pointer-events-none absolute z-10 grid size-7 place-items-center rounded-full border border-primary-ring/40 bg-contrast text-primary-ink shadow-sm transition-[background-color,box-shadow] group-hover/guided-add:bg-primary group-hover/guided-add:text-on-primary group-hover/guided-add:shadow-md group-hover/guided-add:shadow-primary/30"
       >
         <Icon icon="lucide:plus" fontSize={16} />
       </span>

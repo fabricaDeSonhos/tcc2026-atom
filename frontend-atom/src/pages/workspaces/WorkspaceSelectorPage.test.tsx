@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   listMine: vi.fn(),
   listOrganizations: vi.fn(),
+  listShared: vi.fn(),
   create: vi.fn(),
   searchUsers: vi.fn(),
 }))
@@ -13,10 +14,16 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mocks.navigate,
   useParams: () => ({ lang: 'pt-br' }),
+  Link: ({ params, children }: { params: { lang: string; pageId: string }; children: React.ReactNode }) =>
+    <a href={`/${params.lang}/page/${params.pageId}`}>{children}</a>,
 }))
 
 vi.mock('@/contexts/AuthContext', () => ({
-  useAuth: () => ({ user: { id: 'user-1', name: 'Helder', email: 'helder@ifc.edu.br' } }),
+  useAuth: () => ({ user: { id: 'user-1', name: 'Alex', email: 'alex@acme.example' } }),
+}))
+
+vi.mock('@/services/SharedPagesService', () => ({
+  sharedPagesService: { listShared: mocks.listShared },
 }))
 
 vi.mock('@/services/WorkspaceService', () => ({
@@ -53,14 +60,15 @@ function mountSelector() {
 beforeEach(() => {
   vi.clearAllMocks()
   window.localStorage.clear()
+  mocks.listShared.mockResolvedValue([])
   mocks.listOrganizations.mockResolvedValue([
-    { id: 'organization-1', name: 'IFC', data: {}, permissions: { read: ['view'], write: ['create'] }, workspaceCount: 2 },
+    { id: 'organization-1', name: 'Acme', data: {}, permissions: { read: ['view'], write: ['create'] }, workspaceCount: 2 },
   ])
   mocks.listMine.mockResolvedValue([
     {
       id: 'personal', name: 'Minha área', data: {}, organizationId: null, organizationName: null,
       isPersonal: true, icon: 'lucide:user', createdByUserId: 'user-1', pageRootId: 'personal',
-      owner: { id: 'user-1', name: 'Helder', email: 'helder@ifc.edu.br' },
+      owner: { id: 'user-1', name: 'Alex', email: 'alex@acme.example' },
       permissions: { read: ['view'], write: ['update'] },
     },
     {
@@ -68,11 +76,11 @@ beforeEach(() => {
       name: 'Workspace administrada',
       data: {},
       organizationId: 'organization-1',
-      organizationName: 'IFC',
+      organizationName: 'Acme',
       isPersonal: false,
       icon: 'lucide:boxes',
       createdByUserId: 'user-1',
-      owner: { id: 'user-1', name: 'Helder', email: 'helder@ifc.edu.br' },
+      owner: { id: 'user-1', name: 'Alex', email: 'alex@acme.example' },
       permissions: {read: ['view'], write: ['update']},
       pageRootId: 'page-admin',
     },
@@ -81,11 +89,11 @@ beforeEach(() => {
       name: 'Workspace como member',
       data: {},
       organizationId: 'organization-1',
-      organizationName: 'IFC',
+      organizationName: 'Acme',
       isPersonal: false,
       icon: 'lucide:box',
       createdByUserId: 'user-2',
-      owner: { id: 'user-2', name: 'Outra pessoa', email: 'outra@ifc.edu.br' },
+      owner: { id: 'user-2', name: 'Outra pessoa', email: 'outra@acme.example' },
       role: 'member',
       pageRootId: 'page-member',
     },
@@ -93,14 +101,28 @@ beforeEach(() => {
 })
 
 describe('WorkspaceSelectorPage', () => {
+  it('mostra o compartilhamento global abaixo dos favoritos mesmo sem workspaces', async () => {
+    mocks.listMine.mockResolvedValue([])
+    mocks.listShared.mockResolvedValue([
+      { id: 'guest-page', title: 'Página por convite', owner_name: 'Ana', owner_email: 'ana@example.test' },
+    ])
+    mountSelector()
+    const favorites = screen.getByRole('heading', { name: 'Favoritos' })
+    const shared = screen.getByRole('region', { name: 'Compartilhadas comigo' })
+    expect(favorites.closest('aside')).toBe(shared.closest('aside'))
+    expect(favorites.compareDocumentPosition(shared) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const link = await within(shared).findByRole('link', { name: 'Página por convite de Ana' })
+    expect(link.getAttribute('href')).toBe('/pt-br/page/guest-page')
+  })
+
   it('separa a área pessoal e mostra nome e email do owner', async () => {
     mountSelector()
     const personal = await screen.findByRole('heading', { name: 'Meus espaços de trabalho' })
     const organizations = await screen.findByRole('heading', { name: 'Organizações' })
     expect(personal.compareDocumentPosition(organizations) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(document.querySelector('aside [data-workspace-card="personal"]')).not.toBeNull()
-    expect(screen.getByRole('heading', { name: /Olá, Helder\s*!/ })).not.toBeNull()
-    expect(screen.getAllByText(/Helder · helder@ifc.edu.br/).length).toBeGreaterThan(0)
+    expect(screen.getByRole('heading', { name: /Olá, Alex\s*!/ })).not.toBeNull()
+    expect(screen.getAllByText(/Alex · alex@acme.example/).length).toBeGreaterThan(0)
   })
 
   it('expõe configurações conforme a permissão de edição e mantém Entrar como acesso à workspace', async () => {
@@ -153,7 +175,7 @@ describe('WorkspaceSelectorPage', () => {
       </QueryClientProvider>,
     )
 
-    const organizations = await screen.findByRole('button', { name: 'IFC' })
+    const organizations = await screen.findByRole('button', { name: 'Acme' })
     fireEvent.click(organizations)
     expect(mocks.navigate).toHaveBeenCalledWith({
       to: '/$lang/organizations/$organizationId',
@@ -166,7 +188,7 @@ describe('WorkspaceSelectorPage', () => {
   it('abre o caminho fixo da organização e recolhe apenas um nível de workspaces', async () => {
     const base = await mocks.listMine()
     mocks.listOrganizations.mockResolvedValue([
-      { id: 'organization-1', name: 'IFC', data: {}, permissions: { read: ['view'], write: ['create'] }, workspaceCount: 2 },
+      { id: 'organization-1', name: 'Acme', data: {}, permissions: { read: ['view'], write: ['create'] }, workspaceCount: 2 },
       { id: 'organization-2', name: 'Outra organização', data: {}, permissions: { read: ['view'], write: [] }, workspaceCount: 1 },
     ])
     mocks.listMine.mockResolvedValue([...base, { ...base[1], id: 'workspace-other', name: 'Equipe externa', organizationId: 'organization-2', organizationName: 'Outra organização' }])
@@ -201,9 +223,9 @@ describe('WorkspaceSelectorPage', () => {
     const base = await mocks.listMine()
     mocks.create.mockResolvedValue({ ...base[1], id: 'workspace-new', name: 'Nova equipe' })
     mountSelector()
-    fireEvent.click(await screen.findByRole('button', { name: 'Criar espaço de trabalho em IFC' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Criar espaço de trabalho em Acme' }))
     const dialog = screen.getByRole('dialog')
-    await waitFor(() => expect(within(dialog).getByRole('combobox').textContent).toContain('IFC'))
+    await waitFor(() => expect(within(dialog).getByRole('combobox').textContent).toContain('Acme'))
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nome da área de trabalho' }), { target: { value: '  Nova equipe  ' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Criar espaço de trabalho' }))
     await screen.findByRole('button', { name: 'Nova equipe' })
@@ -227,7 +249,7 @@ describe('WorkspaceSelectorPage', () => {
   it('conserva o formulário e os cards quando a criação falha', async () => {
     mocks.create.mockRejectedValue(new Error('Falha ao salvar'))
     mountSelector()
-    fireEvent.click(await screen.findByRole('button', { name: 'Criar espaço de trabalho em IFC' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Criar espaço de trabalho em Acme' }))
     const dialog = screen.getByRole('dialog')
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nome da área de trabalho' }), { target: { value: 'Equipe' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Criar espaço de trabalho' }))
@@ -241,7 +263,7 @@ describe('WorkspaceSelectorPage', () => {
     let finishCreation!: (workspace: unknown) => void
     mocks.create.mockReturnValue(new Promise((resolve) => { finishCreation = resolve }))
     mountSelector()
-    fireEvent.click(await screen.findByRole('button', { name: 'Criar espaço de trabalho em IFC' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Criar espaço de trabalho em Acme' }))
     const dialog = screen.getByRole('dialog')
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nome da área de trabalho' }), { target: { value: 'Equipe pendente' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Criar espaço de trabalho' }))
@@ -257,4 +279,4 @@ describe('WorkspaceSelectorPage', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
-vi.mock('@/components/PageFavoritesSection', () => ({ PageFavoritesSection: () => null }))
+vi.mock('@/components/PageFavoritesSection', () => ({ PageFavoritesSection: () => <h2>Favoritos</h2> }))

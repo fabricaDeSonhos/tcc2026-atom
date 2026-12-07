@@ -14,6 +14,7 @@ interface ApiFlowMacro {
   key: string
   label: string
   kind: 'page' | 'workspace' | 'column' | 'person'
+  canReceiveAlert?: boolean
   valueType: 'text' | 'number' | 'boolean' | 'date' | 'email' | 'unknown'
   preview?: string | null
 }
@@ -41,6 +42,7 @@ export class FlowService {
       label: macro.label,
       group: macro.kind === 'person' ? 'people' : macro.kind === 'column' ? 'columns' : macro.kind,
       valueType: macro.valueType,
+      ...(macro.canReceiveAlert !== undefined && { canReceiveAlert: macro.canReceiveAlert }),
       ...(macro.preview !== undefined && { preview: macro.preview }),
     }))
   }

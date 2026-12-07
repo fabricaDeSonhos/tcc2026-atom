@@ -1,7 +1,8 @@
 import { formulaText } from './formulaValue'
 import { formatDatePickerValue, parseDatePickerValue, type CalendarItem, type CalendarProperty } from 'cubs-components'
 import type { ColumnDataType, HeaderCol, RowData } from './types'
-import { formatCellValue, formatNumericValue, inferColumnType } from './utils'
+import { formatCellValue, formatNumericValue, formatTextValue, inferColumnType } from './utils'
+import { selectedOptions } from './selectValues'
 
 export interface DatabaseCalendarProperty extends CalendarProperty {
   type: ColumnDataType
@@ -20,15 +21,16 @@ export interface DatabaseCalendarItemTypes {
 type PropertyValueFormatter = (value: unknown, column: HeaderCol) => string | undefined
 
 const mappedPropertyValues: Record<ColumnDataType, PropertyValueFormatter> = {
-  text: (value) => formatCellValue(value),
+  text: (value, column) => formatTextValue(formatCellValue(value), column.mask),
   numeric: (value, column) => column.format ? formatNumericValue(value, column.format) : formatCellValue(value),
   date: (value) => formatDatePickerValue(value),
   checkbox: (value) => value ? 'Sim' : 'Não',
   select: (value, column) => typeof value === 'string'
     ? column.options?.find((option) => option.id === value)?.label
     : undefined,
+  'multi-select': (value, column) => selectedOptions(column, value).map((option) => option.label).join(', ') || undefined,
   flow: () => undefined,
-  formula: formulaText,
+  formula: value => formulaText(value),
   relation: (value, column) => Array.isArray(value)
     ? value.map((id) => typeof id === 'string' ? column.relationTargets?.[id]?.title : undefined).filter(Boolean).join(', ')
     : undefined,
@@ -58,16 +60,17 @@ export function databaseCalendarItems(rows: RowData[], columns: HeaderCol[], dat
     ? columns.find((column) => column.id === colorColumnId && column.type === 'select')
     : columns.find((column) => column.type === 'select')
   const propertyColumns = calendarPropertyIds === undefined
-    ? columns.filter((column) => column.type !== 'flow')
+    ? columns
     : calendarPropertyIds.flatMap((id) => {
         const column = columns.find((candidate) => candidate.id === id)
-        return column && column.type !== 'flow' ? [column] : []
+        return column ? [column] : []
       })
   return rows.flatMap((row) => {
     const value = parseDatePickerValue(row.cells[dateColumn.id]?.value)
     if (!value) return []
-    const title = String(row.cells[titleColumn?.id]?.value ?? 'Sem título')
+    const title = formatTextValue(String(row.cells[titleColumn?.id]?.value ?? 'Sem título'), titleColumn?.mask)
     const properties: DatabaseCalendarProperty[] = propertyColumns.filter((column) => column.id !== titleColumn?.id && column.id !== dateColumn.id).flatMap((column) => {
+      if (column.type === 'flow') return databaseCardProperties(row, [column])
       const raw = row.cells[column.id]?.value
       if (raw === undefined || raw === null || raw === '') return []
       const type = column.type ?? inferColumnType([raw])

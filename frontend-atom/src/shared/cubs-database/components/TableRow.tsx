@@ -4,7 +4,7 @@ import { useDndContext } from '@dnd-kit/core'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Icon } from '@iconify/react'
-import { Checkbox, DragPlaceholder, dragPlaceholderStyle, cn, formatDatePickerValue } from 'cubs-components'
+import { Checkbox, DragPlaceholder, dragPlaceholderStyle, cn } from 'cubs-components'
 
 import type {
   CellChange,
@@ -15,17 +15,17 @@ import type {
   HeaderCol,
   RowData,
 } from '../types'
-import { cellErrorKey, formatCellValue, formatNumericValue, resolveColumnWidth } from '../utils'
+import { cellErrorKey, inferColumnType, resolveColumnWidth } from '../utils'
 import type { ColumnHeaderMenuLabels } from './ColumnHeaderMenu'
 import { RowActionsMenu, type RowActionsMenuLabels } from './RowActionsMenu'
-import type { BatchRowActionsMenuLabels } from './BatchRowActionsMenu'
-import { TableCell } from './TableCell'
+import type { BatchTrashButtonLabels } from './BatchTrashButton'
+import { TableCell, TableCellValue } from './TableCell'
 import { RowMentionProvider } from '../mentions'
 
 /** Largura da célula de controles — o header usa o MESMO valor para alinhar. */
 export const CONTROL_CELL_WIDTH = 'w-28 min-w-28 max-w-28 overflow-hidden whitespace-nowrap'
 
-export interface TableRowLabels extends ColumnHeaderMenuLabels, CellEditorLabels, RowActionsMenuLabels, BatchRowActionsMenuLabels {
+export interface TableRowLabels extends ColumnHeaderMenuLabels, CellEditorLabels, RowActionsMenuLabels, BatchTrashButtonLabels {
   drag?: string
   select?: string
   /** Label do "selecionar todas" (header; só aparece com seleção ativa). */
@@ -147,7 +147,7 @@ export const TableRow = memo(function TableRow({ row, rowIndex, columns, columnW
         'group/row flex h-9 w-max min-w-full items-stretch transition-colors hover:bg-active/60',
         zebra ? 'bg-contrast' : 'bg-background',
         // Área coberta pela seleção com Shift (âncora → linha sob o mouse).
-        inShiftRange && 'bg-p-purple-500/10 dark:bg-p-purple-500/15',
+        inShiftRange && 'bg-primary-500/10 dark:bg-primary-500/15',
         isDragging && 'relative z-10 [&>*:not([data-drag-placeholder])]:invisible',
       )}
     >
@@ -170,7 +170,7 @@ export const TableRow = memo(function TableRow({ row, rowIndex, columns, columnW
               {...(sortable ? { ...attributes, ...listeners } : {})}
               onClick={onHandleClick ? (event) => onHandleClick(row.id, event) : undefined}
               className={cn(
-                'glow-purple-hover rounded px-0.5 py-1 opacity-60 transition-colors hover:bg-active hover:opacity-100 focus-visible:outline-none',
+                'glow-primary-hover rounded px-0.5 py-1 opacity-60 transition-colors hover:bg-active hover:opacity-100 focus-visible:outline-none',
                 sortable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
               )}
             >
@@ -238,21 +238,6 @@ export interface TableRowDragOverlayProps {
   labels?: TableRowLabels
 }
 
-function formatOverlayCell(row: RowData, column: HeaderCol, type?: ColumnDataType): string {
-  const value = row.cells[column.id]?.value
-  if (value === undefined) return ''
-  if (type === 'checkbox') return value ? '✓' : '○'
-  if (type === 'select') {
-    return typeof value === 'string'
-      ? (column.options?.find((option) => option.id === value)?.label ?? '')
-      : ''
-  }
-  if (type === 'numeric' && column.format) return formatNumericValue(value, column.format)
-  if (type === 'date') return formatDatePickerValue(value)
-  if (type === 'flow') return column.flow ? 'Flow' : ''
-  return formatCellValue(value)
-}
-
 /** Réplica somente visual da linha ativa; nunca registra outro sortable. */
 export const TableRowDragOverlay = memo(function TableRowDragOverlay({
   row,
@@ -264,11 +249,12 @@ export const TableRowDragOverlay = memo(function TableRowDragOverlay({
   labels,
 }: TableRowDragOverlayProps) {
   return (
+    <RowMentionProvider row={row} columns={columns}>
     <div
       data-row-drag-overlay
       aria-hidden="true"
       className={cn(
-        'pointer-events-none flex h-9 w-max min-w-full items-stretch overflow-hidden rounded-lg border border-p-purple-500/30 shadow-xl ring-1 ring-p-purple-500/15',
+        'pointer-events-none flex h-9 w-max min-w-full items-stretch overflow-hidden rounded-lg border border-primary-ring/30 shadow-xl ring-1 ring-primary-ring/15',
         zebra ? 'bg-contrast' : 'bg-background',
       )}
     >
@@ -279,7 +265,7 @@ export const TableRowDragOverlay = memo(function TableRowDragOverlay({
         <span
           className={cn(
             'flex size-4 items-center justify-center rounded border text-[10px] leading-none opacity-70',
-            selected && 'border-p-purple bg-p-purple text-white',
+            selected && 'border-primary-ring bg-primary text-on-primary',
           )}
         >
           {selected ? '✓' : null}
@@ -291,20 +277,24 @@ export const TableRowDragOverlay = memo(function TableRowDragOverlay({
       </div>
 
       {columns.map((column, columnIndex) => {
-        const value = formatOverlayCell(row, column, columnTypes?.[column.id] ?? column.type)
+        const cell = row.cells[column.id]
+        const type = columnTypes?.[column.id] ?? column.type ?? inferColumnType([cell?.value])
         return (
           <div
             key={column.id}
             className={cn(
-              'flex shrink-0 items-center border-l border-divider px-2.5 py-1.5 text-sm',
+              'flex min-w-0 shrink-0 items-center overflow-hidden border-l border-divider px-2.5 py-1.5 text-sm',
               columnIndex === columns.length - 1 && 'border-r',
             )}
             style={{ width: resolveColumnWidth(columnWidths?.[column.id]) }}
           >
-            <span className="truncate">{value}</span>
+            {type === 'flow' ? (column.flow && <span className="truncate">Flow</span>) : cell && (
+              <TableCellValue type={type} value={cell.value} column={column} />
+            )}
           </div>
         )
       })}
     </div>
+    </RowMentionProvider>
   )
 })

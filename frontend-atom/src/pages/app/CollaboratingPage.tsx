@@ -1,69 +1,53 @@
-import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Icon } from '@iconify/react'
 import { cn } from 'cubs-components'
 
+import { HelperText } from '@components/HelperText'
 import { Typography } from '@components/Typography'
 import { PageTitleSkeleton } from '@components/PageTitleSkeleton'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { useWorkspace } from '@/contexts/WorkspaceContext'
+import { useSharedPages } from '@/hooks/useSharedPages'
 import { i18n } from '@/lib/i18n'
 import { createPageNavigationState, normalizePageTitle } from '@/lib/pageNavigation'
-import { sharedPagesService, type ApiSharedPage } from '@/services/SharedPagesService'
-
-/**
- * Páginas que outras pessoas dividiram comigo (sou colaborador em
- * `page_collaborators`, não dono). Cada card leva para `/page/:id` — a MESMA
- * view que o dono vê pela workspace dele, o que coloca os dois na mesma sala
- * de realtime.
- */
 export function CollaboratingPage() {
   const { slug: lang } = useLanguage()
-  const [pages, setPages] = useState<ApiSharedPage[]>([])
-  const [loading, setLoading] = useState(true)
-  const [failed, setFailed] = useState(false)
-
-  // O flag `active` descarta a resposta de um unmount no meio do caminho.
-  useEffect(() => {
-    let active = true
-
-    sharedPagesService
-      .listShared()
-      .then((shared) => {
-        if (active) setPages(shared)
-      })
-      .catch(() => {
-        if (active) setFailed(true)
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-
-    return () => {
-      active = false
-    }
-  }, [])
+  const { workspaceId } = useWorkspace()
+  const shared = useSharedPages({ workspaceId })
+  const pages = shared.data ?? []
 
   return (
-    <div className="mx-auto my-0 w-full max-w-6xl p-4">
-      <Typography variant="h1">{i18n('pages.app.colaborando.titulo')}</Typography>
-      <Typography variant="subtitle" as="p" className="mt-2 opacity-70">
-        {i18n('pages.app.colaborando.descricao')}
-      </Typography>
+    <div className="mx-auto w-full max-w-6xl p-4 lg:w-3/4">
+      <header className="flex items-center gap-2">
+        <Typography variant="h1">{i18n('pages.app.colaborando.titulo')}</Typography>
+        <HelperText
+          content={i18n('pages.app.colaborando.descricao')}
+          label={i18n('pages.app.colaborando.ajuda')}
+        />
+      </header>
 
-      {loading ? (
-        <div aria-hidden className="mt-5 grid gap-2.5 sm:grid-cols-2">
+      {!workspaceId ? (
+        <p className="mt-5 text-sm">
+          {i18n('pages.app.colaborando.sem-workspace')}{' '}
+          <Link to="/$lang/workspaces" params={{ lang }} search={{ choose: true, tab: 'workspaces' }} className="text-primary-ink underline">
+            {i18n('common.navigation.workspace-overview')}
+          </Link>
+        </p>
+      ) : shared.isPending ? (
+        <div role="status" className="mt-5 grid gap-2.5 sm:grid-cols-2">
+          <span className="sr-only">{i18n('common.carregando')}</span>
           {[0, 1, 2].map((skeleton) => (
             <div
-              key={skeleton}
+              key={skeleton} aria-hidden
               className="h-20 animate-pulse rounded-2xl border border-divider-contrast bg-glass"
             />
           ))}
         </div>
-      ) : failed || pages.length === 0 ? (
-        <div className="mt-5 flex flex-col items-center gap-2 rounded-2xl border border-dashed border-divider-contrast px-4 py-8 opacity-60">
-          <Icon icon={failed ? 'lucide:unplug' : 'lucide:users'} fontSize={22} />
-          <span className="text-sm">
-            {i18n(failed ? 'pages.app.colaborando.erro' : 'pages.app.colaborando.vazio')}
+      ) : shared.isError || pages.length === 0 ? (
+        <div className="mt-6 flex flex-col items-center gap-3 px-4 py-10 text-center opacity-60">
+          <Icon icon={shared.isError ? 'lucide:unplug' : 'lucide:users'} fontSize={22} />
+          <span className="text-sm" role={shared.isError ? 'alert' : undefined}>
+            {i18n(shared.isError ? 'pages.app.colaborando.erro' : 'pages.app.colaborando.vazio')}
           </span>
         </div>
       ) : (
@@ -81,7 +65,7 @@ export function CollaboratingPage() {
               >
                 <div className='flex-1 flex flex-col'>
                   <span className="flex items-center gap-2">
-                    <Icon icon="lucide:table" fontSize={16} className="shrink-0 text-p-purple" />
+                    <Icon icon="lucide:table" fontSize={16} className="shrink-0 text-primary-ink" />
                     <Typography
                       variant="h3"
                       as="span"

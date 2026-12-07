@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { BoardView } from './BoardView'
+import { BOARD_UNASSIGNED } from '../boardView'
 import type { HeaderCol, RowData } from '../types'
 
 const renders = vi.hoisted(() => ({ cards: new Map<string, number>(), columns: [] as string[], addButtons: 0 }))
@@ -15,7 +16,7 @@ vi.mock('cubs-components', async (original) => {
   const module = await original<typeof import('cubs-components')>()
   return { ...module, cn: (...args: Parameters<typeof module.cn>) => {
     if (typeof args[0] === 'string' && args[0].startsWith('flex min-h-64')) renders.columns.push(String(args[1]))
-    if (typeof args[0] === 'string' && args[0].startsWith('m-2 mt-0')) renders.addButtons++
+    if (typeof args[0] === 'string' && args[0].includes('border-dashed py-2')) renders.addButtons++
     return module.cn(...args)
   } }
 })
@@ -37,7 +38,10 @@ it('isolates visual renders from real dnd-kit context updates in a Board with 10
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     const card = this.matches('[data-board-card]') ? this : this.querySelector('[data-board-card]')
     const board = this.matches('[data-board-column]') ? this : this.closest('[data-board-column]') ?? this.querySelector('[data-board-column]')
-    const x = board?.getAttribute('data-board-column') === SECOND ? 332 : 0
+    // Cada coluna em sua faixa — inclusive "sem status", que o Board sempre
+    // renderiza; empilhada em x=0 ela roubava a colisão da primeira coluna.
+    const key = board?.getAttribute('data-board-column')
+    const x = key === SECOND ? 332 : key === BOARD_UNASSIGNED ? 664 : 0
     if (card) {
       const index = Number(card.getAttribute('data-board-card')!.slice(4)) % 500
       return new DOMRect(x + 9, 50 + index * 70, 302, 60)
@@ -62,7 +66,7 @@ it('isolates visual renders from real dnd-kit context updates in a Board with 10
   expect(placeholder?.parentElement?.parentElement?.previousElementSibling).toBeTruthy()
   expect(renders.cards.size).toBe(1)
   expect(renders.cards.has('row-0')).toBe(true)
-  expect(renders.columns).not.toContain('bg-p-orange-500/10')
+  expect(renders.columns).not.toContain('bg-p-orange-500')
   expect(renders.addButtons).toBe(0)
   expect(buttons.every((button) => button.isConnected)).toBe(true)
   fireEvent.keyDown(document, { key: 'Escape', code: 'Escape' })

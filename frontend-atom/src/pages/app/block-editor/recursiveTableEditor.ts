@@ -1,4 +1,5 @@
 import { Extension, Node, mergeAttributes, type JSONContent } from '@tiptap/core'
+import { isChangeOrigin } from '@tiptap/extension-collaboration'
 import StarterKit from '@tiptap/starter-kit'
 import type { Node as DocumentNode } from '@tiptap/pm/model'
 import { Plugin, type Command, type EditorState } from '@tiptap/pm/state'
@@ -21,7 +22,7 @@ const cellAttributes = () => ({
 })
 
 /** Uses the table selection, rectangular merge and span repair shipped with Tiptap's ProseMirror. */
-export function createRecursiveTableExtensions(options: () => MentionOption[]) {
+export function createRecursiveTableExtensions(options: () => MentionOption[], collaborative = false) {
   const cells = (['tableCell', 'tableHeader'] as const).map((name) => Node.create({
     name, content: 'paragraph+', isolating: true, addAttributes: cellAttributes,
     parseHTML: () => [{ tag: name === 'tableHeader' ? 'th' : 'td' }],
@@ -31,7 +32,7 @@ export function createRecursiveTableExtensions(options: () => MentionOption[]) {
   }))
   return [
     Node.create({ name: 'doc', topNode: true, content: 'table' }),
-    StarterKit.configure({ document: false, blockquote: false, bold: false, italic: false, strike: false, underline: false, code: false, codeBlock: false, heading: false, horizontalRule: false, bulletList: false, orderedList: false, listItem: false, listKeymap: false, link: false, trailingNode: false, dropcursor: false, gapcursor: false }),
+    StarterKit.configure({ document: false, blockquote: false, bold: false, italic: false, strike: false, underline: false, code: false, codeBlock: false, heading: false, horizontalRule: false, bulletList: false, orderedList: false, listItem: false, listKeymap: false, link: false, trailingNode: false, dropcursor: false, gapcursor: false, ...(collaborative && { undoRedo: false as const }) }),
     Node.create({ name: 'table', content: 'tableRow+', group: 'block', isolating: true,
       parseHTML: () => [{ tag: 'table' }], renderHTML: () => ['table', { 'aria-label': i18n('recursive.table') }, ['tbody', 0]],
     }),
@@ -49,6 +50,7 @@ export function createRecursiveTableExtensions(options: () => MentionOption[]) {
       addProseMirrorPlugins() { return [new Plugin({
         filterTransaction: (transaction) => {
           if (!transaction.docChanged) return true
+          if (collaborative && isChangeOrigin(transaction)) return true
           const table = transaction.doc.firstChild
           if (!table || table.childCount > 60 || TableMap.get(table).width > 40) return false
           let valid = true

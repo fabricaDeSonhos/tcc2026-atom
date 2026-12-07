@@ -7,6 +7,7 @@ import { Button } from 'cubs-components'
 
 import { Typography } from '@/components/Typography'
 import { PageFavoritesSection } from '@/components/PageFavoritesSection'
+import { SharedWithMeSection } from '@/components/SharedWithMeSection'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { currentWorkspaceSession } from '@/lib/currentWorkspaceSession'
@@ -115,7 +116,7 @@ export function WorkspaceSelectorPage() {
   return <main className="min-h-dvh bg-background text-foreground lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[22.5rem_minmax(0,1fr)]">
     <aside className="flex min-w-0 flex-col gap-7 border-b border-divider bg-contrast/40 px-6 py-8 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:border-r lg:border-b-0 xl:px-7">
       <Typography variant="h1" className="text-3xl font-medium">
-        <Trans i18nKey="pages.workspaces.selector.greeting" values={{ firstName }} components={{ name: <span className="font-semibold text-p-purple" /> }} />
+        <Trans i18nKey="pages.workspaces.selector.greeting" values={{ firstName }} components={{ name: <span className="font-semibold text-primary-ink" /> }} />
       </Typography>
       <section aria-label={i18n('pages.workspaces.selector.personal-section')}>
         <Typography variant="h2" className="sr-only">{i18n('pages.workspaces.selector.personal-section')}</Typography>
@@ -125,6 +126,7 @@ export function WorkspaceSelectorPage() {
           : <p role="alert" className="text-sm text-foreground/60">{i18n('pages.workspaces.selector.personal-missing')}</p>}
       </section>
       <PageFavoritesSection />
+      <SharedWithMeSection />
     </aside>
 
     <section className="min-w-0 px-6 py-8 xl:px-11" aria-label={i18n('organization.title')}>

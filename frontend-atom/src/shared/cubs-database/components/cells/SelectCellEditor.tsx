@@ -13,7 +13,9 @@ import { Popover, cn } from 'cubs-components'
 import type { CellEditorProps, ColumnOption } from '../../types'
 import { useSortableSensors } from '../dndSensors'
 import { ColumnOptionsEditor } from '../ColumnOptionsEditor'
+import { TEXT_APPEARANCE_TRIGGER } from './appearance'
 import { OptionChip } from './OptionChip'
+import { selectedOptions } from '../../selectValues'
 
 /** Referência ESTÁVEL para coluna sem options — `?? []` inline criaria um
     array novo por render e o efeito de sync dispararia à toa. */
@@ -43,24 +45,25 @@ function SortableOption({
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn('flex items-center gap-0.5 rounded', isDragging && 'relative z-10 opacity-80')}
+      className={cn('flex min-w-0 items-center gap-0.5 rounded', isDragging && 'relative z-10 opacity-80')}
     >
       <button
         type="button"
         aria-label={dragLabel}
         {...attributes}
         {...listeners}
-        className="cursor-grab rounded px-0.5 py-1 opacity-60 transition-colors hover:bg-active hover:opacity-100"
+        className="shrink-0 cursor-grab rounded px-0.5 py-1 opacity-60 transition-colors hover:bg-active hover:opacity-100"
       >
         <Icon icon="lucide:grip-vertical" fontSize={14} />
       </button>
       <button
         type="button"
+        aria-pressed={selected}
         onClick={onPick}
-        className="flex flex-1 items-center justify-between gap-2 rounded px-2 py-1 text-sm transition-colors hover:bg-active"
+        className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded px-2 py-1 text-sm transition-colors hover:bg-active"
       >
         <OptionChip option={option} />
-        {selected && <Icon icon="lucide:check" fontSize={14} className="shrink-0 text-p-purple" />}
+        {selected && <Icon icon="lucide:check" fontSize={14} className="shrink-0 text-primary-ink" />}
       </button>
     </div>
   )
@@ -73,6 +76,7 @@ function SortableOption({
  *
  *  1. escolher: clique numa option → `onCommit(option.id)` e o Popover fecha
  *     (clicar na já selecionada limpa a célula com `onCommit(null)`);
+ *     no multi-select, cada clique salva e mantém o Popover aberto;
  *  2. configurar: reusa o editor de options do header para o CRUD; drag pelo
  *     handle (dnd-kit) → `onOptionsChange` com o array
  *     COMPLETO na nova ordem — read-modify-write, como o snapshot das views.
@@ -87,12 +91,22 @@ export const SelectCellEditor = memo(function SelectCellEditor({
   onExternalConflict,
   onOptionsChange,
   labels,
+  onEditingChange,
+  appearance = 'cell',
 }: CellEditorProps) {
   const options = column.options ?? NO_OPTIONS
   const [open, setOpen] = useState(false)
   const [creatingOptions, setCreatingOptions] = useState(false)
   const [localOptions, setLocalOptions] = useState(options)
-  const seenValue = useRef(value)
+  const multiple = column.type === 'multi-select'
+  const comparableValue = multiple && Array.isArray(value) ? JSON.stringify([...value].sort()) : value
+  const seenValue = useRef(comparableValue)
+  const pendingSelection = useRef<string[][]>([])
+
+  useLayoutEffect(() => {
+    if (open) onEditingChange?.(true)
+    return () => { if (open) onEditingChange?.(false) }
+  }, [onEditingChange, open])
 
   useEffect(() => setLocalOptions(options), [options])
 
@@ -100,16 +114,24 @@ export const SelectCellEditor = memo(function SelectCellEditor({
   // outro valor nesse intervalo, ele vence: fecha antes da pintura e impede
   // que uma escolha baseada na seleção antiga permaneça ativa.
   useLayoutEffect(() => {
-    const changed = !Object.is(seenValue.current, value)
-    seenValue.current = value
+    const changed = !Object.is(seenValue.current, comparableValue)
+    seenValue.current = comparableValue
     if (!changed || !open) return
+    const localIndex = pendingSelection.current.findLastIndex((ids) => JSON.stringify(ids) === comparableValue)
+    if (localIndex !== -1) {
+      pendingSelection.current = pendingSelection.current.slice(localIndex + 1)
+      return
+    }
+    pendingSelection.current = []
     setOpen(false)
     onExternalConflict?.()
-  }, [value, open, onExternalConflict])
+  }, [comparableValue, open, onExternalConflict])
 
   const sensors = useSortableSensors()
 
-  const current = options.find((option) => option.id === value)
+  const current = selectedOptions(column, value)
+  const savedIds = current.map((option) => option.id)
+  const namedOptions = localOptions.filter((option) => option.label.trim())
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return
@@ -126,16 +148,20 @@ export const SelectCellEditor = memo(function SelectCellEditor({
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
-        if (next) setCreatingOptions(options.length === 0 && Boolean(onOptionsChange))
+        if (next) {
+          pendingSelection.current = []
+          setCreatingOptions(!options.some((option) => option.label.trim()) && Boolean(onOptionsChange))
+        }
       }}
-      className="min-w-44"
+      className="min-w-[min(11rem,var(--radix-popover-content-available-width))]"
       trigger={
         <button
           type="button"
           aria-label={column.title}
-          className="flex h-full w-full cursor-pointer items-center px-2.5 py-1.5 text-left"
+          className={cn('flex h-full w-full min-w-0 cursor-pointer items-center gap-1 overflow-clip px-2.5 py-1.5 text-left', appearance === 'text' && TEXT_APPEARANCE_TRIGGER)}
         >
-          {current ? <OptionChip option={current} /> : <span className="text-sm opacity-60">—</span>}
+          {current.length ? current.map((option) => <OptionChip key={option.id} option={option} />)
+            : <span className="text-sm opacity-60">—</span>}
         </button>
       }
     >
@@ -144,25 +170,32 @@ export const SelectCellEditor = memo(function SelectCellEditor({
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext
-            items={localOptions.map((option) => option.id)}
+            items={namedOptions.map((option) => option.id)}
             strategy={verticalListSortingStrategy}
           >
-            {localOptions.map((option) => (
+            {namedOptions.map((option) => (
               <SortableOption
                 key={option.id}
                 option={option}
-                selected={option.id === value}
+                selected={savedIds.includes(option.id)}
                 dragLabel={labels?.dragOption ?? 'Arrastar option'}
                 onPick={() => {
-                  onCommit(option.id === value ? null : option.id)
-                  setOpen(false)
+                  if (multiple) {
+                    const ids = pendingSelection.current.at(-1) ?? savedIds
+                    const next = ids.includes(option.id) ? ids.filter((id) => id !== option.id) : [...ids, option.id].sort()
+                    pendingSelection.current.push(next)
+                    onCommit(next)
+                  } else {
+                    onCommit(option.id === value ? null : option.id)
+                    setOpen(false)
+                  }
                 }}
               />
             ))}
           </SortableContext>
         </DndContext>
       )}
-      {creatingOptions && localOptions.length > 0 && (
+      {creatingOptions && namedOptions.length > 0 && (
         <button type="button" onClick={() => setCreatingOptions(false)} className="mt-1 flex w-full items-center gap-1.5 rounded border-t border-divider px-2 py-1.5 text-sm hover:bg-active">
           <Icon icon="lucide:check" fontSize={14} />
           {labels?.selectOption ?? 'Selecionar opção'}

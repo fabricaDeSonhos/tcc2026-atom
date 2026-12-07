@@ -7,8 +7,8 @@
  * O app usa o parser deste módulo para manter a URL pública legível e cada
  * valor como texto antes de você vê-lo.
  *
- *   ?name=Helder&age=20&ativo=true
- *   → { name: 'Helder', age: '20', ativo: 'true' }
+ *   ?name=Alex&age=20&ativo=true
+ *   → { name: 'Alex', age: '20', ativo: 'true' }
  *
  * Chave repetida vira ARRAY (`?tag=a&tag=b` → `{ tag: ['a', 'b'] }`). O tipo
  * continua `unknown` porque o router também aceita updates programáticos antes
@@ -41,7 +41,7 @@ export type QueryValue =
   | null
   | undefined
 
-/** Escrita em lote — `{ name: 'Helder', age: 20 }` vira `?name=Helder&age=20`. */
+/** Escrita em lote — `{ name: 'Alex', age: 20 }` vira `?name=Alex&age=20`. */
 export type QueryPatch<TKey extends string = string> = Partial<Record<TKey, QueryValue>>
 
 /**

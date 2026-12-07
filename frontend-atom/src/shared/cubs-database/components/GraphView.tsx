@@ -4,11 +4,12 @@ import { Icon } from '@iconify/react'
 import { Button } from 'cubs-components'
 import { DatabaseMentionText } from '../mentions'
 
-import type { HeaderCol, RowData } from '../types'
+import type { ColumnMask, HeaderCol, RowData } from '../types'
 import { GridTile } from './GridView'
 import { stepGraphPhysics, type ForceGraphNode } from './graphPhysics'
 import type { DatabasePagination } from '../pagination'
 import { pageViewScopeKey } from '../pageViewQueryContract'
+import { formatTextValue } from '../utils'
 
 interface GraphPoint extends ForceGraphNode {
   id: string
@@ -29,7 +30,7 @@ function radiusOf(title: string, depth: number): number {
   return Math.min(depth === 0 ? 105 : 88, 34 + title.length * 3.4)
 }
 
-function layoutGraph(rootId: string, rootTitle: string, childrenByParent: Record<string, RowData[]>): GraphPoint[] {
+function layoutGraph(rootId: string, rootTitle: string, childrenByParent: Record<string, RowData[]>, titleMask?: ColumnMask): GraphPoint[] {
   const points: GraphPoint[] = [{
     id: rootId,
     title: rootTitle,
@@ -52,14 +53,15 @@ function layoutGraph(rootId: string, rootTitle: string, childrenByParent: Record
         ? baseAngle + (2 * Math.PI * childIndex) / Math.max(children.length, 1)
         : baseAngle + (childIndex - (children.length - 1) / 2) * 0.58
       const distance = parent.depth === 0 ? 210 : 170
+      const title = formatTextValue(titleOf(row), parent.id === rootId ? titleMask : undefined)
       points.push({
         id: row.id,
-        title: titleOf(row),
+        title,
         x: parent.x + Math.cos(angle) * distance,
         y: parent.y + Math.sin(angle) * distance,
         vx: 0,
         vy: 0,
-        radius: radiusOf(titleOf(row), parent.depth + 1),
+        radius: radiusOf(title, parent.depth + 1),
         parentId: parent.id,
         depth: parent.depth + 1,
       })
@@ -88,7 +90,7 @@ export function GraphNode({
     <div
       data-graph-node={point.id}
       style={{ left: `calc(50% + ${point.x}px)`, top: `calc(50% + ${point.y}px)` }}
-      className={`absolute z-10 flex -translate-x-1/2 -translate-y-1/2 items-center rounded-full border shadow-sm ${focused ? 'border-p-purple bg-p-purple text-white' : 'border-divider bg-background'}`}
+      className={`absolute z-10 flex -translate-x-1/2 -translate-y-1/2 items-center rounded-full border shadow-sm ${focused ? 'border-primary-ring bg-primary text-on-primary' : 'border-divider bg-background'}`}
     >
     <Button
       type="button"
@@ -100,7 +102,7 @@ export function GraphNode({
       onPointerUpCapture={() => { pointerFocus.current = false }}
       onBlur={() => { pointerFocus.current = false }}
       onFocus={point.continuationParentId ? () => { if (!pointerFocus.current) onFocus() } : undefined}
-      className={`flex max-w-40 select-none items-center justify-start gap-2 rounded-full px-3 py-2 text-left text-sm font-normal transition-colors ${dragging ? 'cursor-grabbing' : 'cursor-grab'} ${focused ? 'bg-p-purple text-white hover:bg-p-purple' : 'hover:bg-active'}`}
+      className={`flex max-w-40 select-none items-center justify-start gap-2 rounded-full px-3 py-2 text-left text-sm font-normal transition-colors ${dragging ? 'cursor-grabbing' : 'cursor-grab'} ${focused ? 'bg-primary text-on-primary hover:bg-primary' : 'hover:bg-active'}`}
     >
       <Icon
         icon={point.depth === 0 ? 'lucide:circle-dot-dashed' : 'lucide:file-text'}
@@ -112,7 +114,7 @@ export function GraphNode({
     </Button>
     {onCreateChild && !point.continuationParentId && <Button type="button" variant="text" color="from-theme"
       aria-label={`Adicionar filho em ${point.title}`}
-      className={`mr-1 shrink-0 rounded-full p-1 ${focused ? 'text-white hover:bg-p-purple' : ''}`}
+      className={`mr-1 shrink-0 rounded-full p-1 ${focused ? 'text-on-primary hover:bg-primary-hover' : ''}`}
       onPointerDown={event => event.stopPropagation()}
       onPointerUp={event => event.stopPropagation()}
       onClick={event => { event.stopPropagation(); onCreateChild() }}>
@@ -461,15 +463,16 @@ export function GraphView({
     return () => { cancelled = true }
   }, [loadChildren, loadSubItems, rows, isPaginated, streams, rootId])
 
+  const titleMask = columns.find((column) => column.key === 'title' || column.id === 'page_title')?.mask
   const points = useMemo(() => {
-    if (!streams) return layoutGraph(rootId, rootTitle, { ...childrenByParent, [rootId]: rows })
+    if (!streams) return layoutGraph(rootId, rootTitle, { ...childrenByParent, [rootId]: rows }, titleMask)
     const tree: Record<string, RowData[]> = { [rootId]: streams[pageViewScopeKey({ type: 'graph', parentId: rootId })]?.rows ?? streams.root?.rows ?? rows }
     for (const stream of Object.values(streams)) if (stream.scope.type === 'graph') tree[stream.scope.parentId] = stream.rows
     for (const node of Object.values(navigation ?? {})) {
       if (tree[node.parentId]?.some((row) => row.id === node.id)) continue
       tree[node.parentId] = [...(tree[node.parentId] ?? []), { id: node.id, cells: { page_title: { value: node.title } } }]
     }
-    const result = layoutGraph(rootId, rootTitle, tree)
+    const result = layoutGraph(rootId, rootTitle, tree, titleMask)
     for (const [parentId, children] of Object.entries(tree)) {
       const stream = streams[pageViewScopeKey({ type: 'graph', parentId })] ?? (parentId === rootId ? streams.root : undefined)
       if (!stream?.hasNextPage) continue
@@ -480,8 +483,8 @@ export function GraphView({
         title, x: parent.x + 220, y: parent.y + 120, vx: 0, vy: 0, radius: radiusOf(title, parent.depth + 1), depth: parent.depth + 1 })
     }
     return result
-  }, [childrenByParent, rootId, rootTitle, rows, streams, navigation])
-  const pagedLoadingIds = useMemo(() => streams ? new Set(Object.values(streams).filter((stream) => stream.isFetching)
+  }, [childrenByParent, rootId, rootTitle, rows, streams, navigation, titleMask])
+  const pagedLoadingIds = useMemo(() => streams ? new Set(Object.values(streams).filter((stream) => stream.isFetching && !stream.isRefreshing)
     .flatMap((stream) => stream.scope.type === 'graph' ? [stream.scope.parentId, `continuation:${stream.scope.parentId}`] : [rootId, `continuation:${rootId}`])) : loadingIds, [streams, loadingIds, rootId])
   const selectedPoint = points.find(point => point.id === selectedId) ?? points[0]
   const selectedRow = selectedPoint && (selectedPoint.id === rootId

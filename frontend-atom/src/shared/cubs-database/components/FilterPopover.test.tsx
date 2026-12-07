@@ -24,6 +24,7 @@ const labels: FilterPopoverLabels = {
     greaterThan: 'Maior que',
     lessThan: 'Menor que',
     between: 'Entre',
+    isNotEmpty: 'Não vazio',
   },
 }
 
@@ -174,5 +175,24 @@ describe('FilterPopover — layout compacto', () => {
     fireEvent.click(screen.getByRole('option', { name: label }))
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
     expect(onAdd).toHaveBeenCalledWith({ columnId: 'done', condition: 'equals', values: [value] })
+  })
+
+  it('"Não vazio" esconde o campo de valor e adiciona a cláusula sem valores', () => {
+    const onAdd = vi.fn()
+    render(
+      <FilterPopover
+        columns={[{ id: 'notes', title: 'Notas', type: 'text' }]}
+        columnTypes={{ notes: 'text' }}
+        labels={labels}
+        filterCount={0}
+        onAdd={onAdd}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Filtros' }))
+    fireEvent.click(screen.getByRole('combobox', { name: 'Condição' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Não vazio' }))
+    expect(screen.queryByRole('textbox', { name: 'Valor' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
+    expect(onAdd).toHaveBeenCalledExactlyOnceWith({ columnId: 'notes', condition: 'isNotEmpty', values: [] })
   })
 })

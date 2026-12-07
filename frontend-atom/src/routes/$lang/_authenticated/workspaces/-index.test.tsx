@@ -7,14 +7,17 @@ const dependencies = vi.hoisted(() => ({
   ensureSession: vi.fn(),
   getEntryPage: vi.fn(),
   getBreadcrumb: vi.fn(),
+  getWorkspaceContext: vi.fn(),
   listMine: vi.fn(),
   listOrganizations: vi.fn(),
+  listShared: vi.fn(),
   renderSelector: vi.fn(),
 }))
 
-vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'user-1', name: 'Helder', email: 'helder@example.test' } }) }))
-vi.mock('@/services/DatabaseService', () => ({ databaseService: { getEntryPage: dependencies.getEntryPage, getBreadcrumb: dependencies.getBreadcrumb } }))
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'user-1', name: 'Alex', email: 'alex@example.test' } }) }))
+vi.mock('@/services/DatabaseService', () => ({ databaseService: { getEntryPage: dependencies.getEntryPage, getBreadcrumb: dependencies.getBreadcrumb, getWorkspaceContext: dependencies.getWorkspaceContext } }))
 vi.mock('@/services/WorkspaceService', () => ({ workspaceService: { listMine: dependencies.listMine, listOrganizations: dependencies.listOrganizations } }))
+vi.mock('@/services/SharedPagesService', () => ({ sharedPagesService: { listShared: dependencies.listShared } }))
 
 import type { AuthUser } from '@/services/AuthService'
 import { currentWorkspaceSession } from '@/lib/currentWorkspaceSession'
@@ -31,7 +34,8 @@ type Auth = { ensureSession: () => Promise<AuthUser | null> }
 type AuthGuard = (input: { context: { auth: Auth }; location: { href: string }; params: { lang: string } }) => Promise<{ user: AuthUser }>
 type SelectorGuard = (input: { context: { user: AuthUser }; params: { lang: string }; search: { choose: boolean } }) => void
 type EntryLoader = (input: { context: { user: AuthUser }; params: { lang: string; workspaceId: string }; preload: boolean }) => Promise<unknown>
-type PageGuard = (input: { context: { user: AuthUser }; params: { lang: string; pageId: string }; location: { search: Record<string, unknown> }; preload: boolean }) => Promise<unknown>
+type PageGuard = (input: { context: { user: AuthUser }; params: { lang: string; pageId: string }; location: { search: Record<string, unknown> }; preload: boolean }) => unknown
+type PageLoader = (input: { params: { lang: string; pageId: string }; preload: boolean }) => Promise<unknown>
 
 // Reutiliza os guards/loaders de produção com o router real. Só a página final
 // e as telas vizinhas são simplificadas para observar a transição da listagem.
@@ -39,6 +43,8 @@ const authGuard = AuthenticatedRoute.options.beforeLoad as unknown as AuthGuard
 const selectorGuard = Route.options.beforeLoad as unknown as SelectorGuard
 const entryLoader = EntryRoute.options.loader as unknown as EntryLoader
 const pageGuard = PageRoute.options.beforeLoad as unknown as PageGuard
+// A rota da página resolve breadcrumbs/workspace no loader (o beforeLoad só canoniza a URL).
+const pageLoader = PageRoute.options.loader as unknown as PageLoader
 const validateSearch = Route.options.validateSearch as (search: Record<string, unknown>) => { choose: boolean; tab: 'organization' | 'workspaces' }
 
 function mountRouting(initialEntry = '/pt-br/workspaces') {
@@ -52,7 +58,7 @@ function mountRouting(initialEntry = '/pt-br/workspaces') {
     component: () => { dependencies.renderSelector(); return <WorkspaceSelectorPage /> },
   })
   const entry = createRoute({ getParentRoute: () => lang, path: 'workspace/$workspaceId', loader: entryLoader })
-  const page = createRoute({ getParentRoute: () => lang, path: 'page/$pageId', beforeLoad: pageGuard, component: () => <p>Página inicial carregada</p> })
+  const page = createRoute({ getParentRoute: () => lang, path: 'page/$pageId', beforeLoad: pageGuard, loader: pageLoader, component: () => <p>Página inicial carregada</p> })
   const settings = createRoute({ getParentRoute: () => lang, path: 'workspaces/$workspaceId/settings/general', component: () => <p>Configurações da workspace</p> })
   const organizations = createRoute({ getParentRoute: () => lang, path: 'organizations', component: () => <p>Lista de organizações</p> })
   const organization = createRoute({ getParentRoute: () => lang, path: 'organizations/$organizationId', component: () => <p>Detalhes da organização</p> })
@@ -71,19 +77,36 @@ beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   window.localStorage.clear()
   window.sessionStorage.clear()
-  dependencies.ensureSession.mockResolvedValue({ id: 'user-1', name: 'Helder', email: 'helder@example.test' })
+  dependencies.ensureSession.mockResolvedValue({ id: 'user-1', name: 'Alex', email: 'alex@example.test' })
   dependencies.getEntryPage.mockResolvedValue({ id: 'root-for-current-user', title: 'Página inicial' })
+  dependencies.getWorkspaceContext.mockResolvedValue(null)
   dependencies.getBreadcrumb.mockResolvedValue([{ id: 'linked-page', parent_id: 'root-for-current-user', depth: 0 }])
   dependencies.listOrganizations.mockResolvedValue([])
+  dependencies.listShared.mockResolvedValue([])
   dependencies.listMine.mockResolvedValue([{
     id: 'workspace-a', pageRootId: 'root-for-current-user', name: 'Minha área', isPersonal: true, organizationId: null, data: {}, icon: 'lucide:user',
-    owner: { id: 'user-1', name: 'Helder', email: 'helder@example.test' }, permissions: { read: ['view'], write: ['update'] },
+    owner: { id: 'user-1', name: 'Alex', email: 'alex@example.test' }, permissions: { read: ['view'], write: ['update'] },
   }])
 })
 
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('entrada do seletor de workspaces', () => {
+  it('abre a página convidada pela lista global sem selecionar a workspace de origem', async () => {
+    workspacePreference.set('user-1', 'workspace-a')
+    dependencies.listShared.mockResolvedValue([
+      { id: 'guest-page', title: 'Página convidada', owner_name: 'Ana', owner_email: 'ana@example.test' },
+    ])
+    dependencies.getBreadcrumb.mockResolvedValue([{ id: 'guest-page', parent_id: 'external-root', depth: 0 }])
+    const router = mountRouting('/pt-br/workspaces?choose=true')
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Página convidada de Ana' }))
+    await screen.findByText('Página inicial carregada')
+    expect(router.state.location.pathname).toBe('/pt-br/page/guest-page')
+    expect(dependencies.getEntryPage).not.toHaveBeenCalled()
+    expect(currentWorkspaceSession.get('user-1')).toBeUndefined()
+  })
+
   it('aguarda a sessão e a página inicial sem montar ou consultar a listagem', async () => {
     let restoreSession!: (user: AuthUser) => void
     let resolveEntry!: (page: { id: string }) => void
@@ -95,7 +118,7 @@ describe('entrada do seletor de workspaces', () => {
     await waitFor(() => expect(dependencies.ensureSession).toHaveBeenCalled())
     expect(dependencies.getEntryPage).not.toHaveBeenCalled()
     expect(dependencies.renderSelector).not.toHaveBeenCalled()
-    await act(async () => { restoreSession({ id: 'user-1', name: 'Helder', email: 'helder@example.test' }) })
+    await act(async () => { restoreSession({ id: 'user-1', name: 'Alex', email: 'alex@example.test' }) })
     await waitFor(() => expect(dependencies.getEntryPage).toHaveBeenCalledWith('workspace-a'))
     expect(dependencies.renderSelector).not.toHaveBeenCalled()
     expect(dependencies.listMine).not.toHaveBeenCalled()

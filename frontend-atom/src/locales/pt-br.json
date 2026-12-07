@@ -35,7 +35,26 @@
     "busca": {
       "placeholder": "Buscar...",
       "rotulo": "Buscar",
-      "limpar": "Limpar busca"
+      "paleta-placeholder": "Buscar páginas, registros e views",
+      "escopo": "Onde buscar",
+      "workspace": "Workspace atual",
+      "pagina-atual": "Nesta página",
+      "tipo": "Tipo de resultado",
+      "filtros": { "all": "Tudo", "page": "Páginas", "record": "Registros", "view": "Views" },
+      "tipos": { "page": "Página", "record": "Registro", "view": "View" },
+      "resultados": "Resultados da busca",
+      "sem-escopo": "Abra uma workspace ou página para buscar.",
+      "digite": "Digite pelo menos dois caracteres para buscar.",
+      "carregando": "Buscando…",
+      "sem-resultados": "Nenhum resultado neste escopo.",
+      "erro": "Não foi possível buscar.",
+      "tentar": "Tentar novamente",
+      "sugestoes": "Nesta tela",
+      "sem-titulo": "Sem título",
+      "refinar": "Use mais termos ou escolha um tipo para refinar.",
+      "navegar": "Navegar",
+      "abrir": "Abrir",
+      "fechar": "Fechar"
     },
     "workspace": {
       "abrir-detalhes": "Abrir detalhes da workspace",
@@ -49,7 +68,10 @@
       "back": "Voltar",
       "chat": "Chat",
       "colaborando": "Colaborando",
-      "home": "Area de Trabalho"
+      "workspace-overview": "Visão geral das workspaces",
+      "home": "Area de Trabalho",
+      "inbox": "Inbox",
+      "alerts": "Alertas"
     },
     "settings": "Configurações"
   },
@@ -87,16 +109,38 @@
   },
   "pages": {
     "block-editor": {
+      "collaboration": {
+        "loading": "Sincronizando documento…",
+        "saved": "Salvo",
+        "pending": "Salvando alterações…",
+        "offline": "Conexão indisponível. Alterações pendentes serão reenviadas nesta aba.",
+        "conflict": "A edição entrou em conflito. Consulte o rascunho local para reaplicar suas mudanças.",
+        "denied": "O acesso ao documento foi revogado.",
+        "paused": "Edição colaborativa pausada. O documento está disponível para leitura.",
+        "draft": "Ver rascunho local",
+        "dismiss-draft": "Descartar rascunho local",
+        "reload": "Esta página agora usa edição colaborativa. Recarregue para continuar."
+      },
       "blocks": {
-        "rich-text": "Texto rico",
+        "rich-text": "Texto",
         "bullet-list": "Lista com marcadores",
         "enumerate-list": "Lista numerada",
         "check-list": "Checklist",
-        "image": "Imagem",
+        "link-card": "Link em card",
         "form-submit": "Enviar formulário",
+        "form": "Formulário",
         "math-block": "Equação em bloco",
         "code-block": "Bloco de código",
         "custom-node": "Nó customizado"
+      },
+      "form-block": {
+        "unavailable": "A view deste formulário está indisponível.",
+        "drag-submit": "Arrastar botão do Flow",
+        "full-width": "Largura completa",
+        "align-left": "Alinhar à esquerda",
+        "align-center": "Centralizar",
+        "align-right": "Alinhar à direita",
+        "remove": "Excluir bloco de formulário"
       },
       "editor": {
         "accessible-name": "Editor modular de conteúdo",
@@ -106,35 +150,33 @@
         "resize-linked-blocks": "Redimensionar colunas vinculadas",
         "equal-columns": "Distribuir igualmente: {{layout}}",
         "column-layout": "Definir proporção: {{layout}}",
-        "resize-image": "Redimensionar imagem",
         "check-item": "Marcar {{item}}",
         "uncheck-item": "Desmarcar {{item}}"
       },
       "block-library": {
         "add": "Novo item",
         "add-default-help": "Escolher um tipo de bloco",
-        "dock": "Tipos de bloco",
-        "more": "Mais",
-        "title": "Todos os blocos",
-        "description": "Escolha o que deseja adicionar ao seu documento.",
+        "title": "Adicionar bloco",
         "choose-form": "Escolha o formulário",
-        "sections": { "text": "Texto e listas", "technical": "Matemática e código", "media": "Mídia e interação" },
-        "image-compression": "Compressão de imagens",
-        "image-compression-help": "Upload e Ctrl+V usam automaticamente a mesma pipeline: primeiro reduzimos as dimensões e depois reencodamos a imagem em WebP.",
+        "back": "Voltar aos blocos",
+        "create-form": "Criar formulário",
+        "form-error": "Não foi possível adicionar o formulário. Tente novamente.",
+        "sections": { "text": "Texto e listas", "technical": "Matemática e código", "media": "Mídia", "custom-fields": "Campos personalizados" },
         "compression-stage-dimensions": "1. Redução proporcional",
         "compression-stage-encoding": "2. Compressão WebP",
         "compression-storage": "Data URL base64 no bloco",
         "compression-fixed": "Perfil fixo: até 960 px, WebP em 48%. O resultado é armazenado somente como texto base64 dentro do bloco.",
-        "image-error": "Não foi possível comprimir esta imagem. Tente outro arquivo.",
-        "descriptions": {
-          "text": "Parágrafo simples e opção padrão do botão de adicionar.",
-          "image": "Seleciona uma imagem, comprime no navegador e grava o Data URL diretamente no bloco.",
-          "bullet-list": "Lista não ordenada com marcadores.",
-          "numbered-list": "Lista ordenada com numeração.",
-          "check-list": "Lista de tarefas com itens marcáveis.",
-          "form-submit": "Botão conectado a uma visualização de formulário desta página.",
-          "math-block": "Expressão matemática ocupando um bloco inteiro, com edição de LaTeX em popup.",
-          "code-block": "Código em bloco, com seleção de linguagem e destaque de sintaxe."
+        "cards": {
+          "text": { "description": "Escreva parágrafos com formatação e menções." },
+          "link-card": { "description": "Adicione um link com título e endereço." },
+          "bullet-list": { "description": "Agrupe ideias com marcadores." },
+          "numbered-list": { "description": "Apresente etapas na ordem certa." },
+          "check-list": { "description": "Marque tarefas conforme forem concluídas." },
+          "math-block": { "description": "Escreva uma expressão matemática em LaTeX." },
+          "code-block": { "description": "Exiba código com destaque de sintaxe." },
+          "table-recursive": { "description": "Monte uma tabela no PDF com itens de uma relação." },
+          "calendar-recursive": { "description": "Agrupe itens da relação por data no PDF." },
+          "form": { "description": "Adicione campos de uma view Formulário e envie as respostas pelo Flow." }
         },
         "compression": {
           "light": {
@@ -160,12 +202,15 @@
         "bold": "Negrito",
         "italic": "Itálico",
         "underline": "Sublinhado",
-      "insert": "Link, código, equação ou imagem",
-        "link": "Link",
+      "insert": "Link, código ou equação",
+        "inline-link": "Link no texto",
+        "edit-link": "Editar link",
+        "unlink": "Remover link",
         "code": "Código",
       "equation": "Equação matemática",
-      "image-upload": "Enviar imagem",
         "link-value": "Endereço do link",
+        "link-title": "Título do card (opcional)",
+        "link-invalid": "Informe um endereço de link válido.",
         "equation-value": "Expressão LaTeX",
         "apply": "Aplicar",
         "colors": "Cores",
@@ -176,7 +221,12 @@
         "indent": "Aumentar recuo",
         "outdent": "Diminuir recuo",
         "headings": "Títulos",
-        "heading": "Título H{{level}}"
+        "heading": "Título H{{level}}",
+        "alignment": "Alinhamento do texto",
+        "align-left": "Alinhar à esquerda",
+        "align-center": "Centralizar",
+        "align-right": "Alinhar à direita",
+        "align-justify": "Justificar"
       },
       "math": {
         "edit": "Editar expressão matemática",
@@ -190,7 +240,11 @@
         "purple": "Roxo",
         "blue": "Azul",
         "green": "Verde",
-        "red": "Vermelho"
+        "red": "Vermelho",
+        "pink": "Rosa",
+        "orange": "Laranja",
+        "yellow": "Amarelo",
+        "grey": "Cinza"
       },
       "samples": {
         "heading": "Documento em blocos, sem perder fluidez",
@@ -210,8 +264,7 @@
         "step-two": "Ordenar os blocos",
         "step-three": "Versionar alterações",
         "callout": "Este callout é um React NodeView customizado, editável como qualquer outro conteúdo.",
-    "equation-prefix": "Equações também vivem na árvore do documento: ",
-    "image-alt": "Imagem de demonstração do editor em blocos"
+    "equation-prefix": "Equações também vivem na árvore do documento: "
       }
     },
     "home": {
@@ -317,7 +370,7 @@
         "title": "Criar espaço de trabalho",
         "subtitle": "Todo novo espaço de trabalho precisa pertencer a uma organização.",
         "name": "Nome da área de trabalho",
-        "name-placeholder": "Ex.: IFC Blumenau",
+        "name-placeholder": "Nome que identifica a equipe, projeto ou área",
         "organization": "Organização",
         "organization-placeholder": "Selecione a organização",
         "organization-required": "Escolha uma organização para a nova workspace.",
@@ -341,7 +394,7 @@
         "create-title": "Criar organização",
         "create-description": "Escolha a primeira workspace. Você precisa ser owner dela.",
         "name": "Nome da organização",
-        "name-placeholder": "Ex.: Instituto Federal Catarinense",
+        "name-placeholder": "Nome da sua empresa ou marca",
         "first-workspace": "Primeira workspace",
         "create": "Criar e vincular",
         "creating": "Criando...",
@@ -389,6 +442,7 @@
         "title": "Configurar espaço de trabalho",
         "variables": "Variáveis",
         "back": "Voltar",
+        "open-organization": "Abrir organização",
         "navigation": "Configurações",
         "workspace": "Espaço de trabalho",
         "breadcrumb": "Caminho das configurações",
@@ -440,7 +494,36 @@
       "ola-mundo": "Hello world",
       "descricao-outlet": "Esta área é renderizada dentro do Outlet da rota /app.",
       "chat": {
-        "description": "As conversas desta workspace aparecerão aqui."
+        "back": "Voltar",
+        "new": "Nova conversa",
+        "no-workspace": "Selecione uma workspace para ver suas conversas.",
+        "search-members": "Buscar membros",
+        "no-members": "Nenhum membro encontrado.",
+        "members": "Membros",
+        "user": "Usuário",
+        "loading": "Carregando…",
+        "unavailable": "Não foi possível carregar a conversa.",
+        "retry": "Tentar novamente",
+        "more": "Carregar mais",
+        "empty-list": "Nenhuma conversa nesta workspace.",
+        "select": "Selecione uma conversa ou inicie uma nova.",
+        "empty-history": "Ainda não há mensagens.",
+        "older": "Carregar mensagens anteriores",
+        "message": "Escreva uma mensagem",
+        "send": "Enviar",
+        "send-error": "Não foi possível enviar a mensagem. Tente novamente.",
+        "page-chat": "Chat da página",
+        "page-chat-unread_one": "{{title}} · {{count}} mensagem não lida",
+        "page-chat-unread_other": "{{title}} · {{count}} mensagens não lidas",
+        "add-comments": "Adicionar comentários",
+        "comments": "Comentários do bloco",
+        "commented": "{{name}} comentou",
+        "open-thread": "Abrir comentários",
+        "open-chat": "Abrir conversa",
+        "mentioned": "{{name}} mencionou você",
+        "go-to-block": "Ir ao bloco",
+        "block-unavailable": "Este bloco não está mais disponível.",
+        "close": "Fechar conversa"
       },
       "schedule": {
         "title": "Calendário",
@@ -485,38 +568,56 @@
           "requestPinErrorDescription": "Atualize a página e confirme se a pessoa ainda possui acesso."
       },
       "notifications": {
-        "title": "Notificações",
-        "description": "Pedidos e lembretes desta workspace.",
-        "empty": "Nenhuma notificação por aqui.",
         "load-error": "Não foi possível carregar as notificações.",
-        "error-title": "Não foi possível responder",
-        "error-description": "A página pode ter mudado ou seu acesso pode ter sido revogado.",
-        "someone": "Alguém",
+        "error-description": "Não foi possível concluir a ação. Tente novamente.",
         "pin-request-title": "Pedido de agenda",
         "pin-request-description": "{{requester}} quer que você fixe “{{page}}” na sua agenda.",
         "reminder-title": "Evento começando",
         "reminder-description": "“{{page}}” chegou ao horário definido.",
-        "flow-email-title": "E-mail de flow",
-        "flow-email-description": "Um flow em “{{page}}” enviou um e-mail para você.",
         "unread": "Não lida",
         "decline": "Recusar",
-        "accept-pin": "Fixar na agenda",
-        "open-page": "Abrir página"
+        "accept-pin": "Aceitar",
+        "open-page": "Abrir página",
+        "navigation": "Inbox e alertas",
+        "loading": "Carregando…",
+        "empty-inbox": "Seu Inbox está vazio.",
+        "empty-alerts": "Você ainda não tem alertas.",
+        "no-workspace": "Selecione um workspace para ver seus itens.",
+        "unread-count_one": "{{count}} item não lido",
+        "unread-count_other": "{{count}} itens não lidos",
+        "mark-read": "Marcar como lido",
+        "retry": "Tentar novamente",
+        "load-more": "Carregar mais",
+        "request-status": {
+          "accepted": "Aceito",
+          "declined": "Recusado",
+          "canceled": "Cancelado"
+        }
       },
       "account-menu": {
         "open": "Abrir menu da conta",
         "user": "Usuário",
         "settings": "Configurações",
-        "notifications": "Notificações",
-        "logout": "Logout"
+        "logout": "Sair"
       },
       "global-settings": {
         "title": "Configurações globais",
         "navigation": "Seções das configurações globais",
         "profile": "Perfil do usuário",
-        "settings": "Configurações"
+        "settings": "Configurações",
+        "name": "Nome de exibição",
+        "email": "E-mail da conta",
+        "email-help": "O e-mail da conta é fixo.",
+        "save": "Salvar perfil",
+        "saving": "Salvando…",
+        "saved": "Perfil atualizado.",
+        "save-error": "Não foi possível salvar o perfil. Tente novamente.",
+        "sign-out": "Sair da conta",
+        "appearance": "Aparência",
+        "theme-help": "Esta preferência é salva neste navegador."
       },
       "page-settings": {
+        "public-link": "Gerar link público",
         "title": "Configurações da página",
         "navigation": "Seções das configurações da página",
         "general": "Geral",
@@ -578,6 +679,7 @@
       "headline": "Area de Trabalho",
       "pagina": {
         "indisponivel": "Página indisponível",
+        "breadcrumb": "Caminho da página",
         "espectadores": "{{count}} pessoas com esta página aberta",
         "created-at": "Criado {{relative}}",
         "updated-at": "Atualizado {{relative}}",
@@ -592,6 +694,7 @@
             "label": "Editor de blocos",
             "title": "Editor de blocos em breve",
             "description": "Esta visualização será conectada ao editor de blocos da página.",
+            "loading": "Carregando o editor de blocos…",
             "save-success": "Conteúdo salvo",
             "save-error": "Não foi possível salvar o conteúdo"
           }
@@ -599,13 +702,23 @@
       },
       "colaborando": {
         "titulo": "Colaborando",
-        "descricao": "Páginas que outras pessoas compartilharam com você. Abrir uma delas coloca vocês na mesma sala: o que um editar, o outro vê na hora.",
+        "ajuda": "Sobre a tela Colaborando",
+        "descricao": "Páginas desta workspace que outras pessoas compartilharam com você.",
+        "compartilhadas": "Compartilhadas comigo",
+        "sem-workspace": "Selecione uma workspace para ver as páginas compartilhadas nela.",
         "dono": "de {{owner}}",
-        "vazio": "Ninguém compartilhou uma página com você ainda.",
+        "vazio": "Nenhuma página desta workspace foi compartilhada com você.",
+        "vazio-global": "Ninguém compartilhou uma página com você ainda.",
         "erro": "Não foi possível carregar as páginas compartilhadas."
       },
       "cubs-database": {
         "nova": "Nova",
+        "texto-botao-criar-pagina": "Editar texto do botão de nova página",
+        "definir-modelo-padrao": "Definir como padrão",
+        "modelo-padrao": "Modelo padrão",
+        "remover-modelo-padrao": "Remover modelo padrão",
+        "modelo-indisponivel": "O modelo padrão está indisponível nesta base.",
+        "placeholder-botao-criar-pagina": "Deixe em branco para mostrar só o +",
         "view-tipo": "Tipo de visualização",
         "adicionar-view": "Adicionar view",
         "predefinicoes": "Configurações da view",
@@ -617,6 +730,7 @@
           "calendar": "Calendário",
           "timeline": "Cronograma",
           "graph": "Grafos",
+          "dashboard": "Dashboard",
           "form": "Formulário"
         },
         "calendar": {
@@ -638,7 +752,7 @@
           "hide-field": "Ocultar do preenchimento",
           "show-field": "Mostrar no preenchimento",
           "hidden-field": "Oculto no preenchimento",
-          "flow": "Flow executado no envio",
+          "flow": "Fluxo para enviar",
           "button-label": "Texto do botão",
           "button-icon": "Ícone do botão",
           "icon-choose": "Escolher ícone",
@@ -648,7 +762,18 @@
           "icon-more": "Carregar mais",
           "submit-unavailable": "O envio não está disponível.",
           "submit-error": "Não foi possível enviar o formulário.",
-          "submit-success": "Resposta enviada com sucesso."
+          "submit-success": "Resposta enviada com sucesso.",
+          "toolbar": {
+            "title": "Barra de ferramentas",
+            "pin": "Fixar",
+            "description": "Fixe um atalho na barra lateral do workspace para abrir o formulário pronto para preencher, com os valores iniciais da página modelo.",
+            "pinned-description": "O atalho {{label}} está fixado na barra lateral do workspace. Excluir remove esse atalho.",
+            "template": "Página modelo",
+            "model-unavailable": "Modelo indisponível",
+            "remove": "Excluir",
+            "remove-error": "Não foi possível excluir o atalho.",
+            "save-error": "Não foi possível salvar o atalho."
+          }
         },
         "lock": {
           "title": "Bloqueio de colunas",
@@ -658,29 +783,52 @@
           "allowed": "Pode editar",
           "locked": "Coluna bloqueada",
           "error-title": "Não foi possível salvar o bloqueio",
-          "error-description": "As permissões podem ter mudado. Atualize e tente novamente."
+          "error-description": "As permissões podem ter mudado. Atualize e tente novamente.",
+          "tabs": "Acesso",
+          "tab": "Bloquear edição",
+          "column-menu": "Bloquear edição",
+          "viewers": {
+            "tab": "Quem pode ver?",
+            "description": "Escolha quem vê cada visualização na listagem. Quem não estiver na lista não verá a aba; o acesso aos dados não muda.",
+            "search": "Buscar pessoa com acesso",
+            "empty": "Nenhuma pessoa com acesso disponível.",
+            "allowed": "Pode ver",
+            "restricted": "Visualização restrita"
+          }
         },
         "vazio": "Esta página ainda não possui subpáginas.",
         "em-breve": "Esta view ainda está em construção.",
         "abrir": "Abrir",
         "acoes-pagina": "Ações da página",
+        "editar-pagina": "Editar",
         "acoes-coluna": "Ações da coluna",
         "selecionar": "Selecionar",
+        "desmarcar": "Desmarcar",
         "mover-para-cima": "Mover para cima",
         "mover-para-baixo": "Mover para baixo",
         "mover-para-lixeira": "Mover para lixeira",
         "confirmar-lixeira": "Confirmar mover para lixeira",
         "lixeira-selecionadas": "Mover selecionadas para lixeira ({{count}})",
-        "confirmar-lixeira-selecionadas": "Confirmar envio para lixeira ({{count}})",
+        "enviar-para-lixeira": "Enviar para lixeira ({{count}})",
+        "lixeira-selecionadas-modal": {
+          "pergunta_one": "Deseja mover para lixeira o item selecionado?",
+          "pergunta_other": "Deseja mover para lixeira os {{count}} itens selecionados?",
+          "sim": "Sim",
+          "nao": "Não"
+        },
         "arrastar-linha": "Arrastar linha",
         "arrastar-option": "Arrastar option",
         "arrastar-coluna": "Arrastar coluna",
         "redimensionar-coluna": "Redimensionar coluna",
         "adicionar-linha": "Adicionar linha",
         "adicionar-coluna": "Adicionar coluna",
+        "adicionar-propriedade": "Adicionar propriedade",
+        "carregando-previa": "Carregando página e propriedades…",
         "nova-coluna": "Coluna",
         "selecionar-linha": "Selecionar linha",
         "selecionar-todas": "Selecionar todas as linhas",
+        "selecionar-todos-cards": "Selecionar todos",
+        "limpar-selecao": "Limpar seleção",
         "renomear-coluna": "Renomear coluna",
         "coluna-titulo": "Título",
         "view-padrao": "Tabela",
@@ -688,11 +836,13 @@
           "text": "Texto",
           "numeric": "Número",
           "select": "Seleção",
+          "multi-select": "Seleção múltipla",
           "date": "Data",
           "checkbox": "Checkbox",
           "flow": "Flow",
           "relation": "Relação",
-          "extract_as": "Resumo"
+          "extract_as": "Resumo",
+          "formula": "Fórmula"
         },
         "secoes-tipos": {
           "base": "Base",
@@ -715,6 +865,7 @@
           "minimo": "Mínimo",
           "maximo": "Máximo",
           "propriedade-numerica": "Propriedade numérica",
+          "sem-propriedades": "Nenhuma propriedade numérica disponível",
           "sem-nome": "Sem nome",
           "erro-databases": "Não foi possível carregar as databases.",
           "erro-mais-databases": "Não foi possível carregar mais databases.",
@@ -813,14 +964,16 @@
             "contem": "Contém",
             "maior": "Maior que",
             "menor": "Menor que",
-            "entre": "Entre"
+            "entre": "Entre",
+            "nao-vazio": "Não vazio"
           }
         },
         "erro": "Não foi possível carregar a base.",
         "menu": {
           "renomear": "Renomear view",
           "duplicar": "Duplicar view",
-          "excluir": "Excluir view"
+          "excluir": "Excluir view",
+          "visualizacao-principal": "Visualização principal"
         },
         "delete-view": {
           "title": "Excluir visualização",
@@ -1000,7 +1153,31 @@
     "cancel": "Cancelar"
   },
   "organization": {
+    "appearance": {
+      "palette": "Paleta de cores",
+      "p-purple": "Roxo",
+      "p-red": "Vermelho",
+      "p-green": "Verde",
+      "p-blue": "Azul",
+      "p-pink": "Rosa",
+      "p-orange": "Laranja",
+      "p-yellow": "Amarelo",
+      "p-grey": "Cinza",
+      "p-monochrome": "Preto e branco",
+      "preview": "Prévia",
+      "light": "Claro",
+      "dark": "Escuro",
+      "primary": "Ação principal",
+      "selected": "Selecionado",
+      "save": "Salvar",
+      "saving": "Salvando…",
+      "discard": "Descartar",
+      "saved": "Aparência salva.",
+      "save-error": "Não foi possível salvar a aparência.",
+      "forbidden": "Você não tem permissão para editar a aparência desta organização."
+    },
     "settings": {
+      "appearance": "Aparência",
       "navigation": "Configurações da organização", "breadcrumb": "Caminho das configurações da organização",
       "workspaces": "Espaços de trabalho", "variables": "Variáveis", "members": "Colaboradores", "permissions": "Permissões",
       "saved": "Nome da organização salvo.", "save-error": "Não foi possível salvar o nome da organização.",
@@ -1095,6 +1272,13 @@
     "retry": "Tentar novamente",
     "limit": "Selecione no máximo 50 páginas por lote.",
     "include-page-title": "Incluir título da página",
+    "style-mentions": "Estilizar menções",
+    "margin": "Margem (mm)",
+    "margin-invalid": "Informe um valor de 0 a {{max}} mm.",
+    "font-size": "Tamanho da fonte",
+    "font-size-small": "Pequeno",
+    "font-size-medium": "Médio",
+    "font-size-large": "Grande",
     "page": "Página {{page}} de {{count}}",
     "rendering": "Preparando a visualização do PDF…",
     "preview-error": "Não foi possível exibir a prévia. Você ainda pode baixar o PDF.",

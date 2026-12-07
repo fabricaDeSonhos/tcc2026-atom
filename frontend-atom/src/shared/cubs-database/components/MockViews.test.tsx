@@ -101,6 +101,34 @@ describe('Grid mock', () => {
     expect(screen.queryByText('Ativa')).toBeNull()
     expect(screen.getByText('Marina')).not.toBeNull()
   })
+
+  it('alterna os nomes das propriedades dos cards na configuração da Grid', () => {
+    const onGridConfigChange = vi.fn()
+    const grid = { view: 'grid' as const, name: 'Grade', urlKey: { key: 'grade', aliases: [] }, filters: emptyViewFilters(), orderedHeaderCols: [] }
+    const headerCols = [
+      { id: 'page_title', key: 'title' as const, title: 'Nome', type: 'text' as const },
+      { id: 'status', title: 'Status', type: 'text' as const },
+    ]
+    const props = { headerCols, rows, onGridConfigChange }
+    const { rerender } = render(<CubsDatabase {...props} settings={{ grid }} />)
+    const propertyName = () => screen.getByText('Status', { selector: 'dt' })
+    expect(propertyName().classList.contains('sr-only')).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Configurações da view' }))
+    const toggle = screen.getByRole('checkbox', { name: 'Mostrar nomes das propriedades' })
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(toggle)
+    expect(onGridConfigChange).toHaveBeenCalledExactlyOnceWith('grid', { gridShowPropertyLabels: false })
+
+    rerender(<CubsDatabase {...props} settings={{ grid: { ...grid, gridShowPropertyLabels: false } }} />)
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    fireEvent.click(toggle)
+    expect(onGridConfigChange).toHaveBeenLastCalledWith('grid', { gridShowPropertyLabels: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar configurações da view' }))
+    expect(propertyName().classList.contains('sr-only')).toBe(true)
+    expect(screen.getByText('Ativa').closest('dd')?.classList.contains('w-full')).toBe(true)
+    expect(screen.getByRole('heading', { name: 'Página A' })).toBeTruthy()
+  })
 })
 
 describe('Graph mock', () => {

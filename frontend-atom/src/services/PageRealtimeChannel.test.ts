@@ -52,9 +52,9 @@ const META = {
   updatedAt: '2026-08-30T12:00:00.000Z',
   originUserId: '01KXVZ0000USER00000000001',
 }
-const SYSTEM_SERVER_EVENTS = new Set(['presence:count', 'echo:reply'])
+const NON_PAGE_SERVER_EVENTS = new Set(['presence:count', 'echo:reply', 'chat-changed'])
 const PAGE_PROTOCOL_EVENT_NAMES = REALTIME_SERVER_TO_CLIENT_EVENT_NAMES.filter(
-  (event) => !SYSTEM_SERVER_EVENTS.has(event),
+  (event) => !NON_PAGE_SERVER_EVENTS.has(event) && !event.startsWith('document-'),
 )
 const PAGE_LISTENER_NAMES = [
   'connect',
@@ -66,16 +66,21 @@ describe('PageRealtimeChannel', () => {
   it('recebe ordem compacta e revogação apenas da página assinada', () => {
     const socket = new FakeSocket()
     const onRowOrder = vi.fn()
+    const onDatabaseUpdated = vi.fn()
     const onAccessDenied = vi.fn()
     const onJoinedChanged = vi.fn()
     const channel = new PageRealtimeChannel(socket as unknown as CubsSocket, PAGE_ID, {
-      onRowOrder, onAccessDenied, onJoinedChanged,
+      onRowOrder, onDatabaseUpdated, onAccessDenied, onJoinedChanged,
     })
     channel.subscribe()
-    const order = { pageId: PAGE_ID, viewId: 'view-1', rowId: 'row-1', orderRevision: 7, ...META }
+    const order = { pageId: PAGE_ID, viewId: 'view-1', rowId: 'row-1', orderRevision: 7,
+      selectChange: { columnId: 'status', optionId: null }, databaseUpdatedAt: '2026-08-30T11:59:59.000Z', ...META }
     socket.receive('row-order-updated', { ...order, pageId: OTHER_PAGE_ID })
     socket.receive('row-order-updated', order)
     expect(onRowOrder).toHaveBeenCalledExactlyOnceWith(order)
+    expect(onDatabaseUpdated).toHaveBeenCalledExactlyOnceWith({
+      pageId: PAGE_ID, originUserId: META.originUserId, updatedAt: order.databaseUpdatedAt,
+    })
     socket.receive('page-database-denied', { pageId: OTHER_PAGE_ID })
     expect(onAccessDenied).not.toHaveBeenCalled()
     socket.receive('page-database-denied', { pageId: PAGE_ID })

@@ -8,6 +8,7 @@ import type {
   ViewFiltersV2,
 } from './types'
 import { resolveColumnTypes } from './utils'
+import { formulaFilterType, formulaFilterValue } from './formulaFilter'
 
 export type {
   FilterCondition,
@@ -38,11 +39,14 @@ export type FilterValueInput =
   | 'text'
   | 'number'
   | 'select'
+  | 'relation'
   | 'date'
   | 'dateRange'
   | 'checkbox'
+  /** Condição sem valor (ex.: "Não vazio"). */
+  | 'none'
 
-export type FilterValueArity = 1 | 2 | 'many'
+export type FilterValueArity = 0 | 1 | 2 | 'many'
 
 export type FilterPredicate = (
   cellValue: unknown,
@@ -70,6 +74,7 @@ const FILTER_CONDITIONS = new Set<FilterCondition>([
   'greaterThan',
   'lessThan',
   'between',
+  'isNotEmpty',
 ])
 
 function isFilterCondition(value: unknown): value is FilterCondition {
@@ -363,6 +368,15 @@ const textContains: FilterConditionDefinition = {
     values.some((value) => normalizedText(cellValue).includes(normalizedText(value))),
 }
 
+const textNotEmpty: FilterConditionDefinition = {
+  id: 'isNotEmpty',
+  input: 'none',
+  arity: 0,
+  accepts: (values) => values.length === 0,
+  // Mesma regra do backend: só espaços conta como vazio.
+  predicate: (cellValue) => typeof cellValue === 'string' && cellValue.trim().length > 0,
+}
+
 const numericEquals: FilterConditionDefinition = {
   id: 'equals',
   input: 'number',
@@ -420,6 +434,17 @@ const selectEquals: FilterConditionDefinition = {
     typeof cellValue === 'string' && values.includes(cellValue),
 }
 
+const arrayContains: FilterConditionDefinition = {
+  ...selectEquals,
+  id: 'contains',
+  predicate: (cellValue, values) => Array.isArray(cellValue) && cellValue.some(id => values.includes(id)),
+}
+
+const numericFilters = {
+  defaultCondition: 'equals',
+  conditions: [numericEquals, numericGreaterThan, numericLessThan],
+} satisfies FilterTypeDefinition
+
 const checkboxEquals: FilterConditionDefinition = {
   id: 'equals',
   input: 'checkbox',
@@ -470,15 +495,16 @@ const dateBetween: FilterConditionDefinition = {
 export const mappedFilters = {
   text: {
     defaultCondition: 'contains',
-    conditions: [textEquals, textContains],
+    conditions: [textEquals, textContains, textNotEmpty],
   },
-  numeric: {
-    defaultCondition: 'equals',
-    conditions: [numericEquals, numericGreaterThan, numericLessThan],
-  },
+  numeric: numericFilters,
   select: {
     defaultCondition: 'equals',
     conditions: [selectEquals],
+  },
+  'multi-select': {
+    defaultCondition: 'contains',
+    conditions: [arrayContains],
   },
   date: {
     defaultCondition: 'equals',
@@ -494,11 +520,22 @@ export const mappedFilters = {
     defaultCondition: 'equals',
     conditions: [],
   },
-  // Relação e Resumo entram na projeção, mas ficam fora dos filtros no v1.
-  relation: { defaultCondition: 'equals', conditions: [] },
-  extract_as: { defaultCondition: 'equals', conditions: [] },
+  relation: { defaultCondition: 'contains', conditions: [{ ...arrayContains, input: 'relation' }] },
+  extract_as: numericFilters,
   formula: { defaultCondition: 'equals', conditions: [] },
 } satisfies Record<ColumnDataType, FilterTypeDefinition>
+
+export function filterColumnType(column: HeaderCol, type = column.type): ColumnDataType | undefined {
+  if (column.key === 'title') return 'text'
+  return type === 'formula' ? formulaFilterType(column.formula?.resultType) : type
+}
+
+function matchesCell(row: RowData, column: HeaderCol, definition: FilterConditionDefinition, values: readonly string[]): boolean {
+  const cell = row.cells[column.id]?.value
+  if (column.type !== 'formula') return definition.predicate(cell, values, column)
+  const value = formulaFilterValue(cell)
+  return value != null && definition.predicate(value, values, column)
+}
 
 export function getFilterCondition(
   type: ColumnDataType,
@@ -517,15 +554,15 @@ export function matchesViewFilter(
   type: ColumnDataType,
   filter: ViewFilterClause,
 ): boolean {
-  const definition = getFilterCondition(type, filter.condition)
+  const resolved = filterColumnType(column, type)
+  const definition = resolved && getFilterCondition(resolved, filter.condition)
   if (!definition || !definition.accepts(filter.values)) return true
-  return definition.predicate(row.cells[column.id]?.value, filter.values, column)
+  return matchesCell(row, column, definition, filter.values)
 }
 
 interface CompiledFilter {
   filter: ViewFilterClause
   column: HeaderCol
-  type: ColumnDataType
   definition: FilterConditionDefinition
 }
 
@@ -547,18 +584,19 @@ export function applyViewFilters(
 
   for (const filter of filters) {
     const column = byColumnId.get(filter.columnId)
-    const type = types[filter.columnId]
-    if (!column || !type) continue
+    if (!column) continue
+    const type = filterColumnType(column, types[filter.columnId])
+    if (!type) continue
 
     const definition = getFilterCondition(type, filter.condition)
     if (!definition || !definition.accepts(filter.values)) continue
-    compiled.push({ filter, column, type, definition })
+    compiled.push({ filter, column, definition })
   }
 
   if (compiled.length === 0) return rows
   return rows.filter((row) =>
     compiled.every(({ filter, column, definition }) =>
-      definition.predicate(row.cells[column.id]?.value, filter.values, column),
+      matchesCell(row, column, definition, filter.values),
     ),
   )
 }

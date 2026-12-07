@@ -12,7 +12,9 @@ import {
   type PageContentSlots,
 } from '@components/PageShellContent'
 import { PageShellHeader } from '@components/PageShellHeader'
+import { PageBreadcrumbs } from '@components/PageBreadcrumbs'
 import { PageFavoriteButton } from '@components/PageFavoriteButton'
+import { PageChatButton } from '@components/PageChatButton'
 import {
   PageSettingsContent,
   type PageSettingsFragment,
@@ -56,11 +58,23 @@ function urlWithoutHash(): string {
   return `${window.location.pathname}${window.location.search}`
 }
 
+/**
+ * Reflete a seção do modal na URL sem criar entrada no histórico: com
+ * `location.hash = ...` cada troca de aba empilhava um passo e o Voltar do
+ * navegador percorria #collaborators/#general antes de sair da página.
+ */
+function replaceHash(fragment: string): void {
+  if (window.location.hash === fragment) return
+  window.history.replaceState(window.history.state, '', `${urlWithoutHash()}${fragment}`)
+}
+
 export interface PageShellProps extends UsePageRealtimeOptions {
   /** Página aberta, já resolvida pela rota canônica `/page/:id`. */
   pageId: string
   /** Título transportado pela tela anterior; a API continua autoritativa. */
   initialTitle?: string | null
+  /** Antecessores da raiz até o pai imediato, resolvidos pela rota. */
+  ancestorIds?: readonly string[]
   /** Impede montar o renderer de conteúdo antes de seu snapshot estar pronto. */
   contentLoading?: boolean
   /** Tab de conteúdo controlada pelo host quando ele precisa desmontar dados. */
@@ -71,6 +85,8 @@ export interface PageShellProps extends UsePageRealtimeOptions {
   /** Decisão global de lock-in da coluna sintética `title`. */
   titleReadOnly?: boolean
   pdfAction?: { label: string; onSelect: () => void }
+  publicLinkAction?: { onSelect: () => void }
+  onOpenChat?: () => void
 }
 
 /**
@@ -88,16 +104,25 @@ export interface PageShellProps extends UsePageRealtimeOptions {
 export function PageShell({
   pageId,
   initialTitle,
+  ancestorIds,
   contentLoading,
   contentView: controlledContentView,
   onContentViewChange,
   content,
   titleReadOnly = false,
   pdfAction,
+  publicLinkAction,
+  onOpenChat,
   ...realtimeOptions
 }: PageShellProps) {
   const mentions = useOptionalMention()
-  const mentionInput = useMemo(() => mentions ? ({ options: mentions.options.filter((option) => option.id !== `pages:${pageId}:title`), resolve: mentions.resolve, token: mentionToken, label: i18n('mentions.label'), empty: i18n('mentions.empty') }) : undefined, [mentions?.options, mentions?.resolve, pageId])
+  const registerMentions = mentions?.register
+  const trackTitleMentions = useCallback((text: string) => { registerMentions?.(mentionIds(text)) }, [registerMentions])
+  const mentionInput = useMemo(() => mentions ? ({
+    options: mentions.options.filter(option => option.id !== `pages:${pageId}:title`),
+    resolve: mentions.resolve, token: mentionToken, track: trackTitleMentions,
+    label: i18n('mentions.label'), empty: i18n('mentions.empty'), unavailable: i18n('mentions.unavailable'),
+  }) : undefined, [mentions?.options, mentions?.resolve, pageId, trackTitleMentions])
   const auth = useAuth()
   const permission = usePageAccess(pageId)
   const mayManageMembers = can(permission.data, 'read', 'members') || ['add_members', 'promote_members', 'remove_members'].some((action) => can(permission.data, 'write', action))
@@ -226,7 +251,7 @@ export function PageShell({
   // Escopar o chrome pelo id impede um único frame com o título da página velha.
   const titleBelongsToPage = titlePageId === pageId
   const displayedTitle = titleBelongsToPage ? title : normalizePageTitle(initialTitle)
-  useEffect(() => { if (displayedTitle) mentions?.register(mentionIds(displayedTitle)) }, [displayedTitle, mentions?.register])
+  useEffect(() => { if (displayedTitle) trackTitleMentions(displayedTitle) }, [displayedTitle, trackTitleMentions])
   const displayedUpdatedAt = titleBelongsToPage ? updatedAt : null
   const displayedActivityKind = titleBelongsToPage ? activityKind : null
   const displayedFailed = titleBelongsToPage ? failed : false
@@ -275,7 +300,7 @@ export function PageShell({
   const openPageSettings = useCallback(
     (fragment: PageSettingsFragment) => {
       pageSettingsModalRef.current?.closeModal()
-      if (window.location.hash !== fragment) window.location.hash = fragment
+      replaceHash(fragment)
       setPageSettingsOpen(true)
       pageSettingsModalRef.current = openModal({
         size: 'xl',
@@ -289,12 +314,14 @@ export function PageShell({
         },
         content: <PageSettingsContent
           initialFragment={fragment}
-          onFragmentChange={(next) => {
-            if (window.location.hash !== next) window.location.hash = next
-          }}
+          onFragmentChange={replaceHash}
           pageId={pageId}
           pageTitle={displayedTitle}
           showCollaborators={mayManageMembers}
+          publicLinkAction={publicLinkAction && { onSelect: () => {
+            pageSettingsModalRef.current?.closeModal()
+            publicLinkAction.onSelect()
+          } }}
           pdfAction={pdfAction && { label: pdfAction.label, onSelect: () => {
             pageSettingsModalRef.current?.closeModal()
             pdfAction.onSelect()
@@ -303,7 +330,7 @@ export function PageShell({
         />,
       })
     },
-    [displayedTitle, openModal, pageId, mayManageMembers, pdfAction],
+    [displayedTitle, openModal, pageId, mayManageMembers, pdfAction, publicLinkAction],
   )
 
   // Deep-link real: carregar, navegar por back/forward ou escrever o hash
@@ -408,9 +435,15 @@ export function PageShell({
   }, [pageId, collaboratorsRevision])
 
   return (
-    <div className="mx-auto my-0 w-full max-w-6xl p-4">
+    <div data-page-shell className="mx-auto my-0 w-full max-w-6xl p-4">
       <PageShellHeader
-        actions={<PageFavoriteButton pageId={pageId} title={displayMentionText(displayedTitle ?? '', mentions?.resolve, i18n('mentions.unavailable'))} enabled={!pageLoading && !displayedFailed} />}
+        breadcrumbs={ancestorIds && ancestorIds.length > 0 && !displayedFailed ? (
+          <PageBreadcrumbs ancestorIds={ancestorIds} currentTitle={pageLoading ? displayedTitle ?? undefined : displayedTitle} />
+        ) : undefined}
+        actions={<>
+          {onOpenChat && !pageLoading && !displayedFailed && <PageChatButton pageId={pageId} onClick={onOpenChat} />}
+          <PageFavoriteButton pageId={pageId} title={displayMentionText(displayedTitle ?? '', mentions?.resolve, i18n('mentions.unavailable'))} enabled={!pageLoading && !displayedFailed} />
+        </>}
         mentions={mentionInput}
         title={displayedTitle}
         draftTitle={draftTitle}
@@ -434,7 +467,7 @@ export function PageShell({
         onCancelTitle={cancelTitleEdit}
         onContentViewChange={changeContentView}
         onOpenCollaborators={
-          mayManageMembers || pdfAction
+          mayManageMembers || pdfAction || publicLinkAction
             ? () => openPageSettings(mayManageMembers ? '#collaborators' : '#general')
             : undefined
         }

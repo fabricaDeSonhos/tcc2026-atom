@@ -6,6 +6,7 @@ import { FormProvider, useForm } from 'react-hook-form'
 import { Button } from 'cubs-components'
 
 import { IconPicker, type IconPickerLabels } from '@/components/IconPicker'
+import { OrganizationLogo } from '@/components/OrganizationLogo'
 import { Typography } from '@/components/Typography'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
@@ -28,6 +29,7 @@ export function WorkspaceSettingsHeader({ section }: { section: string }) {
   const workspace = useWorkspaceSettings()
   const { user } = useAuth()
   const { slug: lang } = useLanguage()
+  const organizationId = workspace.organizationId
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const editable = can(workspace, 'write', 'update')
@@ -81,7 +83,8 @@ export function WorkspaceSettingsHeader({ section }: { section: string }) {
         <div className="flex min-w-0 flex-1 items-center gap-5">
           <IconPicker name="icon" label={i18n('pages.workspaces.settings.icon')} labels={iconLabels()} rules={validators.required()} variant="icon" disabled={!editable || mutation.isPending} onValueChange={(value) => void save({ field: 'icon', value })} />
           <div className="min-w-0 flex-1">
-            <Typography variant="caption" as="p" className="mb-1 text-foreground/60">{workspace.isPersonal ? i18n('pages.workspaces.settings.personal') : workspace.organizationName || i18n('pages.workspaces.settings.organization-space')}</Typography>
+            <Typography variant="caption" as="p" className="mb-1 flex items-center gap-2 text-foreground/60">
+              {!workspace.isPersonal && <OrganizationLogo className="size-6" />}{workspace.isPersonal ? i18n('pages.workspaces.settings.personal') : workspace.organizationName || i18n('pages.workspaces.settings.organization-space')}</Typography>
             <Typography variant="h1" className="min-w-0">
               <input {...nameField} autoComplete="off"
                 aria-label={i18n('pages.workspaces.settings.name')} aria-invalid={Boolean(form.formState.errors.name)}
@@ -96,9 +99,14 @@ export function WorkspaceSettingsHeader({ section }: { section: string }) {
             {form.formState.errors.name && <p role="alert" className="mt-1 text-xs text-p-red">{form.formState.errors.name.message}</p>}
           </div>
         </div>
-        <Button type="button" variant="outlined" color="from-theme" onClick={() => navigate({ to: '/$lang/workspace/$workspaceId', params: { lang, workspaceId: workspace.id }, search: {} })}>
-          {i18n('pages.workspaces.settings.open')}<Icon icon="lucide:arrow-up-right" className="size-4" />
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {organizationId && <Button type="button" variant="outlined" color="from-theme" onClick={() => navigate({ to: '/$lang/organizations/$organizationId', params: { lang, organizationId } })}>
+            {i18n('pages.workspaces.settings.open-organization')}<Icon icon="lucide:arrow-up-right" className="size-4" aria-hidden="true" />
+          </Button>}
+          <Button type="button" variant="outlined" color="from-theme" onClick={() => navigate({ to: '/$lang/workspace/$workspaceId', params: { lang, workspaceId: workspace.id }, search: {} })}>
+            {i18n('pages.workspaces.settings.open')}<Icon icon="lucide:arrow-up-right" className="size-4" />
+          </Button>
+        </div>
       </div>
       {mutation.isError && <p role="alert" className="mt-3 text-sm text-p-red">{i18n('pages.workspaces.settings.save-error')}</p>}
       {mutation.isPending && <p role="status" className="mt-3 text-xs text-foreground/60">{i18n('pages.workspaces.settings.saving')}</p>}

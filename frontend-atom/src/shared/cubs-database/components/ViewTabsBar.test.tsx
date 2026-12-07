@@ -24,6 +24,7 @@ const viewTypeLabels = {
   graph: 'Grafos',
   form: 'Formulário',
   heatmap: 'Mapa de calor',
+  dashboard: 'Dashboard',
 }
 
 describe('ViewTabsBar — adicionar view', () => {

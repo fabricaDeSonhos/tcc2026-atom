@@ -54,7 +54,7 @@ function MenuRow({ node }: { node: MenuNode }) {
         side="right"
         align="start"
         sideOffset={2}
-        className="min-w-44"
+        className="min-w-[min(11rem,var(--radix-popover-content-available-width))]"
         trigger={
           <button type="button" role="menuitem" className={MENU_ROW_CLASSES}>
             {node.icon && <Icon icon={node.icon} fontSize={15} className="shrink-0" />}
@@ -115,7 +115,7 @@ function MenuRow({ node }: { node: MenuNode }) {
 
   return (
     <Fragment>
-      {node.separatorBefore ? <div role="separator" className="mx-1 my-1 border-t border-divider" /> : null}
+      {node.separatorBefore ? <div role="separator" className="mx-1 my-1 border-t border-foreground/45" /> : null}
       {row}
     </Fragment>
   )

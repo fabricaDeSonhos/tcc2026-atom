@@ -10,12 +10,12 @@ export type ButtonVariant = 'filled' | 'outlined' | 'text'
  * que não usa um hue e sim os tokens neutros do tema — `foreground` no texto
  * e `active` no fundo (escala histórica light/dark do Cub's).
  */
-export type ButtonColor = PaletteColor | 'from-theme'
+export type ButtonColor = PaletteColor | 'primary' | 'from-theme'
 
 export interface ButtonProps extends ComponentProps<'button'> {
   /** Estilo visual do botão. */
   variant?: ButtonVariant
-  /** Cor da paleta, ou `from-theme` (neutro, base light/dark). Padrão: purple. */
+  /** Cor da paleta, ou `from-theme` (neutro, base light/dark). Padrão: primary. */
   color?: ButtonColor
 }
 
@@ -34,14 +34,25 @@ const THEME_ENTRY: PaletteEntry = {
   shadow: 'shadow-xl shadow-divider/20',
 }
 
+const PRIMARY_ENTRY: PaletteEntry = {
+  bg: 'bg-primary',
+  bgHover: 'hover:bg-primary-hover',
+  bgSoft: 'hover:bg-primary/10',
+  text: 'text-primary-ink',
+  textOnFilled: 'text-on-primary',
+  border: 'border-primary-ring',
+  shadow: 'shadow-lg shadow-primary/25',
+}
+
 function resolveColor(color: ButtonColor): PaletteEntry {
+  if (color === 'primary') return PRIMARY_ENTRY
   return color === 'from-theme' ? THEME_ENTRY : PALETTE[color]
 }
 
 const BASE_CLASSES =
   'inline-flex items-center justify-center gap-1.5 rounded px-3 py-1.5 text-sm font-semibold cursor-pointer ' +
   'transition-[color,background-color,border-color,box-shadow,transform] active:translate-y-px ' +
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-p-purple-500/25 ' +
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring ' +
   'disabled:pointer-events-none disabled:opacity-50'
 
 function variantClasses(variant: ButtonVariant, c: PaletteEntry): string {
@@ -58,20 +69,18 @@ function variantClasses(variant: ButtonVariant, c: PaletteEntry): string {
 
 export function Button({
   variant = 'filled',
-  color = 'purple',
+  color = 'primary',
   type = 'button',
   className,
   ...props
 }: ButtonProps) {
   const classes = variantClasses(variant, resolveColor(color))
-  // O glow clássico pertence somente ao CTA roxo preenchido. Variantes text
-  // (fechar, triggers da topbar etc.) preservam apenas a própria palette.
-  const glow = variant === 'filled' && color === 'purple'
+  const glow = variant === 'filled' && (color === 'primary' ? 'glow-primary-hover' : color === 'purple' && 'glow-purple-hover')
 
   return (
     <button
       type={type}
-      className={cn(BASE_CLASSES, glow && 'glow-purple-hover', classes, className)}
+      className={cn(BASE_CLASSES, glow, classes, className)}
       {...props}
     />
   )
