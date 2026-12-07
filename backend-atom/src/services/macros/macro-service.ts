@@ -1,9 +1,15 @@
 import type { Schema } from '@/db/schemas/index';
 import { VALUE_CODECS } from '@/services/value-codec';
+import { formatDatePropertyMention } from '@/services/mentions/date-property';
+import { formatDatetimeMention } from '@/services/mentions/template';
 
 const MACRO = /@(page\.title|workspace\.name|columns\.[0-9A-Za-z_-]+|people\.[0-9A-Za-z_-]+\.(?:name|email))/g;
 const EXACT_MACRO = /^@(page\.title|workspace\.name|columns\.[0-9A-Za-z_-]+|people\.[0-9A-Za-z_-]+\.(?:name|email))$/;
-const DISPLAY_MENTION = /@\{[^}\r\n]+\}/g;
+const DISPLAY_MENTION = /@\{([^}\r\n]+)\}/g;
+
+function resolveDatetimeMentions(value: string): string {
+  return value.replace(DISPLAY_MENTION, (token, id: string) => formatDatetimeMention(id) ?? token);
+}
 
 export interface MacroResolutionContext {
   descriptors: readonly Schema.MacroDescriptor[];
@@ -58,6 +64,10 @@ export function parseColumnMacroValue(
       const options = Array.isArray(column.data?.options) ? column.data.options : [];
       return options.find((option) => option.id === value)?.value;
     }
+    case 'multi-select':
+      return Array.isArray(value)
+        ? (column.data?.options ?? []).filter((option) => value.includes(option.id)).map((option) => option.value).join(', ')
+        : undefined;
     case 'numeric':
       return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
     case 'checkbox':
@@ -123,7 +133,7 @@ export class MacroService {
         kind: 'column',
         valueType: valueType(column),
         columnId: column.id,
-        preview: preview(resolved),
+        preview: preview(column.type === 'date' ? formatDatePropertyMention(resolved) : resolved),
       });
     }
     return { descriptors, values };
@@ -135,7 +145,9 @@ export class MacroService {
       for (const match of text.matchAll(MACRO)) found.add(`@${match[1]}`);
       // A UI converte menções conhecidas para a chave canônica antes do save.
       // Uma menção visual que atravesse a fronteira é inválida, não texto livre.
-      for (const match of text.matchAll(DISPLAY_MENTION)) found.add(match[0]);
+      for (const match of text.matchAll(DISPLAY_MENTION)) {
+        if (formatDatetimeMention(match[1]!) === null) found.add(match[0]);
+      }
     });
     return [...found];
   }
@@ -163,10 +175,19 @@ export class MacroService {
     return match ? `@${match[1]}` : null;
   }
 
+  public resolveMessage(value: string, context: MacroResolutionContext): string {
+    const dates = new Set(context.descriptors.filter(({ valueType }) => valueType === 'date').map(({ key }) => key));
+    const message = value.replace(MACRO, (key) => {
+      const resolved = context.values.get(key);
+      return dates.has(key) ? formatDatePropertyMention(resolved) ?? '' : String(resolved ?? '');
+    });
+    return resolveDatetimeMentions(message);
+  }
+
   private resolveText(value: string, values: ReadonlyMap<string, unknown>): unknown {
     const exact = this.exactKey(value);
     if (exact) return values.get(exact) ?? '';
-    return value.replace(MACRO, (_full, key: string) => String(values.get(`@${key}`) ?? ''));
+    return resolveDatetimeMentions(value).replace(MACRO, (key) => String(values.get(key) ?? ''));
   }
 
   private visit(value: unknown, consumer: (text: string) => void): void {

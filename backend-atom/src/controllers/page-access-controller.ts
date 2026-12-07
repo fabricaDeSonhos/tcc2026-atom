@@ -42,20 +42,17 @@ export class PageAccessController {
     }
   }
 
-  /**
-   * Páginas que o usuário acessa como COLABORADOR (e não como dono) — a aba
-   * "Colaborando" do frontend. Traz o dono junto porque o card mostra de quem
-   * é a página; `password_hash` fica de fora por construção (SELECT explícito).
-   */
-  async listSharedPages(userId: string): Promise<SharedPage[] | null> {
+  async workspaceContext(userId: string, pageId: string): Promise<string | null> {
+    if (!ULID_RE.test(userId) || !ULID_RE.test(pageId)) return null;
+    return this.sharedPages.findReadableWorkspaceId(pageId, userId);
+  }
+
+  /** Compartilhamentos diretos legíveis, com filtro opcional pela workspace. */
+  async listSharedPages(userId: string, workspaceId?: string): Promise<SharedPage[] | null> {
     if (!ULID_RE.test(userId)) return [];
 
     try {
-      const rows = await this.sharedPages.listDirectSharesForUser(userId);
-      const visibility = await Promise.all(
-        rows.map((row) => this.canAccessPage(userId, row.id)),
-      );
-      return rows.filter((_, index) => visibility[index]);
+      return await this.sharedPages.listDirectSharesForUser(userId, workspaceId);
     } catch (error) {
       if (error instanceof Error) console.error(`[${error.cause}] ${error.message}`);
       return null;

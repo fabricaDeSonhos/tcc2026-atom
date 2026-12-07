@@ -1,17 +1,20 @@
-import {Table,Column,Default,Integer,Json,ForeignKey,Check,Index} from '@cubs/rqlite-client/schema';
+import {Table,Column,Default,Integer,Json,Check,Index} from '@cubs/rqlite-client/schema';
 import {BaseSchema} from './Base.schema.js';
 
-/** Outbox durável. Persistir a notificação não depende da disponibilidade SMTP. */
+/**
+ * Outbox durável. Persistir a notificação não depende da disponibilidade SMTP.
+ * A identidade é a mesma `dedupe_key` da notificação (ou do e-mail avulso de um
+ * Flow), então reenviar o mesmo fato não duplica a entrega.
+ */
 @Table('notification_deliveries')
 @Check("channel IN ('email')")
 @Check("status IN ('pending','processing','sent','failed')")
 @Check("attempts >= 0")
-@ForeignKey({"columns":["notification_id"],"table":"notifications","references":["id"]})
-@Index("idx_notification_deliveries_notification_channel", ["notification_id","channel"], {"unique":true})
+@Index("idx_notification_deliveries_dedupe_channel", ["dedupe_key","channel"], {"unique":true})
 @Index("idx_notification_deliveries_due", ["status","next_attempt_at"])
 export class NotificationDeliverySchema extends BaseSchema {
   @Column()
-  notification_id!: string;
+  dedupe_key!: string;
 
   @Column() @Default('email')
   channel!: string;

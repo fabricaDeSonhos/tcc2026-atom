@@ -68,12 +68,12 @@ describe("OrganizationRouter", () => {
   it("cria organização com a primeira workspace e vincula outras explicitamente", async () => {
     controller.create.mockResolvedValueOnce({ ok: true, data: { id: ORGANIZATION_ID } });
     const created = await request("/organizations", "POST", {
-      name: "IFC",
+      name: "Acme",
       key: "test-key",
     });
     expect(created.status).toBe(201);
     expect(controller.create).toHaveBeenCalledWith(USER_ID, {
-      name: "IFC",
+      name: "Acme",
       key: "test-key",
     });
 

@@ -13,7 +13,7 @@ export namespace Input {
   // --- Pages ---
   export type CreatePage = Partial<Pick<Schema.Page, "title" | "data">>;
   export type UpdatePage = CreatePage;
-  export type CreateChildPage = CreatePage & { values?: Record<string, unknown> };
+  export type CreateChildPage = CreatePage & { values?: Record<string, unknown>; templatePageId?: string };
   export type PageRootQuery = Partial<Pick<Schema.Page, "title">>;
 
   // --- Workspaces ---
@@ -36,8 +36,8 @@ export namespace Input {
   // --- Organizations ---
   export type CreateOrganization = { name?: string; workspaceId?: string };
 
-  // --- Users (criação é só via /auth/register; aqui é o update administrativo) ---
-  export type UpdateUser = Partial<Pick<Schema.User, "name" | "email">>;
+  // --- Users (criação é só via /auth/register; a atualização é do próprio perfil) ---
+  export type UpdateUser = { name: string };
 
   // --- Page Collaborators (page_collaborators) ---
   // POST /pages/:id/collaborators adiciona em lote: { userIds: [<ULID>, ...] }.

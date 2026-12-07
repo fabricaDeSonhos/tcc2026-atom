@@ -5,6 +5,7 @@ import type {
 } from "@/repositories/types/page-json.types";
 import type { JsonRecord } from "@/services/types/json.types";
 import type { PageViewSnapshot } from "@/services/pages/views/page-view-snapshot";
+import type { FormVisibilityRule } from '@/services/forms/form-visibility';
 
 export type PageViewKind =
   | "table"
@@ -14,7 +15,8 @@ export type PageViewKind =
   | "timeline"
   | "graph"
   | "form"
-  | "heatmap";
+  | "heatmap"
+  | "dashboard";
 
 export interface PageViewHeatmapConfig {
   version: 2;
@@ -24,11 +26,19 @@ export interface PageViewHeatmapConfig {
     | { mode: 'year' };
 }
 
+export type FormFieldPresentation =
+  | { control: 'radio' | 'checkboxes' }
+  | { control: 'textarea'; maxLength: number }
+  | { control: 'rating'; min: number; max: number; icon: string };
+
 export interface PageViewFormConfig {
   version: 1;
   flowColumnId: string;
   /** Campos ocultos somente do preenchimento; continuam na base e no review. */
   hiddenFieldIds?: string[];
+  requiredFieldIds?: string[];
+  fieldPresentation?: Record<string, FormFieldPresentation>;
+  visibilityRules?: FormVisibilityRule[];
   submitButton: {
     label: string;
     icon: string | null;

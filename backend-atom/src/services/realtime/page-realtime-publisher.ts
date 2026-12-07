@@ -3,7 +3,7 @@ import pageHierarchyStore from "@/repositories/page-hierarchy-repository";
 import pageRelationRepository from '@/repositories/page-relation-repository';
 import { readPageLatestUpdatedAt } from '@/repositories/page-activity';
 import { sanitizeViewSnapshot } from '@/services/pages/views/page-query-serialization';
-import type { ColumnPayload, RowPayload } from "@/services/realtime/contracts/realtime-contract-v1";
+import type { ColumnPayload, RowOrderUpdatedPayload, RowPayload } from "@/services/realtime/contracts/realtime-contract-v1";
 import {
   pageEditChannel,
 } from "@/services/realtime/page-edit-channel";
@@ -175,15 +175,37 @@ export class PageRealtimePublisher {
     }
   }
 
-  async rowOrderUpdated(pageId: string, viewId: string, rowId: string, orderRevision: number, originUserId: string): Promise<void> {
-    const payload = this.factory.create({ pageId, viewId, rowId, orderRevision }, this.metadata({ originUserId }));
+  async rowOrderUpdated(input: Omit<RowOrderUpdatedPayload, 'updatedAt' | 'databaseUpdatedAt'>): Promise<void> {
+    const { pageId, viewId, rowId, orderRevision, selectChange, originUserId } = input;
+    const metadata = this.metadata(input);
+    const databaseUpdatedAt = selectChange ? await this.readDatabaseUpdatedAt(pageId) : null;
+    const payload = this.factory.create({
+      pageId, viewId, rowId, orderRevision,
+      ...(selectChange && { selectChange }),
+      ...(databaseUpdatedAt && { databaseUpdatedAt }),
+    }, metadata);
     this.safeEmit('row-order-updated', pageId, () => this.emitter.emitRowOrderUpdated?.(payload));
+    if (selectChange) await this.invalidateFormulaDatabases(pageId, originUserId, pageId);
   }
 
   async rowDeleted(input: RowChangedInput): Promise<void> {
     await this.emitRowChange("row-deleted", input, (payload) => this.emitter.emitRowDeleted(payload));
     await this.invalidateDependentPages(input.rowId, input.originUserId);
     await this.invalidateFormulaDatabases(input.pageId, input.originUserId);
+  }
+
+  async rowsTrashed(pageId: string, rowIds: readonly string[], originUserId: string): Promise<void> {
+    if (!rowIds.length) return;
+    await this.projectionInvalidated(pageId, originUserId);
+    await this.emitDatabaseUpdated(pageId, originUserId);
+    await this.invalidateFormulaDatabases(pageId, originUserId, pageId);
+    try {
+      const dependents = await pageRelationRepository.invalidateDatabasesReferencingPages(rowIds);
+      await Promise.all(dependents.filter((entry) => entry.pageId !== pageId)
+        .map((entry) => this.projectionInvalidated(entry.pageId, originUserId)));
+    } catch (error) {
+      this.log('[cubs:realtime] Falha ao invalidar relações após exclusão em lote', error);
+    }
   }
 
   async columnCreated(input: ColumnCreatedInput): Promise<void> {
@@ -275,14 +297,19 @@ export class PageRealtimePublisher {
   }
 
   private async emitDatabaseUpdated(pageId: string, originUserId: string): Promise<void> {
+    const updatedAt = await this.readDatabaseUpdatedAt(pageId);
+    if (!updatedAt) return;
+    this.safeEmit("database-updated", pageId, () =>
+      this.emitter.emitDatabaseUpdated({ pageId, updatedAt, originUserId }),
+    );
+  }
+
+  private async readDatabaseUpdatedAt(pageId: string): Promise<string | null> {
     try {
-      const updatedAt = await this.activity.getUpdatedAt(pageId);
-      if (!updatedAt) return;
-      this.safeEmit("database-updated", pageId, () =>
-        this.emitter.emitDatabaseUpdated({ pageId, updatedAt, originUserId }),
-      );
+      return await this.activity.getUpdatedAt(pageId);
     } catch (error) {
       this.log(`[cubs:realtime] Falha ao ler a ultima edicao da pagina ${pageId}`, error);
+      return null;
     }
   }
 

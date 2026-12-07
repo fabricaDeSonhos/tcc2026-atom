@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import pageController, { PageController } from "@/controllers/page-controller";
 import pageAccessController, { PageAccessController } from "@/controllers/page-access-controller";
+import pageSearchController from '@/controllers/page-search-controller';
 import pageHierarchyController, {
   PageHierarchyController,
 } from "@/controllers/page-hierarchy-controller";
@@ -36,6 +37,30 @@ export class PageResourceRouter extends BaseRouter<Schema.Page> {
 
   protected override staticRoutes(): void {
     this.router.get("/shared", middleware.handle, this.listShared.bind(this));
+    this.router.get('/search', middleware.handle, this.search.bind(this));
+  }
+
+  /**
+   * @openapi
+   * /api/v1/pages/search:
+   *   get:
+   *     summary: Busca páginas, registros e views que o usuário pode ler no escopo indicado
+   *     tags: [Pages]
+   *     parameters:
+   *       - { in: query, name: q, schema: { type: string, maxLength: 120 } }
+   *       - { in: query, name: scope, required: true, schema: { type: string, enum: [workspace, page] } }
+   *       - { in: query, name: scopeId, required: true, schema: { type: string } }
+   *       - { in: query, name: currentPageId, schema: { type: string } }
+   *       - { in: query, name: kind, schema: { type: string, enum: [page, record, view] } }
+   *     responses:
+   *       200: { description: Resultados autorizados e indicação de correspondências adicionais }
+   *       400: { description: Parâmetros de busca inválidos }
+   */
+  private async search(request: Request, response: Response): Promise<Response> {
+    response.set('Cache-Control', 'private, no-store');
+    const result = await pageSearchController.search(authenticatedUserId(request), request.query);
+    return result.ok ? response.status(StatusCode.OK).json(result.data)
+      : response.status(result.status).json({ message: result.message });
   }
 
   protected override async all(request: Request, response: Response): Promise<Response> {
@@ -123,6 +148,8 @@ export class PageResourceRouter extends BaseRouter<Schema.Page> {
 
   private async listShared(request: Request, response: Response): Promise<Response> {
     const pages = await this.access.listSharedPages(authenticatedUserId(request));
-    return response.status(StatusCode.OK).json(pages ?? []);
+    return pages
+      ? response.status(StatusCode.OK).json(pages)
+      : response.status(StatusCode.INTERNAL_SERVER_ERROR).json({ message: "Erro no servidor" });
   }
 }

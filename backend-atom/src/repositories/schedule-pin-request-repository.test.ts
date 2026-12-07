@@ -5,7 +5,7 @@ const doubles = vi.hoisted(() => ({
   sqlRaw: vi.fn(),
 }));
 
-vi.mock('@/db/client-db', () => ({ rqlite: doubles.rqlite }));
+vi.mock('@/db/client-db', () => ({ rqlite: doubles.rqlite, sqlTimestamp: (value: string) => new Date(value).toISOString().replace('T', ' ').slice(0, 19) }));
 vi.mock('@models/index', () => ({ default: { sqlRaw: doubles.sqlRaw } }));
 
 import { SchedulePinRequestStore } from './schedule-pin-request-repository.js';
@@ -51,15 +51,15 @@ describe('SchedulePinRequestStore', () => {
     const created = await store.create({
       requestId: REQUEST_ID,
       notificationId: '01ARZ3NDEKTSV4RRFFQ69G5FB1' as NonEmptyString,
-      deliveryId: '01ARZ3NDEKTSV4RRFFQ69G5FB2' as NonEmptyString,
       workspaceId: WORKSPACE_ID,
       pageId: PAGE_ID,
       requestedByUserId: REQUESTER_ID,
       recipientUserId: RECIPIENT_ID,
       dateColumnId: DATE_COLUMN_ID,
       colorColumnId: null,
-      notificationData: { status: 'pending' },
+      notificationData: { status: 'pending', pageId: PAGE_ID, pageTitle: 'Evento', requesterName: 'Pessoa' },
       email: {
+        deliveryId: '01ARZ3NDEKTSV4RRFFQ69G5FB2' as NonEmptyString,
         to: { name: 'Destinatário', email: 'recipient@example.test' },
         subject: 'Fixar',
         content: { html: '<p>Fixar</p>', text: 'Fixar' },
@@ -71,7 +71,7 @@ describe('SchedulePinRequestStore', () => {
     expect(endpoint).toBe('execute');
     expect(options).toEqual({ transaction: true });
     expect(statements[0][0]).toContain('JOIN page_columns_values date_value');
-    expect(statements[1][0]).toContain("'schedule_pin_request'");
+    expect(statements[1]).toContain("schedule_pin_request");
     expect(statements[2][0]).toContain("'email', 'pending'");
   });
 
@@ -91,7 +91,7 @@ describe('SchedulePinRequestStore', () => {
       WORKSPACE_ID,
       RECIPIENT_ID,
     ]));
-    expect(statements[2][0]).toContain("json_set(data, '$.status', ?)");
+    expect(statements[2][0]).toContain("json_set(payload, '$.status', ?)");
   });
 
   it('revalida acesso, estrutura e valor de data antes de aceitar e fixar', async () => {

@@ -248,7 +248,7 @@ describe("ScheduleController", () => {
         requesterName: "Pessoa solicitante",
       },
     });
-    expect(capturedRequests[0]?.email.to.email).toBe("recipient@example.test");
+    expect(capturedRequests[0]?.email?.to.email).toBe("recipient@example.test");
   });
 
   it("não cria solicitação para usuário sem acesso atual à página", async () => {

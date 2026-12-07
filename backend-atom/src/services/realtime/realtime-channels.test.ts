@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { PageEditChannel } from "@/services/realtime/page-edit-channel";
+import { PageDocumentChannel } from "@/services/realtime/page-document-channel";
 import { PageInteractionChannel } from "@/services/realtime/page-interaction-channel";
 import { PageRoomChannel } from "@/services/realtime/page-room-channel";
 import { RealtimeChannelRegistry } from "@/services/realtime/realtime-channel-registry";
 import type { CubsSocket, CubsSocketServer } from "@/services/realtime/types/socket.types";
 import { SystemChannel } from "@/services/realtime/system-channel";
+import { ChatChannel } from "@/services/realtime/chat-channel";
 
 type Handler = (payload?: unknown) => unknown;
 
@@ -18,6 +20,7 @@ const STRANGER_ID = "01KXDN4AZDDTZV48VQ9VQ0W3CT";
 const UPDATED_AT = "2026-08-15T20:00:00.000Z";
 
 class FakeIo {
+  on(): void {}
   readonly socketsById = new Map<string, FakeSocket>();
   readonly sockets = { adapter: { rooms: new Map<string, Set<string>>() } };
   readonly engine: { readonly clientsCount: number };
@@ -142,7 +145,7 @@ function setup() {
   const pageInteraction = new PageInteractionChannel(async()=>true);
   const pageEdit = new PageEditChannel((io,event,payload) => (io.to("page-database:"+payload.pageId) as unknown as {emit:(event:string,payload:unknown)=>void}).emit(event,payload));
   const system = new SystemChannel(() => new Date(UPDATED_AT));
-  const registry = new RealtimeChannelRegistry([system, pageRoom, pageInteraction, pageEdit]);
+  const registry = new RealtimeChannelRegistry([system, new ChatChannel(), pageRoom, pageInteraction, pageEdit, new PageDocumentChannel()]);
   registry.attach(io as unknown as CubsSocketServer);
 
   const owner = new FakeSocket("socket-owner", OWNER_ID, io);

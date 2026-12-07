@@ -181,9 +181,11 @@ async function send() {
   if (manifest.email?.status === 'sent') { console.log(JSON.stringify({ alreadySent: manifest.email })); return; }
   if (!manifest.email) {
     const result = await api<{ executionId: string }>(`/pages/${page('delivery-portal')}/column/${column('mail')}/flow/execute`, 'POST', {});
-    const notification = await models.notifications.find({ resource_id: result.executionId });
-    assert(notification, 'Notificação do Flow não encontrada');
-    const delivery = await models.notificationDeliveries.find({ notification_id: notification.id }); assert(delivery, 'Entrega não encontrada');
+    const [delivery] = await models.sqlRaw<{ id: string; status: string }>({
+      text: "SELECT id, status FROM notification_deliveries WHERE substr(dedupe_key, 1, length(?)) = ? LIMIT 1",
+      values: ['flow-email:' + result.executionId + ':', 'flow-email:' + result.executionId + ':'],
+    }, 'query');
+    assert(delivery, 'Entrega não encontrada');
     manifest.email = { executionId: result.executionId, deliveryId: delivery.id, status: delivery.status, messageId: null }; await save();
   }
   const deliveryId = manifest.email.deliveryId;

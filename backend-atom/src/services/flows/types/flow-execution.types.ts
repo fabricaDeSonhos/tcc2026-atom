@@ -1,6 +1,7 @@
 import type { Schema } from '@/db/schemas/index';
 import type {
   FlowEmailWrite,
+  FlowAlertWrite,
   FlowExecutionSource,
   FlowValueWrite,
 } from '@/repositories/types/flow-repository.types';
@@ -23,18 +24,21 @@ export interface FlowExecutionPlan extends FlowExecutionOutcome {
   flowColumnData: string;
   values: FlowValueWrite[];
   emails: FlowEmailWrite[];
+  alerts: FlowAlertWrite[];
 }
 
 export interface FlowExecutionPolicy {
   /** Formulários públicos não podem transformar respostas em destinatários. */
   allowRespondentControlledEmailRecipients: boolean;
+  newResponsePage?: boolean;
 }
 
 export type FlowExecutableAction =
   | Schema.FlowEmailNode
   | Schema.FlowSetValueNode
   | Schema.FlowEmailStepV2
-  | Schema.FlowSetValueStepV2;
+  | Schema.FlowSetValueStepV2
+  | Schema.FlowAlertStepV2;
 
 export type FlowValueWriteWithValue = FlowValueWrite & { value: unknown };
 
@@ -47,6 +51,9 @@ export interface FlowExecutionRuntime {
   executedNodeIds: string[];
   valueWrites: Map<string, FlowValueWriteWithValue>;
   emails: FlowEmailWrite[];
+  alerts: FlowAlertWrite[];
+  alertRecipientsSkipped: number;
+  eligibleAlertRecipients(ids: NonEmptyString[]): Promise<NonEmptyString[]>;
   rawValues: Map<string, unknown>;
   callback: string | null;
 }

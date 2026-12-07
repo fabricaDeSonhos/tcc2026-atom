@@ -2,7 +2,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 
 const runtimeSecret = randomBytes(32);
 export class PageViewQueryError extends Error {
-  constructor(public readonly status: 400 | 404 | 409, message: string, public readonly code?: string) { super(message); }
+  constructor(public readonly status: 400 | 403 | 404 | 409, message: string, public readonly code?: string) { super(message); }
 }
 export interface QueryCursorContext { queryKey: string; userId: string; orderRevision: number; scopeKey: string }
 export interface QueryCursorPosition { rank: string; id: string }

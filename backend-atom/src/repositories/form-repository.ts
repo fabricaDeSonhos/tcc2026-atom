@@ -143,12 +143,25 @@ export class FormStore {
     const publicationGuardValues = input.expectedSubmitTokenHash
       ? [input.expectedSubmitTokenHash]
       : [];
-    const statements: RqliteStatement[] = [[
+    const document = input.documentGuard;
+    const documentGuard = document ? `AND EXISTS (
+      SELECT 1 FROM page_publications share
+      JOIN pages source ON source.id = share.page_id
+      WHERE share.id = ? AND share.page_id = page_form_publications.page_id
+        AND share.version = ? AND share.token_hash = ? AND share.revoked_at IS NULL
+        AND source.owner_id = ? AND source.deleted_at IS NULL
+        AND json_valid(share.snapshot)
+        AND json_type(share.snapshot, '$.forms."' || page_form_publications.view_id || '"') IS NOT NULL
+        AND json_extract(source.data, '$."' || page_form_publications.view_id || '".view') = 'form'
+        AND json_extract(source.data, '$."' || page_form_publications.view_id || '".form.flowColumnId') = ?
+    )` : '';
+    const statements: SqlBatchStatement[] = [[
       `INSERT INTO pages (id, title, data, owner_id)
-       SELECT ?, ?, '{}', created_by_user_id FROM page_form_publications
-       WHERE id = ? AND page_id = ? ${publicationGuard}`,
-      input.rowId, input.title, input.publication.id, input.publication.page_id,
+       SELECT ?, ?, '{}', ${document ? '?' : 'created_by_user_id'} FROM page_form_publications
+       WHERE id = ? AND page_id = ? ${publicationGuard} ${documentGuard}`,
+      input.rowId, input.title, ...(document ? [document.ownerId] : []), input.publication.id, input.publication.page_id,
       ...publicationGuardValues,
+      ...(document ? [document.id, document.version, document.tokenHash, document.ownerId, input.flow.source.flowColumn.id] : []),
     ]];
     statements.push(SystemRoleFactory.defaultStatement('page', input.rowId));
     statements.push(pageChildEdgeStatement(input.publication.page_id, input.rowId));
@@ -158,7 +171,8 @@ export class FormStore {
       const column = input.flow.source.columns.find((candidate) => candidate.id === value.columnId);
       if (column?.type === 'relation') {
         const planned = await this.relations.prepareCreate(column, input.rowId,
-          VALUE_CODECS.relation.decode(value.data) as string[], input.flow.actorUserId ?? input.publication.created_by_user_id);
+          VALUE_CODECS.relation.decode(value.data) as string[], input.flow.actorUserId
+            ?? (document?.ownerId as NonEmptyString | undefined) ?? input.publication.created_by_user_id);
         planned.forEach((statement) => relationStatements.add(statement));
         statements.push(...planned);
         continue;

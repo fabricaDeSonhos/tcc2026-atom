@@ -8,7 +8,8 @@ import { pageChildEdgeStatement } from "@/repositories/page-child-creation";
 import {appendCreatedRowOrderStatements, checkedOrderWrite, withPageRowOrderLock} from '@/repositories/page-view-row-order';
 import {initializePageViewSnapshot} from '@/repositories/page-view-initial-snapshot';
 import {rqlite} from '@/db/client-db';
-import {assertChildInput, childAssertion, prepareChildValues} from '@/repositories/page-child-values';
+import {assertChildInput, childAssertion, PageChildInputError, prepareChildValues} from '@/repositories/page-child-values';
+import {canReadPageTemplate, pageTemplateReadGuard} from '@/repositories/page-creation-template';
 import type {
   PageBreadcrumbRow,
   PageChildCreationData,
@@ -30,19 +31,29 @@ export class PageHierarchyStore {
     const parent = await this.pages.find({ id: parentId } as LookupValues<Schema.Page>);
     if (!parent) return null;
 
+    const templateId = input.templatePageId;
+    const unavailableTemplate = () => new PageChildInputError('O modelo padrão está indisponível nesta base.', 404);
+    if (templateId && !await canReadPageTemplate(parentId, templateId, ownerId)) throw unavailableTemplate();
+
     const childId = ulid();
     return withPageRowOrderLock(parentId, async () => {
       const positions = await appendCreatedRowOrderStatements(parentId, childId);
-      if (input.values !== undefined) {
-        const values = await prepareChildValues(parentId, childId, ownerId, input.values, input.title != null);
-        const statements: RqliteStatement[] = [
+      if (input.values !== undefined || templateId) {
+        const values = await prepareChildValues(parentId, childId, ownerId, input.values ?? {}, input.title != null);
+        const templateGuard = templateId ? pageTemplateReadGuard(parentId, templateId, ownerId) : undefined;
+        const statements: SqlBatchStatement[] = [
+          ...(templateGuard ? [childAssertion(templateGuard.text, templateGuard.values)] : []),
           ['INSERT INTO pages(id,title,owner_id,data) VALUES(?,?,?,?)', childId, input.title ?? null, ownerId, JSON.stringify(initializePageViewSnapshot(input.data ?? {}))],
           SystemRoleFactory.defaultStatement('page', childId),
           pageChildEdgeStatement(parentId, childId),
           childAssertion('EXISTS(SELECT 1 FROM page_edges WHERE parent_id=? AND child_id=?)', [parentId, childId]),
           ...positions.flatMap(checkedOrderWrite), ...values, pageActivityTouchStatement(parentId),
         ];
-        const result = await rqlite<Omit<Schema.Page, 'data'> & {data: string}>([...statements, ['SELECT * FROM pages WHERE id=?', childId]], 'request', {transaction: true});
+        const result = await rqlite<Omit<Schema.Page, 'data'> & {data: string}>([...statements, ['SELECT * FROM pages WHERE id=?', childId]], 'request', {transaction: true})
+          .catch(async error => {
+            if (templateId && !await canReadPageTemplate(parentId, templateId, ownerId)) throw unavailableTemplate();
+            throw error;
+          });
         const rows = result[statements.length];
         const row = Array.isArray(rows) ? rows[0] : undefined;
         if (!row) throw new Error('Falha ao criar página');

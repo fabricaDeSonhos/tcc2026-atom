@@ -6,7 +6,7 @@ const doubles = vi.hoisted(() => ({
   sqlRaw: vi.fn(),
 }));
 
-vi.mock('@/db/client-db', () => ({ rqlite: doubles.rqlite }));
+vi.mock('@/db/client-db', () => ({ rqlite: doubles.rqlite, sqlTimestamp: (value: string) => new Date(value).toISOString().replace('T', ' ').slice(0, 19) }));
 vi.mock('@models/index', () => ({ default: { sqlRaw: doubles.sqlRaw } }));
 
 import { NotificationStore } from './notification-repository.js';
@@ -42,10 +42,13 @@ describe('NotificationStore', () => {
       workspace_id TEXT NOT NULL,
       recipient_user_id TEXT NOT NULL,
       actor_user_id TEXT,
+      category TEXT NOT NULL,
+      source TEXT NOT NULL,
+      payload_version INTEGER NOT NULL DEFAULT 1,
       type TEXT NOT NULL,
       resource_type TEXT NOT NULL,
       resource_id TEXT NOT NULL,
-      data TEXT NOT NULL,
+      payload JSONB NOT NULL,
       dedupe_key TEXT NOT NULL UNIQUE,
       read_at TEXT,
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -53,7 +56,7 @@ describe('NotificationStore', () => {
     );
     CREATE TABLE notification_deliveries (
       id TEXT PRIMARY KEY,
-      notification_id TEXT NOT NULL,
+      dedupe_key TEXT NOT NULL,
       channel TEXT NOT NULL,
       status TEXT NOT NULL,
       attempts INTEGER NOT NULL DEFAULT 0,
@@ -63,10 +66,22 @@ describe('NotificationStore', () => {
       sent_at TEXT,
       provider_message_id TEXT,
       last_error TEXT,
-      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      UNIQUE(notification_id, channel)
-    );`);
+      created_at TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(dedupe_key, channel)
+    );
+    -- Tabelas lidas pelo guard de notificações de chat (só a estrutura importa aqui).
+    CREATE TABLE chat_conversations (id TEXT PRIMARY KEY, kind TEXT, workspace_id TEXT, page_id TEXT, direct_user_a_id TEXT, direct_user_b_id TEXT);
+    CREATE TABLE pages (id TEXT PRIMARY KEY, owner_id TEXT, deleted_at TEXT);
+    CREATE TABLE page_edges (parent_id TEXT, child_id TEXT);
+    CREATE TABLE page_roles (id TEXT PRIMARY KEY, page_id TEXT, roles TEXT, deleted_at TEXT);
+    CREATE TABLE page_collaborators (page_id TEXT, user_id TEXT, page_member_role_id TEXT, deleted_at TEXT);
+    CREATE TABLE workspaces (id TEXT PRIMARY KEY, created_by_user_id TEXT, organization_id TEXT);
+    CREATE TABLE workspace_roles (id TEXT PRIMARY KEY, workspace_id TEXT, roles TEXT, deleted_at TEXT);
+    CREATE TABLE workspace_members (workspace_id TEXT, user_id TEXT, page_root_id TEXT, workspace_member_role_id TEXT, deleted_at TEXT);
+    CREATE TABLE organizations (id TEXT PRIMARY KEY, owner_id TEXT);
+    CREATE TABLE organization_roles (id TEXT PRIMARY KEY, organization_id TEXT, roles TEXT, deleted_at TEXT);
+    CREATE TABLE organization_members (organization_id TEXT, user_id TEXT, organization_member_role_id TEXT, deleted_at TEXT);`);
     sqlite.prepare('INSERT INTO users (id, name, email) VALUES (?, ?, ?), (?, ?, ?)').run(
       USER_ID,
       'Pessoa',
@@ -108,10 +123,12 @@ describe('NotificationStore', () => {
       workspaceId: WORKSPACE_ID,
       recipientUserId: USER_ID,
       actorUserId: null,
+      category: 'inbox' as const,
+      source: 'schedule' as const,
       type: 'schedule_event_reminder' as const,
       resourceType: 'page' as const,
       resourceId: '01ARZ3NDEKTSV4RRFFQ69G5FB0' as NonEmptyString,
-      data: { pageTitle: 'Reunião' },
+      payload: { pageId: '01ARZ3NDEKTSV4RRFFQ69G5FB0', pageTitle: 'Reunião', start: '2026-09-30', allDay: true },
       dedupeKey: 'schedule-reminder:pin:start',
       email: {
         to: { name: 'Pessoa', email: 'person@example.test' },
@@ -129,8 +146,8 @@ describe('NotificationStore', () => {
 
     expect(sqlite.prepare('SELECT COUNT(*) AS count FROM notifications').get()?.count).toBe(1);
     expect(sqlite.prepare('SELECT COUNT(*) AS count FROM notification_deliveries').get()?.count).toBe(1);
-    expect(sqlite.prepare('SELECT notification_id FROM notification_deliveries').get()?.notification_id)
-      .toBe(NOTIFICATION_ID);
+    expect(sqlite.prepare('SELECT dedupe_key FROM notification_deliveries').get()?.dedupe_key)
+      .toBe(input.dedupeKey);
   });
 
   it('só marca como lida a notificação do usuário e workspace informados', async () => {
@@ -140,10 +157,12 @@ describe('NotificationStore', () => {
       workspaceId: WORKSPACE_ID,
       recipientUserId: USER_ID,
       actorUserId: null,
+      category: 'inbox',
+      source: 'schedule',
       type: 'schedule_event_reminder',
       resourceType: 'page',
       resourceId: '01ARZ3NDEKTSV4RRFFQ69G5FB0' as NonEmptyString,
-      data: {},
+      payload: { pageId: '01ARZ3NDEKTSV4RRFFQ69G5FB0', pageTitle: 'Reunião', start: '2026-09-30', allDay: true },
       dedupeKey: 'scope-test',
       email: {
         to: { name: 'Pessoa', email: 'person@example.test' },
@@ -160,20 +179,45 @@ describe('NotificationStore', () => {
       .not.toBeNull();
   });
 
+  it('pagina por categoria sem misturar destinatários e conta os não lidos além da primeira página', async () => {
+    const pageId = '01ARZ3NDEKTSV4RRFFQ69G5FB0';
+    const payload = JSON.stringify({ pageId, pageTitle: 'Reunião', start: '2026-09-30', allDay: true });
+    const insert = sqlite.prepare(`
+      INSERT INTO notifications (
+        id, workspace_id, recipient_user_id, category, source, type, resource_type, resource_id, payload, dedupe_key
+      ) VALUES (?, ?, ?, 'inbox', 'schedule', 'schedule_event_reminder', 'page', ?, ?, ?)
+    `);
+    for (let i = 1; i <= 33; i += 1) {
+      insert.run('inbox-' + String(i).padStart(2, '0'), WORKSPACE_ID, USER_ID, pageId, payload, 'inbox-' + i);
+    }
+    sqlite.prepare(`
+      INSERT INTO notifications (
+        id, workspace_id, recipient_user_id, category, source, type, resource_type, resource_id, payload, dedupe_key
+      ) VALUES
+        ('other-recipient', ?, ?, 'inbox', 'schedule', 'schedule_event_reminder', 'page', ?, ?, 'other-recipient'),
+        ('other-workspace', ?, ?, 'inbox', 'schedule', 'schedule_event_reminder', 'page', ?, ?, 'other-workspace'),
+        ('alert', ?, ?, 'alerts', 'flow', 'flow_alert', 'flow_execution', ?, '{}', 'alert')
+    `).run(WORKSPACE_ID, OTHER_USER_ID, pageId, payload, OTHER_USER_ID, USER_ID, pageId, payload,
+      WORKSPACE_ID, USER_ID, pageId);
+
+    const first = await store.list(WORKSPACE_ID, USER_ID, 'inbox');
+    expect(first.map((item) => item.id)).toEqual(Array.from({ length: 31 }, (_, i) =>
+      'inbox-' + String(33 - i).padStart(2, '0')));
+    const cursor = first[29]!;
+    const second = await store.list(WORKSPACE_ID, USER_ID, 'inbox', { createdAt: cursor.created_at.replace(' ', 'T') + '.000Z', id: cursor.id });
+    expect(second.map((item) => item.id)).toEqual(['inbox-03', 'inbox-02', 'inbox-01']);
+    expect(await store.counts(WORKSPACE_ID, USER_ID)).toEqual({ inbox: 33, alerts: 1 });
+    expect(await store.markRead(WORKSPACE_ID, USER_ID, cursor.id)).toBe(true);
+    expect(await store.markRead(WORKSPACE_ID, USER_ID, cursor.id)).toBe(true);
+    expect(await store.counts(WORKSPACE_ID, USER_ID)).toEqual({ inbox: 32, alerts: 1 });
+  });
+
   it('recupera lock expirado da outbox e conclui somente a entrega reclamada', async () => {
-    sqlite.prepare(`INSERT INTO notifications (
-      id, workspace_id, recipient_user_id, type, resource_type, resource_id, data, dedupe_key
-    ) VALUES (?, ?, ?, 'schedule_event_reminder', 'page', ?, '{}', 'stale')`).run(
-      NOTIFICATION_ID,
-      WORKSPACE_ID,
-      USER_ID,
-      '01ARZ3NDEKTSV4RRFFQ69G5FB0',
-    );
     sqlite.prepare(`INSERT INTO notification_deliveries (
-      id, notification_id, channel, status, attempts, payload, locked_at
+      id, dedupe_key, channel, status, attempts, payload, locked_at
     ) VALUES (?, ?, 'email', 'processing', 1, '{}', '2026-09-30T09:00:00.000Z')`).run(
       DELIVERY_ID,
-      NOTIFICATION_ID,
+      'stale',
     );
 
     const due = await store.listDueDeliveries(

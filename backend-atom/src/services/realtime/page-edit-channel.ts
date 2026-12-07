@@ -47,7 +47,7 @@ export class PageEditChannel implements RealtimeChannel {
   attach(io: CubsSocketServer): void {
     this.io = io;
     if (clusterRedis()) {
-      io.on('campus-page-event', (event, payload) => {
+      io.on('cluster-page-event', (event, payload) => {
         // Each receiving API checks its own sockets against current database
         // permissions. A room broadcast would bypass these per-user checks.
         if (this.serverEvents.includes(event)) this.deliver(io, event, payload);
@@ -113,7 +113,7 @@ export class PageEditChannel implements RealtimeChannel {
       throw new Error("PageEditChannel não foi anexado ao SocketServer");
     }
     this.deliver(this.io, event, payload);
-    if (clusterRedis()) this.io.serverSideEmit('campus-page-event', event, payload);
+    if (clusterRedis()) this.io.serverSideEmit('cluster-page-event', event, payload);
   }
 }
 

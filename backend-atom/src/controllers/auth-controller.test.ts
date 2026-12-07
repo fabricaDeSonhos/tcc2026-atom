@@ -40,8 +40,8 @@ import authController from "./auth-controller.js";
 
 const user = {
   id: "01KXDN4AXN6QJBTZTCWP1JWVW4",
-  name: "Helder da Silva",
-  email: "helder@ifc.estudantes.edu.br",
+  name: "Alex da Silva",
+  email: "alex@acme.example",
   password_hash: "bcrypt-hash",
   email_verified_at: "2026-09-12T12:00:00.000Z",
   token_version: 0,
@@ -50,7 +50,7 @@ const user = {
 };
 const verificationStarted = {
   ok: true as const,
-  email: "helder@ifc.estudantes.edu.br",
+  email: "alex@acme.example",
   notificationPending: false,
 };
 
@@ -65,8 +65,8 @@ describe("AuthController onboarding", () => {
     doubles.beginVerification.mockResolvedValueOnce(verificationStarted);
 
     await expect(authController.register({
-      name: "  Helder   da Silva ",
-      email: " HELDER@IFC.ESTUDANTES.EDU.BR ",
+      name: "  Alex   da Silva ",
+      email: " ALEX@ACME.EXAMPLE ",
       returnTo: "/pt-br/organizations/new",
     })).resolves.toEqual({
       ok: true,
@@ -76,8 +76,8 @@ describe("AuthController onboarding", () => {
     });
 
     expect(doubles.beginVerification).toHaveBeenCalledWith({
-      name: "Helder da Silva",
-      email: "helder@ifc.estudantes.edu.br",
+      name: "Alex da Silva",
+      email: "alex@acme.example",
       inviteId: null,
       context: { kind: "native", returnTo: "/pt-br/organizations/new" },
     });
@@ -101,18 +101,18 @@ describe("AuthController onboarding", () => {
     doubles.beginVerification.mockResolvedValueOnce(verificationStarted);
 
     await expect(authController.register({
-      name: "Helder da Silva",
-      email: "HELDER@IFC.ESTUDANTES.EDU.BR",
+      name: "Alex da Silva",
+      email: "ALEX@ACME.EXAMPLE",
       inviteToken: "cubs_invite_v1_token-validado-pelo-servico-0000000000000000000000",
     })).resolves.toMatchObject({ ok: true, verificationRequired: true });
 
     expect(doubles.resolveInviteForRegistration).toHaveBeenCalledWith(
       "cubs_invite_v1_token-validado-pelo-servico-0000000000000000000000",
-      "helder@ifc.estudantes.edu.br",
+      "alex@acme.example",
     );
     expect(doubles.beginVerification).toHaveBeenCalledWith({
-      name: "Helder da Silva",
-      email: "helder@ifc.estudantes.edu.br",
+      name: "Alex da Silva",
+      email: "alex@acme.example",
       inviteId: "01KXDN4AXN6QJBTZTCWP1JWVW5",
       context: { kind: "invite" },
     });
@@ -123,8 +123,8 @@ describe("AuthController onboarding", () => {
     doubles.resolveInviteForRegistration.mockResolvedValueOnce({ valid: false });
 
     await expect(authController.register({
-      name: "Helder da Silva",
-      email: "helder@ifc.estudantes.edu.br",
+      name: "Alex da Silva",
+      email: "alex@acme.example",
       inviteToken: "convite-invalido",
     })).resolves.toEqual({ ok: false, reason: "invalid_invite" });
 
@@ -136,10 +136,10 @@ describe("AuthController onboarding", () => {
     doubles.compare.mockResolvedValueOnce(true);
 
     await expect(authController.login({
-      email: " HELDER@IFC.ESTUDANTES.EDU.BR ",
+      email: " ALEX@ACME.EXAMPLE ",
       password: "segredo",
     })).resolves.toMatchObject({ user: { id: user.id } });
 
-    expect(doubles.findUserByCanonicalEmail).toHaveBeenCalledWith("helder@ifc.estudantes.edu.br");
+    expect(doubles.findUserByCanonicalEmail).toHaveBeenCalledWith("alex@acme.example");
   });
 });

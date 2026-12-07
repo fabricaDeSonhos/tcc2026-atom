@@ -39,18 +39,47 @@ export class UserRouter extends BaseRouter<Schema.User> {
     return res.status(StatusCode.OK).json(user ? [user] : []);
   }
 
-  // Whitelist do update: só name/email entram pelo body. Bloqueia injeção de
-  // campos sensíveis (ex.: password_hash) ou auto-gerenciados via PUT.
+  /**
+   * @openapi
+   * /users/{id}:
+   *   put:
+   *     summary: Atualiza o nome do próprio perfil
+   *     tags: [Users]
+   *     security: [{ bearerAuth: [] }]
+   *     parameters:
+   *       - in: path
+   *         name: id
+   *         required: true
+   *         schema: { type: string }
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             required: [name]
+   *             properties:
+   *               name: { type: string, minLength: 1, maxLength: 120 }
+   *     responses:
+   *       200: { description: Perfil atualizado }
+   *       400: { description: Nome inválido ou tentativa de editar o e-mail }
+   *       401: { description: Sessão inválida }
+   *       403: { description: Perfil de outro usuário }
+   *       404: { description: Usuário não encontrado }
+   */
   protected override async update(req: Request, res: Response): Promise<Response> {
-    const { name, email } = (req.body ?? {}) as Input.UpdateUser;
+    const { name, email } = (req.body ?? {}) as { name?: unknown; email?: unknown };
+    if (email !== undefined) {
+      return res.status(StatusCode.BAD_REQUEST).json({ message: "O e-mail da conta não pode ser alterado" });
+    }
+    const cleanName = typeof name === "string" ? name.trim().replace(/\s+/g, " ") : "";
+    if (!cleanName || cleanName.length > 120) {
+      return res.status(StatusCode.BAD_REQUEST).json({ message: "Informe um nome de até 120 caracteres" });
+    }
 
-    const payload = {
-      ...(name !== undefined && { name }),
-      ...(email !== undefined && { email }),
-    } as UpdateValues<Schema.User>;
-
+    const payload: Input.UpdateUser = { name: cleanName };
     const item = await this.controller.update(
-      { id: req.params.id } as unknown as LookupValues<Schema.User>,
+      { id: req.userId } as unknown as LookupValues<Schema.User>,
       payload,
     );
 

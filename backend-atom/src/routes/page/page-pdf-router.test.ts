@@ -26,6 +26,32 @@ describe('binary page export route', () => {
     const invalid = await fetch(`${origin}/pages/source/pdf`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ includePageTitle: 'false' }) });
     expect(invalid.status).toBe(400); expect(service.generate).toHaveBeenCalledTimes(1);
   });
+  it('rejects invalid margin measurements and accepts a zero margin', async () => {
+    const post = (marginMm: unknown) => fetch(`${origin}/pages/source/pdf`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ marginMm }),
+    });
+    for (const invalid of [-1, 51, '8mm', null]) expect((await post(invalid)).status).toBe(400);
+    expect(service.generate).not.toHaveBeenCalled();
+    service.generate.mockResolvedValueOnce({ buffer: Buffer.from('%PDF-example'), filename: 'pagina.pdf', contentType: 'application/pdf' });
+    const result = await post(0);
+    expect(result.status).toBe(200); await result.arrayBuffer();
+    expect(service.generate).toHaveBeenCalledExactlyOnceWith('source', 'actor', undefined, expect.any(AbortSignal), { includePageTitle: true, marginMm: 0 });
+  });
+  it('validates and forwards the font size and mention color', async () => {
+    const post = (body: object) => fetch(`${origin}/pages/source/pdf`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    });
+    expect((await post({ fontSize: 'constructor' })).status).toBe(400);
+    expect((await post({ mentionColor: '#b50032;}body{display:none' })).status).toBe(400);
+    expect((await post({ styleMentions: 'false' })).status).toBe(400);
+    expect(service.generate).not.toHaveBeenCalled();
+    service.generate.mockResolvedValueOnce({ buffer: Buffer.from('%PDF-example'), filename: 'pagina.pdf', contentType: 'application/pdf' });
+    const options = { fontSize: 'small', mentionColor: 'oklch(51.4% 0.222 16.935)' };
+    const result = await post(options);
+    expect(result.status).toBe(200);
+    await result.arrayBuffer();
+    expect(service.generate).toHaveBeenCalledExactlyOnceWith('source', 'actor', undefined, expect.any(AbortSignal), { includePageTitle: true, ...options });
+  });
   it('sends original PDF bytes, then clears its buffer after the HTTP response finishes', async () => {
     const buffer = Buffer.from('%PDF-sensitive');
     service.generate.mockResolvedValueOnce({ buffer, filename: 'pagina.pdf', contentType: 'application/pdf' });
@@ -46,9 +72,9 @@ describe('binary page export route', () => {
     const id = '01K89WJ7X00000000000000012';
     const buffer = Buffer.from('PK-zip');
     service.batch.mockResolvedValueOnce({ buffer, filename: 'cubspages.zip', contentType: 'application/zip' });
-    const response = await fetch(`${origin}/pages/source/pdf`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ childIds: [id] }) });
+    const response = await fetch(`${origin}/pages/source/pdf`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ childIds: [id], marginMm: 8.5, styleMentions: false }) });
     expect(await response.text()).toBe('PK-zip');
-    expect(service.batch).toHaveBeenCalledWith('source', 'actor', [id], expect.any(AbortSignal), { includePageTitle: true });
+    expect(service.batch).toHaveBeenCalledWith('source', 'actor', [id], expect.any(AbortSignal), { includePageTitle: true, marginMm: 8.5, styleMentions: false });
     expect(buffer.every((byte) => byte === 0)).toBe(true);
   });
 });

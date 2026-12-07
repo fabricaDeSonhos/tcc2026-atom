@@ -108,13 +108,30 @@ describe("PageRealtimePublisher", () => {
   });
   it("publica movimento confirmado sem transmitir a lista de linhas", async () => {
     const { realtime, edits } = publisher();
-    await realtime.rowOrderUpdated(PAGE_ID, "view-1", ROW_ID, 7, USER_ID);
+    await realtime.rowOrderUpdated({ pageId: PAGE_ID, viewId: "view-1", rowId: ROW_ID, orderRevision: 7, originUserId: USER_ID });
     expect(edits.emitRowOrderUpdated).toHaveBeenCalledExactlyOnceWith({
       pageId: PAGE_ID, viewId: "view-1", rowId: ROW_ID, orderRevision: 7,
       updatedAt: UPDATED_AT, originUserId: USER_ID,
     });
     expect(edits.emitViewUpdated).not.toHaveBeenCalled();
     expect(edits.emitRowUpdated).not.toHaveBeenCalled();
+  });
+  it.each(['option-1', null])('publica ordem e alteração de status %j no mesmo evento', async (optionId) => {
+    const affected = vi.spyOn(formulas, 'affectedDatabases').mockResolvedValue([PAGE_ID, PARENT_ID]);
+    const edits = {...emitter(), emitProjectionInvalidated: vi.fn()};
+    const realtime = new PageRealtimePublisher(edits, {getParentId: async () => PAGE_ID},
+      new RealtimeEventFactory(() => new Date(UPDATED_AT)), vi.fn(), {getUpdatedAt: async () => DATABASE_UPDATED_AT});
+    try {
+      const selectChange = {columnId: COLUMN_ID, optionId};
+      await realtime.rowOrderUpdated({pageId: PAGE_ID, viewId: 'view-1', rowId: ROW_ID, orderRevision: 7, selectChange, originUserId: USER_ID});
+      expect(edits.emitRowOrderUpdated).toHaveBeenCalledExactlyOnceWith({
+        pageId: PAGE_ID, viewId: 'view-1', rowId: ROW_ID, orderRevision: 7, selectChange,
+        updatedAt: UPDATED_AT, originUserId: USER_ID, databaseUpdatedAt: DATABASE_UPDATED_AT,
+      });
+      expect(edits.emitCellUpdated).not.toHaveBeenCalled();
+      expect(edits.emitDatabaseUpdated).not.toHaveBeenCalled();
+      expect(edits.emitProjectionInvalidated.mock.calls.map(([event]) => event.pageId)).toEqual([PARENT_ID]);
+    } finally { affected.mockRestore(); }
   });
   it("publica o timestamp persistido da base, distinto do relógio do evento", async () => {
     const { realtime, edits } = publisher();

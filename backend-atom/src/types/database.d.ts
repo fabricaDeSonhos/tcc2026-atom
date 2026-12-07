@@ -12,6 +12,9 @@ type SqlStatement = { text: string; values: unknown[] };
  */
 type RqliteStatement = string | unknown[];
 
+/** Mesmo formato de `RqliteStatement`; nome usado pelos repositories novos. */
+type SqlBatchStatement = RqliteStatement;
+
 /**
  * Campos que o CHAMADOR nunca informa -- a camada de dados cuida deles:
  * `id` e `created_at` nascem no INSERT (ULID e DEFAULT do schema), e

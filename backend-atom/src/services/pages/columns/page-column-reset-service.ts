@@ -19,6 +19,7 @@ const CELL_RESET: Record<Schema.ColumnType, { clear: true } | { clear: false; va
   numeric: { clear: false, value: 0 },
   checkbox: { clear: false, value: false },
   select: { clear: true },
+  'multi-select': { clear: true },
   date: { clear: true },
   flow: { clear: true },
   relation: { clear: true },
@@ -65,7 +66,6 @@ export class PageColumnResetService {
 
     for (const row of values) {
       if (!row.page_id) continue;
-
       let valid = true;
       try {
         codec.validate(codec.decode(row.data as unknown as string), column);

@@ -24,7 +24,7 @@ vi.mock("@/services/http/csrf-guard", () => ({
 const success = {
   ok: true as const,
   verificationRequired: true as const,
-  email: "helder@ifc.edu.br",
+  email: "alex@acme.example",
   notificationPending: false,
 };
 
@@ -64,15 +64,15 @@ describe("AuthRouter onboarding", () => {
     controller.register.mockResolvedValueOnce(success);
 
     const response = await post("/auth/register", {
-      name: "Helder",
-      email: "helder@ifc.edu.br",
+      name: "Alex",
+      email: "alex@acme.example",
       returnTo: "/pt-br/organizations/new",
     });
 
     expect(response.status).toBe(202);
     expect(controller.register).toHaveBeenCalledWith({
-      name: "Helder",
-      email: "helder@ifc.edu.br",
+      name: "Alex",
+      email: "alex@acme.example",
       inviteToken: undefined,
       returnTo: "/pt-br/organizations/new",
     });

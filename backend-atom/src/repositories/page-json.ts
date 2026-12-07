@@ -1,6 +1,8 @@
+import { sqlBatch } from '@/db/client-db';
 import { rqlite } from "../db/client-db.js";
 import type { PageColumnJsonUpdate, PageJsonPathUpdate } from "@/repositories/types/page-json.types";
 import {checkedOrderWrite, newViewRowOrderStatements, withPageRowOrderLock} from '@/repositories/page-view-row-order';
+import { accessGuard } from '@/repositories/scoped-access-repository';
 export type { PageColumnJsonUpdate, PageJsonPathUpdate } from "@/repositories/types/page-json.types";
 
 const ULID_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/i;
@@ -125,6 +127,18 @@ export async function updatePageJsonPaths(
     [wire(buildUpdatePageJsonPathsStatement(pageId, patches, requiredViewId, expectedData))],
     "execute",
   );
+  return updated === true;
+}
+
+export async function updatePageDashboardJson(pageId: string, viewId: string, actor: string,
+  patches: readonly PageJsonPathUpdate[], revision: number, currentKind: string): Promise<boolean> {
+  const statement = buildUpdatePageJsonPathsStatement(pageId, patches, viewId);
+  const guard = accessGuard('page', pageId, actor, 'write', 'update');
+  const [updated] = await sqlBatch([wire({
+    text: `${statement.text} AND cubs_json_extract(data, ?) = ?
+      AND COALESCE(cubs_json_extract(data, ?), '0') = ? AND ${guard.text}`,
+    values: [...statement.values, jsonPath([viewId, 'view']), currentKind, jsonPath([viewId, 'dashboard', 'revision']), String(revision), ...guard.values],
+  })], 'execute');
   return updated === true;
 }
 

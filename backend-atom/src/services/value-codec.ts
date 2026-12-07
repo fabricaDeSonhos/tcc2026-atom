@@ -127,6 +127,22 @@ const dateCodec: Schema.ColumnValueCodec<string> = {
   decode: (data) => decodeEnvelope(data) as string,
 };
 
+const multiSelectCodec: Schema.ColumnValueCodec<string[] | undefined> = {
+  validate(rawValue, column) {
+    const allowed = new Set<string>(readOptions(column).map(({ id }) => id));
+    if (!Array.isArray(rawValue) || new Set(rawValue).size !== rawValue.length
+      || rawValue.some((id) => typeof id !== 'string' || !allowed.has(id))) {
+      throw new Error('Selecione opções válidas e sem duplicatas');
+    }
+    return (rawValue as string[]).slice().sort();
+  },
+  encode: encodeEnvelope,
+  decode(data) {
+    const value = decodeEnvelope(data);
+    return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : undefined;
+  },
+};
+
 const flowCodec: Schema.ColumnValueCodec<Schema.FlowExecutionSummary> = {
   validate(rawValue) {
     if (!rawValue || typeof rawValue !== "object" || Array.isArray(rawValue)) {
@@ -178,6 +194,7 @@ export const VALUE_CODECS: Record<Schema.ColumnType, Schema.ColumnValueCodec> = 
   numeric: numericCodec,
   checkbox: checkboxCodec,
   select: selectCodec,
+  'multi-select': multiSelectCodec,
   date: dateCodec,
   flow: flowCodec,
   relation: relationCodec,

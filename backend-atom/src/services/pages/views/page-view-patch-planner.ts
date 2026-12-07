@@ -20,6 +20,8 @@ import { ViewFiltersValidationError } from "@/services/view-filters-v2";
 import { collectReservedPublicKeys, reconcilePublicKeyMetadata } from "@/services/public-key";
 import { readDeletedColumnKeys } from "@/services/filter-key-registry";
 import { parseBoardPatch } from '@/services/pages/views/page-board-config';
+import { emptyDashboard } from '@/contracts/dashboard';
+import { parseDashboardConfig } from '@/services/pages/views/page-dashboard-config';
 
 export class PageViewPatchPlanner {
   public plan(
@@ -44,6 +46,11 @@ export class PageViewPatchPlanner {
     }
 
     const targetKind = raw.view ?? current.view;
+    if (raw.dashboard !== undefined) {
+      if (targetKind !== 'dashboard') throw new ViewFiltersValidationError('Configuração incompatível com a visualização');
+      const dashboard = parseDashboardConfig(raw.dashboard);
+      set('dashboard', { ...dashboard, revision: dashboard.revision + 1 });
+    } else if (targetKind === 'dashboard' && current.dashboard === undefined) set('dashboard', emptyDashboard());
     if (raw.board !== undefined) {
       const board = parseBoardPatch(raw.board, current.board, columns);
       const previous = isJsonRecord(current.board) ? current.board : {};
@@ -114,6 +121,24 @@ export class PageViewPatchPlanner {
       set("title", { ...title, publicKey });
     }
 
+    if (raw.createPageButtonLabel !== undefined) {
+      const label = raw.createPageButtonLabel;
+      if (typeof label !== "string" || label.trim().length > 80) {
+        throw new ViewFiltersValidationError("Texto do botão de criar página inválido");
+      }
+      set("createPageButtonLabel", label.trim());
+    }
+
+    if (raw.defaultPageTemplateId !== undefined) {
+      if (targetKind !== 'table' && targetKind !== 'grid') {
+        throw new ViewFiltersValidationError('Modelo de página disponível para Tabela e Grid');
+      }
+      if (raw.defaultPageTemplateId !== null && !isUlid(raw.defaultPageTemplateId)) {
+        throw new ViewFiltersValidationError('Modelo de página inválido');
+      }
+      set('defaultPageTemplateId', raw.defaultPageTemplateId);
+    }
+
     if (raw.orderedHeaderCols !== undefined) {
       set(
         "orderedHeaderCols",
@@ -134,6 +159,12 @@ export class PageViewPatchPlanner {
         throw new ViewFiltersValidationError("Tamanho dos cards inválido");
       }
       set("tileSize", raw.tileSize);
+    }
+    if (raw.gridShowPropertyLabels !== undefined) {
+      if (typeof raw.gridShowPropertyLabels !== "boolean") {
+        throw new ViewFiltersValidationError("Visibilidade dos nomes das propriedades da Grid inválida");
+      }
+      set("gridShowPropertyLabels", raw.gridShowPropertyLabels);
     }
     if (raw.dateColumnId !== undefined) {
       const column = isUlid(raw.dateColumnId)

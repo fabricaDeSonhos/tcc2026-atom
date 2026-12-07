@@ -27,10 +27,11 @@ export class PageViewRowMoveRouter extends ApplicationRouter {
       if (result.reason === 'conflict' && result.confirmed) return response.status(StatusCode.CONFLICT).json({message: result.message, confirmed: result.confirmed});
       return sendPageFailure(response, result);
     }
-    if (Object.prototype.hasOwnProperty.call(request.body, 'targetOptionId') && result.data.selectColumnId) {
-      await this.publisher.cellUpdated({rowId, columnId: result.data.selectColumnId, columnType: 'select', value: result.data.optionId ?? null, originUserId: userId});
-    }
-    await this.publisher.rowOrderUpdated(pageId, viewId, rowId, result.data.orderRevision, userId);
-    return response.status(StatusCode.OK).json(result.data);
+    const {selectChange, ...confirmed} = result.data;
+    await this.publisher.rowOrderUpdated({
+      pageId, viewId, rowId, orderRevision: confirmed.orderRevision, originUserId: userId,
+      ...(selectChange && {selectChange}),
+    });
+    return response.status(StatusCode.OK).json(confirmed);
   }
 }

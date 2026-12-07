@@ -8,6 +8,8 @@ vi.mock('@/db/client-db', () => ({rqlite: mocks.transport}));
 import {PageHierarchyStore} from './page-hierarchy-repository.js';
 import {PageChildInputError} from './page-child-values.js';
 import {PageColumnController} from '@/controllers/page-column-controller';
+import {PageViewPatchController} from '@/controllers/page-view-patch-controller';
+import {PageFormulaRepository} from './page-formula-repository.js';
 import type {Schema} from '@/db/schemas/index';
 
 const id = (n: number) => `01M${String(n).padStart(23, '0')}` as NonEmptyString;
@@ -135,5 +137,46 @@ describe('calendar child transaction', () => {
     sqlite.prepare("UPDATE page_columns SET type='text' WHERE id=?").run(dateId);
     expect(await controller.ensureCalendarDate(parent, owner)).toMatchObject({ok: false, reason: 'conflict'});
     expect(sqlite.prepare("SELECT json_extract(data,'$.schedule.dateColumnId') AS id FROM pages WHERE id=?").get(parent)?.id).toBe(dateId);
+  });
+});
+
+describe('default page template', () => {
+  it('persists and clears a per-view reference and refuses unrelated or inaccessible pages', async () => {
+    const template = id(50), table = id(51), grid = id(52);
+    sqlite.prepare('INSERT INTO pages(id,title,owner_id,data) VALUES(?,?,?,?)').run(template, 'Modelo', owner, '{}');
+    sqlite.prepare('INSERT INTO page_edges(id,parent_id,child_id) VALUES(?,?,?)').run(id(53), parent, template);
+    sqlite.prepare('UPDATE pages SET data=? WHERE id=?').run(JSON.stringify({[table]: {view: 'table'}, [grid]: {view: 'grid'}}), parent);
+    const controller = new PageViewPatchController();
+    const patch = (templatePageId: string | null, actor = owner) =>
+      controller.patchView(parent, grid, {defaultPageTemplateId: templatePageId}, actor);
+
+    expect(await patch(targetChild)).toMatchObject({ok: false, reason: 'validation'});
+    expect(await patch(template, id(43))).toMatchObject({ok: false, reason: 'validation'});
+    expect(await patch(template)).toMatchObject({ok: true, data: {view: {defaultPageTemplateId: template}}});
+    const snapshot = JSON.parse(String(sqlite.prepare('SELECT data FROM pages WHERE id=?').get(parent)?.data));
+    expect(snapshot[table]).toEqual({view: 'table'});
+    expect(snapshot[grid]).toEqual({view: 'grid', defaultPageTemplateId: template});
+    expect(await patch(null)).toMatchObject({ok: true, data: {view: {defaultPageTemplateId: null}}});
+  });
+
+  it('calculates a fresh ID for each new row and rolls back if the template is trashed during creation', async () => {
+    const template = id(50), formula = id(51);
+    sqlite.prepare('INSERT INTO pages(id,title,owner_id,data) VALUES(?,?,?,?)').run(template, 'Modelo', owner, '{}');
+    sqlite.prepare('INSERT INTO page_edges(id,parent_id,child_id) VALUES(?,?,?)').run(id(52), parent, template);
+    sqlite.prepare('INSERT INTO page_columns(id,name,type,parent_id,data) VALUES(?,?,?,?,?)').run(formula, 'ID', 'formula', parent, '{}');
+    const store = new PageHierarchyStore();
+    const create = (title: string) => store.createChild(parent, owner, {templatePageId: template, title, values: {[numberId]: 0}});
+    const first = (await create('Entrada @{2026-11-15T15:00:00.000Z}'))!;
+    const second = (await create('Entrada @{2026-11-16T15:00:00.000Z}'))!;
+    const repo = new PageFormulaRepository();
+    const results = await repo.evaluate(parent, 'padStart(toText(index()), 4, "0")', formula, [template, first.id, second.id], owner);
+    expect(results[template]).toMatchObject({ok: true, value: '0001'});
+    expect([results[first.id], results[second.id]].map(result => result?.ok ? result.value : null).sort()).toEqual(['0002', '0003']);
+    expect(sqlite.prepare('SELECT page_column_id,data FROM page_columns_values WHERE page_id=?').all(second.id))
+      .toEqual([{page_column_id: numberId, data: '{"value":0}'}]);
+
+    beforeCommit = () => sqlite.prepare('UPDATE pages SET deleted_at=CURRENT_TIMESTAMP WHERE id=?').run(template);
+    await expect(create('Não deve ser gravada')).rejects.toMatchObject({status: 404});
+    expect(sqlite.prepare('SELECT COUNT(*) AS n FROM page_edges WHERE parent_id=?').get(parent)?.n).toBe(3);
   });
 });

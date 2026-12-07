@@ -1,9 +1,12 @@
 import type { Schema } from '@/db/schemas/index';
+import type { FormFieldPresentation } from '@/services/pages/views/types/page-view.types';
+import type { FormVisibilityRule } from '@/services/forms/form-visibility';
 
 export type PublicFormFieldType = Exclude<Schema.ColumnType, 'flow' | 'extract_as' | 'formula'>;
 
 export interface PublicFormField {
   readOnly?: boolean;
+  required?: boolean;
   key: string;
   label: string;
   type: PublicFormFieldType;
@@ -12,6 +15,7 @@ export interface PublicFormField {
   format?: Schema.NumberFormat;
   currency?: Schema.CurrencyCode;
   options?: Array<{ key: string; label: string; color?: Schema.ColorOptions }>;
+  presentation?: FormFieldPresentation;
 }
 
 export interface PublicFormDefinition {
@@ -21,6 +25,15 @@ export interface PublicFormDefinition {
   name: string;
   submitButton: { label: string; icon: string | null };
   fields: PublicFormField[];
+  visibilityRules?: FormVisibilityRule[];
+}
+
+export type DocumentFormDefinition = Omit<PublicFormDefinition, 'publicationId'> & { submitDisabled?: boolean };
+
+export interface PublishedDocumentForm {
+  definition: DocumentFormDefinition;
+  flowColumnId: string;
+  fields: Array<{ key: string; columnId: string | null }>;
 }
 
 export interface FormPublicationStatus {

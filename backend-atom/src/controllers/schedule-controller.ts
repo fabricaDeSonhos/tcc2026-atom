@@ -265,7 +265,6 @@ export class ScheduleController {
       const created = await this.requests.create({
         requestId,
         notificationId: ulid() as NonEmptyString,
-        deliveryId: ulid() as NonEmptyString,
         workspaceId: workspaceId as NonEmptyString,
         pageId: pageId as NonEmptyString,
         requestedByUserId: userId as NonEmptyString,
@@ -276,11 +275,10 @@ export class ScheduleController {
           status: 'pending',
           pageId,
           pageTitle,
-          dateColumnId,
-          colorColumnId,
           requesterName,
         },
         email: {
+          deliveryId: ulid() as NonEmptyString,
           to: recipientAddress,
           ...schedulePinRequestMail({
             recipient: recipientAddress,

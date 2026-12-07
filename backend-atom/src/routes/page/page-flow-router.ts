@@ -97,6 +97,9 @@ export class PageFlowRouter extends ApplicationRouter {
   }
 
   private async execute(request: Request, response: Response): Promise<Response> {
+    if (request.body?.toolbar !== undefined) {
+      return response.status(StatusCode.BAD_REQUEST).json({ message: 'Abra a visualização de Formulário para enviar a resposta' });
+    }
     const rowId = routeParam(request, 'id');
     const columnId = routeParam(request, 'column_id');
     const actorId = authenticatedUserId(request);

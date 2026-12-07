@@ -1,10 +1,11 @@
 import { ulid } from 'ulid';
 
-import { rqlite } from '@/db/client-db';
+import { requirePreviousWrite, sqlBatch } from '@/db/client-db';
 import type { Schema } from '@/db/schemas/index';
 import db from '@models/index';
 import pageCellStore from '@/repositories/page-cell-repository';
 import pageCollaboratorStore from '@/repositories/page-collaborator-repository';
+import { emailDeliveryInsert, notificationInsert } from '@/repositories/notification-repository';
 import { accessGuard } from '@/repositories/scoped-access-repository';
 import type {
   CommitFlowExecutionInput,
@@ -15,7 +16,27 @@ import type {
 import { pageCellUpsertStatement } from '@/repositories/page-cell-statements';
 import {pageActivityTouchStatement} from '@/repositories/page-activity';
 
+function alertRecipientGuard(workspaceId: string, pageId: string, userId: string, pageAction: 'view' | 'subpages'): SqlStatement {
+  const workspace = accessGuard('workspace', workspaceId, userId, 'read', 'view');
+  const page = accessGuard('page', pageId, userId, 'read', pageAction);
+  return { text: workspace.text + ' AND ' + page.text, values: [...workspace.values, ...page.values] };
+}
+
 export class FlowStore {
+  public async eligibleAlertRecipients(
+    workspaceId: string, pageId: string, ids: NonEmptyString[], pageAction: 'view' | 'subpages' = 'view',
+  ): Promise<NonEmptyString[]> {
+    if (!ids.length) return [];
+    const values: unknown[] = [];
+    const probes = ids.map((id) => {
+      const guard = alertRecipientGuard(workspaceId, pageId, id, pageAction);
+      values.push(id, ...guard.values);
+      return 'SELECT ? AS id WHERE ' + guard.text;
+    });
+    const rows = await db.sqlRaw<{ id: NonEmptyString }>({ text: probes.join(' UNION ALL '), values }, 'query');
+    return rows.map((row) => row.id);
+  }
+
   public async findFlowColumn(
     parentId: NonEmptyString,
     columnId: NonEmptyString,
@@ -78,34 +99,37 @@ export class FlowStore {
       statements.push(pageCellUpsertStatement(input.source.row.id, value.columnId, value.data));
     }
     for (const email of input.emails) {
-      const notificationId = ulid();
-      const dedupeKey = `flow-email:${input.executionId}:${email.nodeId}:${email.recipientEmail.toLocaleLowerCase()}`;
-      statements.push([
-        `INSERT INTO notifications (
-          id, workspace_id, recipient_user_id, actor_user_id, type,
-          resource_type, resource_id, data, dedupe_key
-        ) VALUES (?, ?, ?, ?, 'flow_email', 'flow_execution', ?, ?, ?)`,
-        notificationId,
-        input.source.workspace.id,
-        email.recipientUserId,
-        input.actorUserId,
-        input.executionId,
-        JSON.stringify({
-          pageId: input.source.row.id,
-          pageTitle: input.source.row.title,
-          flowColumnId: input.source.flowColumn.id,
-          nodeId: email.nodeId,
-          recipientEmail: email.recipientEmail,
+
+      const dedupeKey = 'flow-email:' + input.executionId + ':' + email.nodeId + ':' + email.recipientEmail.toLocaleLowerCase();
+      statements.push(emailDeliveryInsert(ulid(), dedupeKey, {
+        ...email.payload,
+        ...(email.payload.pagePdf && {
+          pagePdf: { ...email.payload.pagePdf, actorUserId: input.actorUserId ?? input.source.parent.owner_id },
         }),
-        dedupeKey,
-      ]);
-      statements.push([
-        `INSERT INTO notification_deliveries (
-          id, notification_id, channel, status, payload
-        ) VALUES (?, ?, 'email', 'pending', ?)`,
-        ulid(), notificationId, JSON.stringify({ ...email.payload,
-          ...(email.payload.pagePdf && { pagePdf: { ...email.payload.pagePdf, actorUserId: input.actorUserId ?? input.source.parent.owner_id } }) }),
-      ]);
+      }));
+    }
+    for (const alert of input.alerts) {
+      const recipient = alertRecipientGuard(input.source.workspace.id, input.source.row.id, alert.recipientUserId, 'view');
+      statements.push(notificationInsert({
+        id: ulid() as NonEmptyString,
+        workspaceId: input.source.workspace.id,
+        recipientUserId: alert.recipientUserId,
+        actorUserId: input.actorUserId,
+        category: 'alerts',
+        source: 'flow',
+        type: 'flow_alert',
+        resourceType: 'flow_execution',
+        resourceId: input.executionId,
+        payload: {
+          pageId: input.source.row.id,
+          pageTitle: input.source.row.title ?? 'Sem título',
+          flowColumnId: input.source.flowColumn.id,
+          nodeId: alert.nodeId,
+          title: alert.title,
+          message: alert.message,
+        },
+        dedupeKey: 'flow-alert:' + input.executionId + ':' + alert.nodeId + ':' + alert.recipientUserId,
+      }, recipient));
     }
     statements.push(pageCellUpsertStatement(
       input.source.row.id,
@@ -119,8 +143,9 @@ export class FlowStore {
   /** Persiste todos os efeitos duráveis numa única transação rqlite. */
   public async commitExecution(input: CommitFlowExecutionInput): Promise<boolean> {
     const statements = this.buildExecutionStatements(input);
-    const results = await rqlite(statements, 'execute', { transaction: true });
-    return results.length === statements.length && results.every(Boolean);
+    const results = await sqlBatch(statements.flatMap((statement) => [statement, requirePreviousWrite]),
+      'execute', { transaction: true });
+    return results.length === statements.length * 2 && results.every(Boolean);
   }
 
   public async listPeople(parentId: NonEmptyString): Promise<FlowMacroPerson[]> {

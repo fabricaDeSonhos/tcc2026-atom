@@ -1,30 +1,78 @@
-import { rqlite } from '@/db/client-db';
+import { rqlite, sqlTimestamp } from '@/db/client-db';
+import { chatNotificationGuard } from '@/repositories/chat-repository';
+import type { Schema } from '@/db/schemas/index';
 import db from '@models/index';
+import { isNotificationContent } from '@/services/notifications/notification-content';
 import type {
+  EmailOutboxPayload,
   EnqueueNotificationInput,
+  NotificationCounts,
+  NotificationCursor,
   NotificationDeliveryRow,
   NotificationRow,
+  NotificationWrite,
 } from '@/repositories/types/notification-repository.types';
 
-/** SQL genérico de notificações/outbox. Domínios apenas fornecem tipo e payload. */
+export const NOTIFICATION_PAGE_SIZE = 30;
+
+export function notificationInsert(input: NotificationWrite, condition?: SqlStatement): SqlBatchStatement {
+  if (!isNotificationContent(input)) throw new Error('Payload de notificação inválido');
+
+  return [
+    `INSERT INTO notifications (
+      id, workspace_id, recipient_user_id, actor_user_id, category, source, type,
+      resource_type, resource_id, payload, dedupe_key
+    ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      WHERE ${condition ? condition.text : 'TRUE'}
+      ON CONFLICT (dedupe_key) DO NOTHING`,
+    input.id, input.workspaceId, input.recipientUserId, input.actorUserId,
+    input.category, input.source, input.type, input.resourceType, input.resourceId,
+    JSON.stringify(input.payload), input.dedupeKey, ...(condition?.values ?? []),
+  ];
+}
+
+export function emailDeliveryInsert(
+  id: string,
+  dedupeKey: string,
+  payload: EmailOutboxPayload,
+  condition?: SqlStatement,
+): SqlBatchStatement {
+  return [
+    `INSERT INTO notification_deliveries (id, dedupe_key, channel, status, payload)
+      SELECT ?, ?, 'email', 'pending', ?
+      WHERE ${condition ? condition.text : 'TRUE'}
+      ON CONFLICT (dedupe_key, channel) DO NOTHING`,
+    id, dedupeKey, JSON.stringify(payload), ...(condition?.values ?? []),
+  ];
+}
+
 export class NotificationStore {
   public list(
     workspaceId: NonEmptyString,
     recipientUserId: NonEmptyString,
+    category: Schema.NotificationCategory,
+    cursor?: NotificationCursor,
   ): Promise<NotificationRow[]> {
-    const text = `SELECT notification.*,
-      actor.name AS actor_name,
-      actor.email AS actor_email
-    FROM notifications notification
-    LEFT JOIN users actor ON actor.id = notification.actor_user_id
-    WHERE notification.workspace_id = ?
-      AND notification.recipient_user_id = ?
-    ORDER BY notification.read_at IS NULL DESC, notification.created_at DESC, notification.id DESC
-    LIMIT 100`;
     return db.sqlRaw<NotificationRow>({
-      text,
+      text: `SELECT n.* FROM notifications n
+        WHERE workspace_id = ? AND recipient_user_id = ? AND category = ?
+          AND ${chatNotificationGuard('n')}
+          ${cursor ? 'AND (created_at, id) < (?, ?)' : ''}
+        ORDER BY created_at DESC, id DESC LIMIT ?`,
+      values: [workspaceId, recipientUserId, category,
+        ...(cursor ? [sqlTimestamp(cursor.createdAt), cursor.id] : []), NOTIFICATION_PAGE_SIZE + 1],
+    }, 'query');
+  }
+
+  public async counts(workspaceId: string, recipientUserId: string): Promise<NotificationCounts> {
+    const [row] = await db.sqlRaw<NotificationCounts>({
+      text: `SELECT COUNT(*) FILTER (WHERE category = 'inbox') AS inbox,
+        COUNT(*) FILTER (WHERE category = 'alerts') AS alerts
+        FROM notifications n WHERE workspace_id = ? AND recipient_user_id = ? AND read_at IS NULL
+          AND ${chatNotificationGuard('n')}`,
       values: [workspaceId, recipientUserId],
     }, 'query');
+    return row ?? { inbox: 0, alerts: 0 };
   }
 
   public async markRead(
@@ -34,39 +82,22 @@ export class NotificationStore {
   ): Promise<boolean> {
     const rows = await db.sqlRaw<{ id: string }>({
       text: `UPDATE notifications
-        SET read_at = COALESCE(read_at, CURRENT_TIMESTAMP), updated_at = CURRENT_TIMESTAMP
+        SET read_at = COALESCE(read_at, CURRENT_TIMESTAMP),
+          updated_at = CASE WHEN read_at IS NULL THEN CURRENT_TIMESTAMP ELSE updated_at END
         WHERE id = ? AND workspace_id = ? AND recipient_user_id = ?
+          AND ${chatNotificationGuard('notifications')}
         RETURNING id`,
       values: [notificationId, workspaceId, recipientUserId],
     }, 'request');
     return rows.length === 1;
   }
 
-  /** Idempotente por dedupeKey; a entrega usa a mesma identidade canônica. */
   public async enqueue(input: EnqueueNotificationInput): Promise<boolean> {
     const results = await rqlite([
-      [`INSERT OR IGNORE INTO notifications (
-        id, workspace_id, recipient_user_id, actor_user_id, type,
-        resource_type, resource_id, data, dedupe_key
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      input.id,
-      input.workspaceId,
-      input.recipientUserId,
-      input.actorUserId,
-      input.type,
-      input.resourceType,
-      input.resourceId,
-      JSON.stringify(input.data),
-      input.dedupeKey],
-      [`INSERT OR IGNORE INTO notification_deliveries (
-        id, notification_id, channel, status, payload
-      ) SELECT ?, notification.id, 'email', 'pending', ?
-        FROM notifications notification WHERE notification.dedupe_key = ?`,
-      input.deliveryId,
-      JSON.stringify(input.email),
-      input.dedupeKey],
+      notificationInsert(input),
+      emailDeliveryInsert(input.deliveryId, input.dedupeKey, input.email),
     ], 'execute', { transaction: true });
-    return results.length === 2 && results.every(Boolean);
+    return results.every(Boolean);
   }
 
   public listDueDeliveries(

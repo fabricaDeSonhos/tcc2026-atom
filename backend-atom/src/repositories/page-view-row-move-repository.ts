@@ -31,6 +31,10 @@ function selectColumn(view: Record<string, unknown>, columns: Schema.PageColumn[
   return columns.find((column) => column.type === 'select');
 }
 
+export interface CommittedPageViewRowMove extends PageViewRowMoveResult {
+  selectChange?: { columnId: string; optionId: string | null };
+}
+
 export class PageViewRowMoveStore {
   private async currentConfirmed(parentId: string, viewId: string, rowId: string, userId: string): Promise<PageViewRowMoveResult | undefined> {
     if (!await access.can('page',parentId,userId,'read','view') || !await access.can('page',rowId,userId,'read','view')) return undefined;
@@ -51,7 +55,7 @@ export class PageViewRowMoveStore {
     const [cells] = column ? await rqlite<{data:string}>([['SELECT data FROM page_columns_values WHERE page_id=? AND page_column_id=?',rowId,column.id]],'query') : [[]];
     return {rowId,orderRevision:readOrderRevision(view),...(column&&{selectColumnId:column.id,optionId:rawOption(cells?.[0]?.data ?? null)})};
   }
-  async move(parentId: string, viewId: string, userId: string, input: PageViewRowMoveInput): Promise<PageViewRowMoveResult> {
+  async move(parentId: string, viewId: string, userId: string, input: PageViewRowMoveInput): Promise<CommittedPageViewRowMove> {
     if (!await access.can('page', parentId, userId, 'write', 'update')) {
       throw new PageViewRowMoveError('forbidden', 'Sem permissão para alterar a ordem desta view');
     }
@@ -231,8 +235,10 @@ export class PageViewRowMoveStore {
         try { current=await this.currentConfirmed(parentId,viewId,input.rowId,userId); } catch { /* A later refresh will reconcile an unavailable database. */ }
         throw new PageViewRowMoveError('conflict', 'A página, a permissão ou a posição mudou durante o movimento', current);
       }
+      const optionId = assignmentChanges ? input.targetOptionId ?? null : previousOptionId;
       return {rowId: input.rowId, orderRevision: revision + 1,
-        ...(column && {selectColumnId: column.id, optionId: assignmentChanges ? input.targetOptionId : previousOptionId})};
+        ...(column && {selectColumnId: column.id, optionId}),
+        ...(column && assignmentChanges && {selectChange: {columnId: column.id, optionId}})};
     });
   }
 }

@@ -168,11 +168,15 @@ describe('atomic moves by anchor',()=>{
   }
   it('moves before a loaded anchor without losing unloaded rows and commits select plus order together',async()=>{
     await prepare();
-    expect(await store.move(PARENT,VIEW,OWNER,{rowId:id(2),beforeId:id(3),expectedOrderRevision:0})).toMatchObject({orderRevision:1,optionId:A});
+    const reorder = await store.move(PARENT,VIEW,OWNER,{rowId:id(2),beforeId:id(3),expectedOrderRevision:0});
+    expect(reorder).toMatchObject({orderRevision:1,optionId:A});
+    expect(reorder).not.toHaveProperty('selectChange');
     expect(rowOrder()).toEqual([id(2),id(3),id(1),id(4)]);
-    await store.move(PARENT,VIEW,OWNER,{rowId:id(2),boundary:'end',expectedOrderRevision:1,targetOptionId:B,previousOptionId:A});
+    await expect(store.move(PARENT,VIEW,OWNER,{rowId:id(2),boundary:'end',expectedOrderRevision:1,targetOptionId:B,previousOptionId:A}))
+      .resolves.toMatchObject({selectChange:{columnId:SELECT,optionId:B}});
     expect(rowCell(2)).toMatchObject({data:JSON.stringify({value:B})});
-    await store.move(PARENT,VIEW,OWNER,{rowId:id(2),boundary:'start',expectedOrderRevision:2,targetOptionId:null,previousOptionId:B});
+    await expect(store.move(PARENT,VIEW,OWNER,{rowId:id(2),boundary:'start',expectedOrderRevision:2,targetOptionId:null,previousOptionId:B}))
+      .resolves.toMatchObject({selectChange:{columnId:SELECT,optionId:null}});
     expect(rowCell(2)).toBeUndefined(); expect(parentData()[VIEW].rowOrder.revision).toBe(3);
   });
   it('honors select locks while allowing same-Board reorder and preserves removed options',async()=>{

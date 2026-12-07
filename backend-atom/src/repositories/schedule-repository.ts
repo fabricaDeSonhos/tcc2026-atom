@@ -69,7 +69,7 @@ export class ScheduleStore {
     WHERE page.id = ?
       AND page.deleted_at IS NULL
       AND (
-        ? IS NULL OR (
+        ?::text IS NULL OR (
           color_column.id IS NOT NULL
           AND color_column.type = 'select'
           AND color_column.deleted_at IS NULL
@@ -175,24 +175,24 @@ export class ScheduleStore {
     userId: NonEmptyString,
   ): Promise<SchedulePropertyRow[]> {
     const text = `SELECT pin.page_id,
-      column.id AS column_id,
-      column.name AS column_name,
-      column.type AS column_type,
-      column.data AS column_data,
+      field.id AS column_id,
+      field.name AS column_name,
+      field.type AS column_type,
+      field.data AS column_data,
       value.data AS value_data
     FROM pinned_schedule_pages pin
     JOIN page_columns date_column
       ON date_column.id = pin.date_column_id
       AND date_column.deleted_at IS NULL
-    JOIN page_columns column
-      ON column.parent_id = date_column.parent_id
-      AND column.deleted_at IS NULL
+    JOIN page_columns field
+      ON field.parent_id = date_column.parent_id
+      AND field.deleted_at IS NULL
     JOIN page_columns_values value
       ON value.page_id = pin.page_id
-      AND value.page_column_id = column.id
+      AND value.page_column_id = field.id
     WHERE pin.workspace_id = ?
       AND pin.pinned_by_user_id = ?
-    ORDER BY pin.created_at, column.created_at, column.id`;
+    ORDER BY pin.created_at, field.created_at, field.id`;
     return db.sqlRaw<SchedulePropertyRow>({ text, values: [workspaceId, userId] }, "query");
   }
 

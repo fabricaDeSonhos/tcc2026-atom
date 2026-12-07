@@ -1,6 +1,6 @@
 import type { Schema } from '@/db/schemas/index';
 import { FlowExecutionError } from '@/services/flows/flow-execution-error';
-import { flowRecipientKeys } from '@/services/flows/shared/flow-definition-utils';
+import { FLOW_ALERT_MAX_TITLE, FLOW_MAX_TEXT, flowRecipientKeys } from '@/services/flows/shared/flow-definition-utils';
 import {
   compareFlowValues,
   flowMailHtml,
@@ -21,7 +21,6 @@ const enqueueEmail: FlowActionHandler<Schema.FlowEmailNode | Schema.FlowEmailSte
   runtime,
 ) => {
   const recipients = new Map<string, {
-    userId: NonEmptyString | null;
     name: string;
     email: string;
   }>();
@@ -58,14 +57,13 @@ const enqueueEmail: FlowActionHandler<Schema.FlowEmailNode | Schema.FlowEmailSte
       person.email.localeCompare(email, undefined, { sensitivity: 'accent' }) === 0
     ));
     recipients.set(email.toLocaleLowerCase(), {
-      userId: member?.id ?? null,
       name: member?.name ?? email,
       email,
     });
   }
 
-  const subject = String(runtime.macros.resolve(action.config.subject, runtime.context));
-  const body = String(runtime.macros.resolve(action.config.body, runtime.context));
+  const subject = runtime.macros.resolveMessage(action.config.subject, runtime.context);
+  const body = runtime.macros.resolveMessage(action.config.body, runtime.context);
   if (!subject.trim() || /[\r\n]/.test(subject)) {
     throw new FlowExecutionError('validation', 'Assunto do e-mail inválido');
   }
@@ -73,7 +71,6 @@ const enqueueEmail: FlowActionHandler<Schema.FlowEmailNode | Schema.FlowEmailSte
   for (const recipient of recipients.values()) {
     runtime.emails.push({
       nodeId: action.id,
-      recipientUserId: recipient.userId,
       recipientEmail: recipient.email,
       payload: {
         to: { name: recipient.name, email: recipient.email },
@@ -122,6 +119,21 @@ const writeValue: FlowActionHandler<Schema.FlowSetValueNode | Schema.FlowSetValu
 
 /** Registro único das ações com efeito; adicionar um bloco novo começa por este mapa. */
 export const mappedActions = {
+  create_alert: async (action, runtime) => {
+    const { recipientIds, title, message } = action.config;
+    const eligible = await runtime.eligibleAlertRecipients(recipientIds);
+    runtime.alertRecipientsSkipped += recipientIds.length - eligible.length;
+    if (!eligible.length) return;
+
+    const resolvedTitle = String(runtime.macros.resolve(title, runtime.context) ?? '').trim();
+    const resolvedMessage = String(runtime.macros.resolve(message, runtime.context) ?? '').trim();
+    if (!resolvedTitle || !resolvedMessage || resolvedTitle.length > FLOW_ALERT_MAX_TITLE || resolvedMessage.length > FLOW_MAX_TEXT) {
+      throw new FlowExecutionError('validation', 'Título ou mensagem do alerta inválidos após resolver as variáveis');
+    }
+    for (const recipientUserId of eligible) {
+      runtime.alerts.push({ nodeId: action.id, recipientUserId, title: resolvedTitle, message: resolvedMessage });
+    }
+  },
   email: enqueueEmail,
   set_value: writeValue,
 } satisfies FlowActionHandlerMap;

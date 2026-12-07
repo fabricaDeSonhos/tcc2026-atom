@@ -137,10 +137,12 @@ export class NotificationWorker {
           workspaceId: candidate.workspace_id,
           recipientUserId: candidate.user_id,
           actorUserId: null,
+          category: 'inbox',
+          source: 'schedule',
           type: 'schedule_event_reminder',
           resourceType: 'page',
           resourceId: candidate.page_id,
-          data: {
+          payload: {
             pageId: candidate.page_id,
             pageTitle: title,
             start: interval.start,

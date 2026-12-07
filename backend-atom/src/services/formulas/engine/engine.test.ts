@@ -1,5 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {compileFormula,evaluateFormula,type FormulaSymbol,type FormulaContext,completionContext,displaySource,LIMITS} from './index.js';
+import {formatDurationDays} from './formatDurationDays.js';
 const id=(n:number)=>`01M${String(n).padStart(23,'0')}`;
 const total=id(1),relation=id(2),amount=id(3),cancel=id(4),derived=id(5);
 const catalog:FormulaSymbol[]=[
@@ -30,6 +31,32 @@ describe('Controlled formula language',()=>{
     expect(compile('map(@Pedidos,@Total)').ok).toBe(false);
   });
   it('formula references use their unstyled value',()=>expect(value('@Saldo+1')).toBe(12));
+  it('preserves currency for a calculated total while ratios remain plain numbers', () => {
+    const prices: FormulaSymbol[] = [{...catalog[0]!, type:'extract_as', format:'currency'}, ...catalog.slice(1)];
+    const calculate = (source: string) => evaluateFormula(compileFormula(source, {catalog: prices, databaseId: 'root'}), context);
+    expect(calculate('@Total * 3')).toMatchObject({ok: true, value: 30, format: 'currency'});
+    expect(calculate('@Saldo + 2')).toMatchObject({ok: true, value: 13, format: 'currency'});
+    expect(calculate('@Total / @Total')).not.toHaveProperty('format');
+  });
+  it('inherits the shared currency through coalesce and respects an actual zero', () => {
+    const service = id(90);
+    const prices: FormulaSymbol[] = [
+      {...catalog[0]!, type:'extract_as', format:'currency'},
+      {id:service,name:'Serviço',type:'extract_as',databaseId:'root',format:'currency'},
+    ];
+    const compiled = compileFormula('coalesce(@Total, @Serviço) * 2', {catalog:prices, databaseId:'root'});
+    for (const [first, expected] of [[null,7000],[0,0],[1200,2400]] as const) {
+      const page = {...context.pages['root-page']!, values:{[total]:first,[service]:3500}};
+      expect(evaluateFormula(compiled,{...context,pages:{...context.pages,[page.id]:page}}))
+        .toMatchObject({ok:true,value:expected,format:'currency'});
+    }
+  });
+  it('validates an explicit currency and carries it through later arithmetic', () => {
+    expect(run('format(@Total * 700, "currency", "usd") + 200'))
+      .toMatchObject({ok:true,value:7200,format:'currency',currency:'USD'});
+    expect(compile('format(@Total, "currency", "XYZ")')).toMatchObject({ok:false,diagnostics:[{code:'CURRENCY'}]});
+    expect(compile('format(@Total, "money", "BRL")')).toMatchObject({ok:false,diagnostics:[{code:'FORMAT'}]});
+  });
   it('sums only numeric values within inclusive bounds',()=>{
     expect(value('map(filter(@Pedidos,@Valor >= 3 && @Valor <= 7),@Valor).sum()')).toBe(10);
     expect(value('map(filter(@Pedidos,@Valor > 3 && @Valor <= @root.Total),@Valor).sum()')).toBe(7);
@@ -46,6 +73,52 @@ describe('Controlled formula language',()=>{
   it('bounds source, parsing, text and evaluation work',()=>{expect(compile('1+'.repeat(5000)+'1').ok).toBe(false);expect(compile('('.repeat(100)+'1'+')'.repeat(100)).ok).toBe(false);expect(evaluateFormula(compile('map(@Pedidos,@Valor).sum()'),context,{steps:1})).toMatchObject({ok:false,error:{code:'BUDGET'}})});
   it('returns markup as structured data',()=>expect(value('markup("<img src=x>","purple")')).toEqual({kind:'markup',value:'<img src=x>',color:'purple'}));
   it('completes in relation context',()=>expect(completionContext('map(@Pedidos, ',14,{catalog,databaseId:'root'})).toBe('orders'));
+});
+
+describe('Date differences',()=>{
+  it.each([
+    ['diffDays("2026-02-28", "2026-03-02")', 2],
+    ['diffDays("2026-11-15T09:30", "2026-11-16T21:30")', 1.5],
+    ['diffDays("2026-11-16T00:10Z", "2026-11-15T23:55Z")', -1 / 96],
+    ['diffDays("2026-11-15T09:30-03:00", "2026-11-15T12:30Z")', 0],
+  ])('evaluates %s',(source,expected)=>expect(value(source)).toBe(expected));
+
+  it('keeps decimal days for calculations and formats whole minutes for display',()=>{
+    const duration='diffDays("2026-11-15", "2026-11-20T04:02")';
+    const result=run(`if(true, ${duration}, null)`);
+    expect(result).toMatchObject({ok:true,value:7_442/1_440,format:'duration-days'});
+    expect(value(`${duration} * 1440`)).toBeCloseTo(7_442);
+    expect(formatDurationDays(7_442/1_440)).toBe('5d 4h 2m');
+    expect(formatDurationDays(-3_659_999/86_400_000)).toBe('-1h');
+  });
+
+  it('preserves the duration format with a text fallback and leaves that fallback as text',()=>{
+    const duration='diffDays("2026-11-15", "2026-11-16")';
+    expect(run(`if(false, "", ${duration})`)).toMatchObject({ok:true,value:1,format:'duration-days'});
+    const fallback=run(`if(true, "", ${duration})`);
+    expect(fallback).toMatchObject({ok:true,value:''});
+    expect(fallback).not.toHaveProperty('format');
+    expect(run(`if(true, 1, ${duration})`)).not.toHaveProperty('format');
+  });
+
+  it('reads date properties and diagnoses missing or invalid dates',()=>{
+    const start=id(6), end=id(7);
+    const dates:FormulaSymbol[]=[
+      {id:start,name:'Início',type:'date',databaseId:'root'},
+      {id:end,name:'Fim',type:'date',databaseId:'root'},
+    ];
+    const compiled=compileFormula('diffDays(@Início, @Fim)',{catalog:dates,databaseId:'root'});
+    expect(compiled).toMatchObject({ok:true,valueType:{kind:'number'},canonicalSource:`diffDays(@columns.${start}, @columns.${end})`});
+
+    const calculate=(startDate:unknown,endDate:unknown)=>evaluateFormula(compiled,{
+      pageId:'row',pages:{row:{id:'row',databaseId:'root',values:{[start]:startDate,[end]:endDate}}},
+    });
+    const midnight='2026-11-15T00:00:00.000Z', later='2026-11-15T06:15:00.000Z';
+    expect(calculate(midnight,later)).toMatchObject({ok:true,value:25/96});
+    expect(calculate(midnight,null)).toMatchObject({ok:false,error:{code:'EMPTY'}});
+    expect(calculate(`${midnight}@${later}`,later)).toMatchObject({ok:false,error:{code:'DATE'}});
+    expect(compile('diffDays("2026-02-30", "2026-03-02")')).toMatchObject({ok:false,diagnostics:[{code:'DATE'}]});
+  });
 });
 
 describe('Text padding',()=>{

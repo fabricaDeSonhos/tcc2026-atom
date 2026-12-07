@@ -19,9 +19,15 @@ quadro ou calendário.
 
 ## Decisão
 
-O realtime v1 mantém um único protocolo e uma única room por página. Toda
-escrita continua passando por HTTP e rqlite; Socket.IO publica apenas fatos já
-confirmados. A implantação suportada é deliberadamente single-instance.
+O realtime v1 usa a sala da base para operações da `CubsDatabase`. Essas escritas
+passam por HTTP e rqlite e publicam fatos após o commit. O perfil de cluster
+distribui esses eventos entre instâncias pelo adaptador Socket.IO com Valkey.
+
+A aba Documento tem sua própria sala, na mesma conexão, porque exige `read:view`
+e tem um ciclo de vida distinto da sala da base. Presença e cursores são efêmeros.
+No piloto do Yjs, o Socket.IO recebe operações do editor e a API confirma e
+publica a atualização depois de persistir no rqlite. Após uma desconexão,
+o cliente sincroniza os deltas faltantes a partir do estado persistido.
 
 ```text
 UI de qualquer view

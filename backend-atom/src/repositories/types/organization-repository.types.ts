@@ -1,3 +1,4 @@
+import type { BrandingTemplate } from "@/contracts/organization-branding";
 import type { ScopeAccess } from "@/services/auth/types/access.types";
 
 export interface OrganizationSummary extends ScopeAccess {
@@ -6,6 +7,7 @@ export interface OrganizationSummary extends ScopeAccess {
   data: Record<string, unknown>;
   role: string | null;
   workspaceCount: number;
+  brandingTemplate: BrandingTemplate | null;
 }
 
 export interface OrganizationWorkspaceUser {

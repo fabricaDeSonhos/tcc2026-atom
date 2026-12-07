@@ -6,7 +6,7 @@ import {VALUE_CODECS} from '@/services/value-codec';
 import {accessGuard} from '@/repositories/scoped-access-repository';
 import {pageActivityTouchStatement} from '@/repositories/page-activity';
 import {PageRelationError} from '@/repositories/page-relation-repository';
-import {allocateDuplicateLabel, collectReservedPublicKeys, reconcilePublicKeyMetadata} from '@/services/public-key';
+import {allocateDuplicateLabel, collectReservedPublicKeys, normalizePublicKey, reconcilePublicKeyMetadata} from '@/services/public-key';
 import {collectPageColumnReservations} from '@/services/filter-key-registry';
 
 type Commit = (statements: RqliteStatement[], endpoint: 'execute', options: {transaction: true}) => Promise<boolean[]>;
@@ -188,25 +188,38 @@ export class PageRelationWriteRepository {
     const enabled = request?.bidirectional ?? Boolean(previousPair);
     if (enabled) {
       const inversePrevious = inverse;
-      if (!inverse) {
+      const requestedName = request?.inverseName?.trim();
+      if (!inverse || (requestedName && requestedName !== inverse.name)) {
+        const sameDatabase = config.targetDatabaseId === next.parent_id;
         const siblings = await this.execute<{name: string | null; id: string; data: string}>({
-          text: 'SELECT id,name,data FROM page_columns WHERE parent_id=? AND deleted_at IS NULL', values: [config.targetDatabaseId],
+          text: 'SELECT id,name,data FROM page_columns WHERE parent_id=? AND id<>? AND deleted_at IS NULL',
+          values: [config.targetDatabaseId, inverse?.id ?? next.id],
         }, 'query');
         const [parent] = await this.execute<{data: string}>({text: 'SELECT data FROM pages WHERE id=?', values: [config.targetDatabaseId]}, 'query');
-        const [source] = await this.execute<{title: string | null}>({text: 'SELECT title FROM pages WHERE id=?', values: [next.parent_id]}, 'query');
-        const name = allocateDuplicateLabel(request?.inverseName ?? source?.title ?? 'Relação',
-          [...siblings.map(c => c.name), ...(config.targetDatabaseId === next.parent_id ? [next.name] : [])], 1);
         const reserved = collectReservedPublicKeys(siblings.map(c => ({id: c.id, label: c.name, publicKey: JSON.parse(c.data || '{}').publicKey})), 'coluna');
         collectPageColumnReservations(parent?.data ? JSON.parse(parent.data) : {}).forEach(key => reserved.add(key));
-        if (config.targetDatabaseId === next.parent_id && next.data.publicKey) reserved.add(next.data.publicKey.key);
-        inverse = {id: ulid(), name, type: 'relation', parent_id: config.targetDatabaseId, data: {
-          publicKey: reconcilePublicKeyMetadata(name, 'coluna', null, reserved),
-          relation: {version: 1, targetDatabaseId: next.parent_id, cardinality: request?.inverseCardinality ?? 'many', inverseColumnId: next.id},
-        }} as Schema.PageColumn;
-      } else {
-        inverse = {...inverse, data: {...inverse.data, relation: {...inverse.data.relation!,
-          ...(request?.inverseCardinality && {cardinality: request.inverseCardinality})}}};
-        // Existing inverse names are edited through their own header to preserve public-key history.
+        if (sameDatabase && next.data.publicKey) {
+          reserved.add(next.data.publicKey.key);
+          next.data.publicKey.aliases.forEach(alias => reserved.add(alias));
+        }
+        if (inverse) {
+          const name = requestedName ?? inverse.name;
+          const publicKey = reconcilePublicKeyMetadata(name, 'coluna', inverse.data.publicKey, reserved, {
+            forceRename: normalizePublicKey(inverse.name, 'coluna') !== normalizePublicKey(name, 'coluna'),
+          });
+          inverse = {...inverse, name, data: {...inverse.data, publicKey}};
+        } else {
+          const [source] = await this.execute<{title: string | null}>({text: 'SELECT title FROM pages WHERE id=?', values: [next.parent_id]}, 'query');
+          const name = allocateDuplicateLabel(requestedName ?? source?.title ?? 'Relação',
+            [...siblings.map(c => c.name), ...(sameDatabase ? [next.name] : [])], 1);
+          inverse = {id: ulid(), name, type: 'relation', parent_id: config.targetDatabaseId, data: {
+            publicKey: reconcilePublicKeyMetadata(name, 'coluna', null, reserved),
+            relation: {version: 1, targetDatabaseId: next.parent_id, cardinality: 'many', inverseColumnId: next.id},
+          }} as Schema.PageColumn;
+        }
+      }
+      if (request?.inverseCardinality) {
+        inverse = {...inverse, data: {...inverse.data, relation: {...inverse.data.relation!, cardinality: request.inverseCardinality}}};
       }
       config.inverseColumnId = inverse.id;
       await this.access(p, inverse.parent_id!, inverse, userId, true);

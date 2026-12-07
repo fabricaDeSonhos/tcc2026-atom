@@ -172,6 +172,31 @@ describe('Relation snapshots, cardinality and SQL links',()=>{
       expect(f.sqlite.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
     } finally {f.sqlite.close();}
   });
+  it('renames the paired property and edits its limit from either database while preserving links and aliases', async () => {
+    const f = await fixture();
+    try {
+      const local = await f.pair();
+      const remoteId = local.data.relation!.inverseColumnId!;
+      await f.repo.write(local, a, [x], owner, null);
+
+      const {inverse: remote} = await f.repo.saveDefinition(local, local, {
+        version: 1, targetDatabaseId: target, inverseName: 'Itens vinculados', inverseCardinality: 'one',
+      }, owner);
+      expect(remote).toMatchObject({id: remoteId, name: 'Itens vinculados', data: {
+        publicKey: {key: 'itens_vinculados', aliases: ['origem']},
+        relation: {inverseColumnId: local.id, cardinality: 'one'},
+      }});
+
+      await f.repo.saveDefinition(remote!, remote!, {
+        version: 1, targetDatabaseId: source, inverseName: 'Pedidos vinculados', inverseCardinality: 'one',
+      }, owner);
+      expect(f.definition(local.id)).toMatchObject({name: 'Pedidos vinculados', data: {
+        relation: {inverseColumnId: remoteId, cardinality: 'one'},
+      }});
+      expect(f.ids(a, local.id)).toEqual([x]);
+      expect(f.ids(x, remoteId)).toEqual([a]);
+    } finally {f.sqlite.close();}
+  });
   it('enforces N:1 on the inverse and rolls back the entire attempted link',async()=>{
     const f=await fixture();try {
       const c=await f.pair('one'), inverse=c.data.relation!.inverseColumnId!;

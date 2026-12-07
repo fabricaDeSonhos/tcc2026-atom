@@ -5,11 +5,10 @@ import type { Schema } from "@/db/schemas/index";
 export class UserController implements IBaseController<Schema.User> {
   private db: Model<Schema.User> = db.users;
 
-  // O SELECT * traz a coluna password_hash em runtime (mesmo o tipo sendo
-  // Schema.User). Removemos antes de devolver qualquer usuário ao cliente.
+  // O model retorna as colunas de autenticação em runtime.
   private sanitize(user: Schema.User): Schema.User {
-    const { password_hash, ...safe } = user as Schema.User & { password_hash?: unknown };
-    return safe as Schema.User;
+    const { password_hash, token_version, ...safe } = user as Schema.User & Partial<Schema.UserCredentials>;
+    return safe;
   }
 
   async all(lookup?: LookupsConfig<Schema.User>) {
@@ -59,14 +58,11 @@ export class UserController implements IBaseController<Schema.User> {
 
   async update(lookup: LookupValues<Schema.User>, data: UpdateValues<Schema.User>) {
     try {
-      const updated = await this.db.update(data, lookup);
+      const updated = await this.db.updateAndFind(data, lookup);
 
       if (!updated) throw new Error("Failed to update user");
 
-      // db.update only returns a boolean, so we re-fetch to hand back the fresh entity
-      const user = await this.db.find(lookup);
-
-      return user ? this.sanitize(user) : null;
+      return this.sanitize(updated);
     } catch (error) {
       if (error instanceof Error) {
         console.error(`[${error.cause}] ${error.message}`);

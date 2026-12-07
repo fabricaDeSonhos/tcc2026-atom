@@ -5,6 +5,7 @@ import middleware from '@/services/auth/middleware';
 import { requirePageAccess } from '@/services/auth/page-access-middleware';
 import { StatusCode } from '@/services/http/status-code';
 import pageRelationRepository, { PageRelationError } from '@/repositories/page-relation-repository';
+import mentions from '@/repositories/mention-repository';
 
 export class PageRelationRouter extends ApplicationRouter {
   protected registerRoutes(): void {
@@ -13,12 +14,15 @@ export class PageRelationRouter extends ApplicationRouter {
 
   private async listOptions(request: Request, response: Response): Promise<Response> {
     try {
+      const pageId = routeParam(request, 'id');
+      const actor = authenticatedUserId(request);
       const result = await pageRelationRepository.listOptions(
-        routeParam(request, 'id'),
-        authenticatedUserId(request),
+        pageId,
+        actor,
         typeof request.query.search === 'string' ? request.query.search : undefined,
         typeof request.query.cursor === 'string' ? request.query.cursor : undefined,
         typeof request.query.limit === 'string' ? Number(request.query.limit) : undefined,
+        titles => mentions.resolveTitles(actor, {pageId}, titles),
       );
       return response.status(StatusCode.OK).json(result);
     } catch (error) {

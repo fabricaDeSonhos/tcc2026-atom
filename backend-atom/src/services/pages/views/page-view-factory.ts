@@ -1,4 +1,5 @@
 import { ulid } from "ulid";
+import { emptyDashboard } from '@/contracts/dashboard';
 import type { Schema } from "@/db/schemas/index";
 import type {
   PageViewCreateInput,
@@ -69,6 +70,7 @@ export class PageViewFactory {
         order: snapshot.nextOrder(),
         ...(input.form && { form: input.form }),
         ...(input.heatmap && { heatmap: input.heatmap }),
+        ...(input.kind === 'dashboard' && { dashboard: emptyDashboard() }),
       },
     };
   }

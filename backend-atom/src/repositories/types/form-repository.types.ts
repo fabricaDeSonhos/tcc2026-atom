@@ -8,9 +8,17 @@ export interface FormSubmissionRecord extends Schema.PageFormSubmission {
   flow_data?: string | null;
 }
 
+export interface DocumentSubmissionGuard {
+  id: string;
+  version: number;
+  tokenHash: string;
+  ownerId: string;
+}
+
 export interface CommitFormSubmissionInput {
   publication: FormPublicationRecord;
   expectedSubmitTokenHash: string | null;
+  documentGuard?: DocumentSubmissionGuard;
   submissionId: NonEmptyString;
   rowId: NonEmptyString;
   title: string | null;

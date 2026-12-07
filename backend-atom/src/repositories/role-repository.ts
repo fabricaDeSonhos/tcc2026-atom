@@ -69,12 +69,12 @@ export class RoleStore {
 
   async members(scope: AccessScope, scopeId: string): Promise<MemberRecord[]> {
     const [rows] = await rqlite<MemberRecord & { roles: unknown }>([[
-      `SELECT u.id, m.id AS membershipId, u.name, u.email, role.id AS roleId, role.name AS roleName, role.roles
+      `SELECT u.id, m.id AS "membershipId", u.name, u.email, role.id AS "roleId", role.name AS "roleName", role.roles
         FROM ${SCOPE_TABLES[scope].members} m JOIN users u ON u.id = m.user_id
         LEFT JOIN ${scope}_roles role ON role.id = m.${scope}_member_role_id AND role.${scope}_id = m.${scope}_id AND role.deleted_at IS NULL
         WHERE m.${scope}_id = ? AND m.deleted_at IS NULL
         UNION ALL
-        SELECT u.id, u.id AS membershipId, u.name, u.email, NULL, NULL, NULL
+        SELECT u.id, u.id AS "membershipId", u.name, u.email, NULL, NULL, NULL
         FROM ${SCOPE_TABLES[scope].resource} resource JOIN users u ON u.id = resource.${SCOPE_TABLES[scope].owner}
         WHERE resource.id = ? AND NOT EXISTS (
           SELECT 1 FROM ${SCOPE_TABLES[scope].members} m

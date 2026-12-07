@@ -107,7 +107,7 @@ describe("PageViewController", () => {
       const result = await pageViewController.createView(PAGE_ID, {
         type: kind,
         name: "Nova view",
-        title: { key: "title", column_name: "Docente" },
+        title: { key: "title", column_name: "Gestor" },
       });
 
       expect(result).toMatchObject({
@@ -119,7 +119,7 @@ describe("PageViewController", () => {
         expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
         expect.objectContaining({
           filters: { version: 2, updatedAt: null, clauses: [], groupBy: [], passthrough: [] },
-          title: expect.objectContaining({ key: "title", column_name: "Docente" }),
+          title: expect.objectContaining({ key: "title", column_name: "Gestor" }),
         }),
       );
       expect(result.ok && result.data.data[OTHER_VIEW_ID]).toEqual(existing);
@@ -510,6 +510,43 @@ describe("PageViewController", () => {
     mocks.columns.findAll.mockResolvedValue([column()]);
     expect(await pageViewPatchController.patchView(PAGE_ID, VIEW_ID, { gridPropertyIds: [OTHER_VIEW_ID] })).toMatchObject({ ok: false, reason: 'validation' });
     expect(mocks.pageJson.updatePageJsonPaths).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('persiste a visibilidade dos nomes das propriedades da Grid (%s)', async (gridShowPropertyLabels) => {
+    const view = { view: 'grid', name: 'Grade', gridPropertyIds: [COLUMN_ID] };
+    mocks.pages.find.mockResolvedValueOnce(page({ [VIEW_ID]: view }))
+      .mockResolvedValueOnce(page({ [VIEW_ID]: { ...view, gridShowPropertyLabels } }));
+    mocks.columns.findAll.mockResolvedValue([column()]);
+
+    const result = await pageViewPatchController.patchView(PAGE_ID, VIEW_ID, { gridShowPropertyLabels });
+    expect(result).toMatchObject({ ok: true, data: { view: { gridPropertyIds: [COLUMN_ID], gridShowPropertyLabels } } });
+    expect(mocks.pageJson.updatePageJsonPaths).toHaveBeenCalledWith(PAGE_ID, [
+      { path: [VIEW_ID, 'gridShowPropertyLabels'], value: gridShowPropertyLabels },
+    ], VIEW_ID);
+  });
+
+  it('recusa um valor não booleano para a visibilidade dos nomes na Grid', async () => {
+    mocks.pages.find.mockResolvedValue(page({ [VIEW_ID]: { view: 'grid' } }));
+    mocks.columns.findAll.mockResolvedValue([]);
+    const result = await pageViewPatchController.patchView(PAGE_ID, VIEW_ID, { gridShowPropertyLabels: 'false' });
+    expect(result).toMatchObject({ ok: false, reason: 'validation' });
+    expect(mocks.pageJson.updatePageJsonPaths).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { input: '  Nova tarefa  ', label: 'Nova tarefa' },
+    { input: '', label: '' },
+  ])('persiste o texto do botão de criar página: $label', async ({ input, label }) => {
+    const view = { view: 'table', name: 'Tarefas', createPageButtonLabel: 'Adicionar' };
+    mocks.pages.find.mockResolvedValueOnce(page({ [VIEW_ID]: view }))
+      .mockResolvedValueOnce(page({ [VIEW_ID]: { ...view, createPageButtonLabel: label } }));
+    mocks.columns.findAll.mockResolvedValue([]);
+
+    const result = await pageViewPatchController.patchView(PAGE_ID, VIEW_ID, { createPageButtonLabel: input });
+    expect(result).toMatchObject({ ok: true, data: { view: { createPageButtonLabel: label } } });
+    expect(mocks.pageJson.updatePageJsonPaths).toHaveBeenCalledWith(PAGE_ID, [
+      { path: [VIEW_ID, 'createPageButtonLabel'], value: label },
+    ], VIEW_ID);
   });
 
   it("persiste apenas colunas compatíveis na configuração do calendário", async () => {

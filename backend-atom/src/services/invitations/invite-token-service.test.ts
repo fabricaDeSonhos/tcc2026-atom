@@ -9,10 +9,10 @@ const invite: InviteRecord = {
   id: "01KXDN4AXN6QJBTZTCWP1JWVW4",
   scopeType: "workspace",
   scopeId: "01KXDN4AXN6QJBTZTCWP1JWVW5",
-  scopeName: "Workspace IFC",
+  scopeName: "Workspace Acme",
   roleId: "01KXDN4AXN6QJBTZTCWP1JWVW6",
   roleName: "Membro",
-  recipientEmail: "helder@ifc.estudantes.edu.br",
+  recipientEmail: "alex@acme.example",
   authorId: "01KXDN4AXN6QJBTZTCWP1JWVW7",
   authorName: "Admin",
   status: "pending",
@@ -43,10 +43,10 @@ describe("InviteTokenService", () => {
       valid: true,
       scopeType: "workspace",
       scopeId: invite.scopeId,
-      scopeName: "Workspace IFC",
+      scopeName: "Workspace Acme",
       roleName: "Membro",
       authorName: "Admin",
-      recipientEmail: "helder@ifc.estudantes.edu.br",
+      recipientEmail: "alex@acme.example",
       expiresAt: invite.expiresAt,
       acceptanceLimit: 1,
       acceptanceCount: 0,
@@ -65,11 +65,11 @@ describe("InviteTokenService", () => {
 
     await expect(service.resolveForRegistration(
       token,
-      " HELDER@IFC.ESTUDANTES.EDU.BR ",
+      " ALEX@ACME.EXAMPLE ",
     )).resolves.toEqual({ valid: true, inviteId: invite.id });
     await expect(service.resolveForRegistration(
       token,
-      "outro@ifc.estudantes.edu.br",
+      "outro@acme.example",
     )).resolves.toEqual({ valid: false });
   });
 
@@ -96,7 +96,7 @@ describe("InviteTokenService", () => {
     await expect(service.previewById(invite.id)).resolves.toEqual({
       scopeType: "workspace",
       scopeId: invite.scopeId,
-      scopeName: "Workspace IFC",
+      scopeName: "Workspace Acme",
       roleName: "Membro",
       authorName: "Admin",
     });

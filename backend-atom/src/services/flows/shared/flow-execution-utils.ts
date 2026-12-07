@@ -57,6 +57,7 @@ export const normalizeFlowCellValue = (
     case 'text':
       return typeof value === 'string' ? value : String(value ?? '');
     case 'select':
+    case 'multi-select':
     case 'date':
     case 'flow':
       return value;
@@ -105,6 +106,8 @@ export const buildFlowExecutionPlan = (
     effects: {
       emailsQueued: runtime.emails.length,
       valuesUpdated: runtime.valueWrites.size,
+      ...(runtime.alerts.length > 0 && { alertsCreated: runtime.alerts.length }),
+      ...(runtime.alertRecipientsSkipped > 0 && { alertRecipientsSkipped: runtime.alertRecipientsSkipped }),
     },
   };
 
@@ -122,5 +125,6 @@ export const buildFlowExecutionPlan = (
       data,
     })),
     emails: runtime.emails,
+    alerts: runtime.alerts,
   };
 };

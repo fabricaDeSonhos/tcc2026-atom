@@ -1,5 +1,7 @@
+import { isUlid } from '@/utils/ulid';
 import type { Schema } from '@/db/schemas/index';
 import {
+  FLOW_ALERT_MAX_TITLE,
   FLOW_MAX_NODES,
   FLOW_MAX_TEXT,
   flowRecipientKeys,
@@ -7,7 +9,7 @@ import {
 } from '@/services/flows/shared/flow-definition-utils';
 
 const NODE_TYPES = new Set(['start', 'email', 'set_value', 'switch', 'callback']);
-const STEP_TYPES = new Set(['email', 'set_value', 'switch']);
+const STEP_TYPES = new Set(['email', 'set_value', 'switch', 'create_alert']);
 const OPERATORS = new Set<Schema.FlowSwitchOperator>([
   'equals', 'not_equals', 'contains', 'greater_than', 'less_than', 'is_empty', 'is_not_empty',
 ]);
@@ -147,6 +149,17 @@ const parseStepV2 = (
   const id = nodeId(raw.id);
   register(id);
   switch (raw.type) {
+    case 'create_alert': {
+      const ids: unknown = config.recipientIds;
+      if (!Array.isArray(ids) || !ids.length || ids.length > FLOW_MAX_NODES || !ids.every(isUlid)) {
+        throw new Error('Selecione os destinatários do alerta');
+      }
+      return { id, type: 'create_alert', config: {
+        recipientIds: [...new Set(ids)],
+        title: requiredText(config.title, 'Título do alerta', FLOW_ALERT_MAX_TITLE),
+        message: requiredText(config.message, 'Mensagem do alerta'),
+      } };
+    }
     case 'email':
       return { id, type: 'email', config: parseEmailConfig(config) };
     case 'set_value':

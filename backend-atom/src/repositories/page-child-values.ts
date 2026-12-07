@@ -6,18 +6,22 @@ import relationWrites from '@/repositories/page-relation-write-repository';
 import locks from '@/repositories/column-lock-repository';
 import {pageCellUpsertStatement} from '@/repositories/page-cell-statements';
 import {accessGuard} from '@/repositories/scoped-access-repository';
+import {isUlid} from '@/utils/ulid';
 
 export class PageChildInputError extends Error {
-  constructor(message: string, public readonly status: 400 | 403 | 409 = 400) { super(message); }
+  constructor(message: string, public readonly status: 400 | 403 | 404 | 409 = 400) { super(message); }
 }
 
-export function assertChildInput(input: {title?: unknown; values?: unknown}): void {
+export function assertChildInput(input: {title?: unknown; values?: unknown; templatePageId?: unknown}): void {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new PageChildInputError('Página inválida');
   if (input.title !== undefined && input.title !== null && typeof input.title !== 'string') {
     throw new PageChildInputError('Título inválido');
   }
   if (input.values !== undefined && (!input.values || typeof input.values !== 'object' || Array.isArray(input.values))) {
     throw new PageChildInputError('Propriedades inválidas');
+  }
+  if (input.templatePageId !== undefined && !isUlid(input.templatePageId)) {
+    throw new PageChildInputError('Modelo de página inválido');
   }
 }
 

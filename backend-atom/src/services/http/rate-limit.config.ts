@@ -22,7 +22,7 @@ import { clusterRateStore } from '@/services/http/cluster-rate-store';
  * sem ele o IP visto aqui seria o do proxy, e o limite valeria para TODOS
  * os usuários juntos.
  *
- * O perfil de campus compartilha as cotas via Redis/Sentinel. Sem esse perfil,
+ * O perfil de cluster compartilha as cotas via Redis/Sentinel. Sem esse perfil,
  * o servidor único mantém o store padrão em memória.
  */
 const envInt = (name: string, fallback: number): number => {

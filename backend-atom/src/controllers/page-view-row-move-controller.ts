@@ -1,4 +1,4 @@
-import store, {PageViewRowMoveError, PageViewRowMoveStore} from '@/repositories/page-view-row-move-repository';
+import store, {PageViewRowMoveError, PageViewRowMoveStore, type CommittedPageViewRowMove} from '@/repositories/page-view-row-move-repository';
 import type {PageViewRowMoveInput, PageViewRowMoveResult} from '@/services/pages/views/page-view-query-contract';
 import {isJsonRecord, isUlid} from '@/services/pages/views/page-view-parsers';
 import type {ServiceResult} from '@/controllers/types/service-result.types';
@@ -20,7 +20,7 @@ export function parsePageViewRowMove(raw: unknown): PageViewRowMoveInput {
 
 export class PageViewRowMoveController {
   constructor(private readonly positions: PageViewRowMoveStore = store) {}
-  async move(parentId: string, viewId: string, userId: string, raw: unknown): Promise<ServiceResult<PageViewRowMoveResult> & {confirmed?: PageViewRowMoveResult}> {
+  async move(parentId: string, viewId: string, userId: string, raw: unknown): Promise<ServiceResult<CommittedPageViewRowMove> & {confirmed?: PageViewRowMoveResult}> {
     try {
       if (!isUlid(parentId) || !isUlid(viewId) || !isUlid(userId)) throw new PageViewRowMoveError('validation', 'Página ou view inválida');
       return {ok: true, data: await this.positions.move(parentId, viewId, userId, parsePageViewRowMove(raw))};

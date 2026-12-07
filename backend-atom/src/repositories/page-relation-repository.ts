@@ -6,7 +6,7 @@ import { ULID_RE } from '@/utils/ulid';
 import {cellJsonSql, cellTypeSql, cellValueSql} from '@/repositories/page-json-value-sql';
 
 export interface RelationCatalogPage {
-  items: Array<{ id: string; title: string | null }>;
+  items: Array<{ id: string; title: string | null; displayTitle?: string }>;
   nextCursor: string | null;
 }
 
@@ -15,6 +15,16 @@ export class PageRelationError extends Error {
     super(message);
   }
 }
+
+interface RollupPlan {
+  config: Schema.RollupConfig;
+  targetDatabaseId: string;
+  result: Schema.RollupResult;
+  nested?: RollupPlan;
+}
+
+const MAX_ROLLUP_DEPTH = 16;
+const MAX_NESTED_ROLLUP_LINKS = 50_000;
 
 function asObject(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -71,14 +81,19 @@ export class PageRelationRepository {
   }
 
   async invalidateDatabasesReferencingPage(targetPageId: string): Promise<Array<{ pageId: string }>> {
-    if (!ULID_RE.test(targetPageId)) return [];
+    return this.invalidateDatabasesReferencingPages([targetPageId]);
+  }
+
+  async invalidateDatabasesReferencingPages(targetPageIds: readonly string[]): Promise<Array<{ pageId: string }>> {
+    const targets = targetPageIds.filter((id) => ULID_RE.test(id));
+    if (!targets.length) return [];
     const databases = await this.execute<{ page_id: string }>({
       text: `SELECT DISTINCT definition.parent_id AS page_id FROM page_columns_values cell
         JOIN page_columns definition ON definition.id=cell.page_column_id AND definition.type='relation'
         JOIN page_relation_links relation ON relation.source_cell_id=cell.id
         JOIN pages source ON source.id=definition.parent_id AND source.deleted_at IS NULL
-        WHERE relation.target_page_id=? AND definition.deleted_at IS NULL`,
-      values: [targetPageId],
+        WHERE relation.target_page_id IN (SELECT value FROM json_each(?)) AND definition.deleted_at IS NULL`,
+      values: [JSON.stringify(targets)],
     }, 'query');
     return this.touchDatabases(databases.map((entry) => entry.page_id));
   }
@@ -96,7 +111,7 @@ export class PageRelationRepository {
     return this.touchDatabases(databases.map((entry) => entry.page_id));
   }
 
-  async validateRelationConfig(sourceDatabaseId: string, config: Schema.RelationConfig, userId: string): Promise<void> {
+  async validateRelationConfig(sourceDatabaseId: string, config: Schema.RelationConfig, userId: string, {requireChildren = true} = {}): Promise<void> {
     if (!ULID_RE.test(sourceDatabaseId) || !ULID_RE.test(config.targetDatabaseId)) {
       throw new PageRelationError(400, 'Configuração de Relação inválida');
     }
@@ -112,15 +127,20 @@ export class PageRelationRepository {
         JOIN workspace_members target_member ON target_member.workspace_id=source_member.workspace_id
         JOIN target_anc ON target_anc.id=target_member.page_root_id
         WHERE source_member.deleted_at IS NULL AND target_member.deleted_at IS NULL
-          AND EXISTS (SELECT 1 FROM page_edges child_edge JOIN pages child ON child.id=child_edge.child_id
-            WHERE child_edge.parent_id=? AND child.deleted_at IS NULL)
+          AND (NOT ? OR EXISTS (SELECT 1 FROM page_edges child_edge JOIN pages child ON child.id=child_edge.child_id
+            WHERE child_edge.parent_id=? AND child.deleted_at IS NULL))
           AND ${targetGuard.text} LIMIT 1`,
-      values: [sourceDatabaseId, config.targetDatabaseId, config.targetDatabaseId, ...targetGuard.values],
+      values: [sourceDatabaseId, config.targetDatabaseId, requireChildren ? 1 : 0, config.targetDatabaseId, ...targetGuard.values],
     }, 'query');
     if (!rows[0]) throw new PageRelationError(403, 'A Relação deve apontar para uma página com filhos legível do mesmo workspace');
   }
 
-  async validateRollupConfig(parentId: string, config: Schema.RollupConfig, userId: string): Promise<Schema.RollupResult> {
+  async validateRollupConfig(parentId: string, config: Schema.RollupConfig, userId: string, columnId?: string): Promise<Schema.RollupResult> {
+    return (await this.planRollup(parentId, config, userId, new Set(columnId ? [columnId] : []))).result;
+  }
+
+  private async planRollup(parentId: string, config: Schema.RollupConfig, userId: string, visited: Set<string>): Promise<RollupPlan> {
+    if (visited.size > MAX_ROLLUP_DEPTH) throw new PageRelationError(400, 'O Resumo excedeu o limite de propriedades encadeadas');
     const [relation] = await this.execute<{ id: string; data: string }>({
       text: `SELECT id,data FROM page_columns WHERE id=? AND parent_id=? AND type='relation' AND deleted_at IS NULL`,
       values: [config.relationColumnId, parentId],
@@ -130,18 +150,27 @@ export class PageRelationRepository {
     const target = relationConfig({ data: parsed });
     if (!target) throw new PageRelationError(400, 'A coluna de Relação está sem configuração');
     await this.validateRelationConfig(parentId, target, userId);
-    if (config.operation === 'count') return { type: 'numeric' };
+    const plan = { config, targetDatabaseId: target.targetDatabaseId };
+    if (config.operation === 'count') return { ...plan, result: { type: 'numeric' } };
+    const targetColumnId = config.targetColumnId!;
+    if (visited.has(targetColumnId)) throw new PageRelationError(400, 'O Resumo não pode depender de si mesmo');
     const [numeric] = await this.execute<{ type: string; data: string | null }>({
-      text: `SELECT type,data FROM page_columns WHERE id=? AND parent_id=? AND type='numeric' AND deleted_at IS NULL`,
-      values: [config.targetColumnId, target.targetDatabaseId],
+      text: `SELECT type,data FROM page_columns WHERE id=? AND parent_id=? AND type IN ('numeric','extract_as') AND deleted_at IS NULL`,
+      values: [targetColumnId, plan.targetDatabaseId],
     }, 'query');
     if (!numeric) throw new PageRelationError(400, 'A propriedade do Resumo deve ser numérica');
     const data = asObject(numeric.data ? JSON.parse(numeric.data) : null);
+    if (numeric.type === 'extract_as') {
+      const nestedConfig = rollupConfig({ data });
+      if (!nestedConfig) throw new PageRelationError(400, 'A propriedade de origem está sem configuração de Resumo');
+      visited.add(targetColumnId);
+      const nested = await this.planRollup(plan.targetDatabaseId, nestedConfig, userId, visited);
+      return { ...plan, nested, result: nested.result };
+    }
     const format = data.format === 'percentage' || data.format === 'currency' ? data.format : undefined;
     return {
-      type: 'numeric',
-      ...(format && { format }),
-      ...(format === 'currency' && data.currency === 'BRL' && { currency: 'BRL' }),
+      ...plan,
+      result: { type: 'numeric', ...(format && { format }), ...(format === 'currency' && data.currency === 'BRL' && { currency: 'BRL' }) },
     };
   }
 
@@ -229,20 +258,38 @@ export class PageRelationRepository {
     return { items, nextCursor: rows.length > size ? items.at(-1)?.id ?? null : null };
   }
 
-  async listOptions(databaseId: string, userId: string, search?: string, cursor?: string, limit?: number): Promise<RelationCatalogPage> {
+  async listOptions(databaseId: string, userId: string, search?: string, cursor?: string, limit?: number,
+    resolveTitles?: (titles: (string | null)[]) => Promise<(string | null)[]>): Promise<RelationCatalogPage> {
     if (!ULID_RE.test(databaseId) || (cursor !== undefined && !ULID_RE.test(cursor))) throw new PageRelationError(400, 'Paginação inválida');
     const databaseGuard = accessGuard('page', databaseId, userId, 'read', 'view');
     const rowGuard = correlatedPageReadGuard('candidate.id', userId), size = limitOf(limit), normalized = simplifyText(search?.trim() ?? '');
     const title = simplifySqlText("COALESCE(candidate.title,'')");
-    const rows = await this.execute<{ id: string; title: string | null }>({
-      text: `SELECT candidate.id,candidate.title FROM pages candidate JOIN page_edges edge ON edge.child_id=candidate.id
-        WHERE edge.parent_id=? AND candidate.deleted_at IS NULL AND candidate.id>? AND ${databaseGuard.text} AND ${rowGuard.text}
-          AND (?='' OR instr(${title},?)>0)
-        ORDER BY candidate.id LIMIT ?`,
-      values: [databaseId, cursor ?? '', ...databaseGuard.values, ...rowGuard.values, normalized, normalized, size + 1],
-    }, 'query');
-    const items = rows.slice(0, size);
-    return { items, nextCursor: rows.length > size ? items.at(-1)?.id ?? null : null };
+    const searchTitles = Boolean(resolveTitles && normalized);
+    const batchSize = searchTitles ? 50 : size;
+    const items: RelationCatalogPage['items'] = [];
+    let after = cursor ?? '';
+    // A typed search can also match the display value of a formula mention.
+    // Bound the work per request and let the cursor continue the scan.
+    for (let batch = 0; batch < (searchTitles ? 2 : 1); batch++) {
+      const rows = await this.execute<{ id: string; title: string | null }>({
+        text: `SELECT candidate.id,candidate.title FROM pages candidate JOIN page_edges edge ON edge.child_id=candidate.id
+          WHERE edge.parent_id=? AND candidate.deleted_at IS NULL AND candidate.id>? AND ${databaseGuard.text} AND ${rowGuard.text}
+            AND (?='' OR instr(${title},?)>0${searchTitles ? " OR instr(candidate.title,'@{')>0" : ''})
+          ORDER BY candidate.id LIMIT ?`,
+        values: [databaseId, after, ...databaseGuard.values, ...rowGuard.values, normalized, normalized, batchSize + 1],
+      }, 'query');
+      const candidates = rows.slice(0, batchSize);
+      const labels = resolveTitles ? await resolveTitles(candidates.map(row => row.title)) : [];
+      for (const [index, row] of candidates.entries()) {
+        after = row.id;
+        const label = labels[index];
+        if (searchTitles && !simplifyText(label ?? row.title ?? '').includes(normalized)) continue;
+        items.push(label != null && label !== row.title ? {...row, displayTitle: label} : row);
+        if (items.length === size) return {items, nextCursor: index + 1 < rows.length ? after : null};
+      }
+      if (rows.length <= batchSize) return {items, nextCursor: null};
+    }
+    return {items, nextCursor: after};
   }
 
   async resolveVisibleTargets(ids: readonly string[], userId: string): Promise<Record<string, { id: string; title: string | null }>> {
@@ -260,25 +307,72 @@ export class PageRelationRepository {
     return result;
   }
 
-  async resolveRollupValues(column: { data: unknown }, sourcePageIds: readonly string[], userId: string): Promise<Record<string, number | null>> {
+  async resolveRollupValues(column: { id: string; parent_id: string | null; data: unknown }, sourcePageIds: readonly string[], userId: string,
+    { emptySumAsNull = false } = {},
+  ): Promise<Record<string, number | null>> {
     const config = rollupConfig(column);
-    if (!config || sourcePageIds.length === 0) return {};
+    if (!config || !column.parent_id || sourcePageIds.length === 0) return {};
+    try {
+      const plan = await this.planRollup(column.parent_id, config, userId, new Set([column.id]));
+      const values: Record<string, number | null> = {};
+      const batchSize = plan.nested ? 50 : sourcePageIds.length;
+      for (let offset = 0; offset < sourcePageIds.length; offset += batchSize) {
+        const batch = sourcePageIds.slice(offset, offset + batchSize);
+        Object.assign(values, await this.evaluateRollup(plan, batch, userId, { links: MAX_NESTED_ROLLUP_LINKS }));
+      }
+      // Keep the displayed SUM identity while letting formulas detect absence.
+      if (config.operation === 'sum' && !emptySumAsNull) {
+        for (const id of sourcePageIds) values[id] ??= 0;
+      }
+      return values;
+    } catch (error) {
+      if (error instanceof PageRelationError) return {};
+      throw error;
+    }
+  }
+
+  private async evaluateRollup(plan: RollupPlan, sourcePageIds: readonly string[], userId: string, remaining: { links: number }): Promise<Record<string, number | null>> {
+    const { config, targetDatabaseId, nested } = plan;
+    const { operation } = config;
+    const initialValue = operation === 'count' ? 0 : null;
+    const resolved: Record<string, number | null> = Object.fromEntries(sourcePageIds.map(id => [id, initialValue]));
     const guard = correlatedPageReadGuard('target.id', userId);
-    const aggregate = config.operation === 'count'
+    const joins = `FROM page_columns_values cell
+      JOIN page_relation_links relation ON relation.source_cell_id=cell.id
+      JOIN pages target ON target.id=relation.target_page_id AND target.deleted_at IS NULL
+      JOIN page_edges edge ON edge.child_id=target.id AND edge.parent_id=?`;
+    const where = `WHERE cell.page_column_id=? AND cell.page_id IN (SELECT value FROM json_each(?)) AND ${guard.text}`;
+    const whereValues = [config.relationColumnId, JSON.stringify(sourcePageIds), ...guard.values];
+    if (nested) {
+      const links = await this.execute<{ source_page_id: string; target_page_id: string }>({
+        text: `SELECT cell.page_id AS source_page_id, target.id AS target_page_id ${joins} ${where} LIMIT ?`,
+        values: [targetDatabaseId, ...whereValues, remaining.links + 1],
+      }, 'query');
+      remaining.links -= links.length;
+      if (remaining.links < 0) throw new PageRelationError(400, 'O Resumo excedeu o limite de vínculos encadeados');
+      if (!links.length) return resolved;
+      const targets = [...new Set(links.map(link => link.target_page_id))];
+      const values = await this.evaluateRollup(nested, targets, userId, remaining);
+      for (const link of links) {
+        const value = values[link.target_page_id];
+        if (value == null) continue;
+        const current = resolved[link.source_page_id];
+        if (operation === 'sum') resolved[link.source_page_id] = (current ?? 0) + value;
+        else if (current == null || (operation === 'min' ? value < current : value > current)) resolved[link.source_page_id] = value;
+      }
+      return resolved;
+    }
+
+    const aggregate = operation === 'count'
       ? 'COUNT(target.id)'
-      : `${config.operation.toUpperCase()}(CASE WHEN ${cellTypeSql('value')} IN ('integer','real') THEN ${cellValueSql('value')} END)`;
+      : `${operation.toUpperCase()}(CASE WHEN ${cellTypeSql('value')} IN ('integer','real') THEN ${cellValueSql('value')} END)`;
     const rows = await this.execute<{ source_page_id: string; result: number | null }>({
-      text: `SELECT cell.page_id AS source_page_id,${aggregate} AS result FROM page_columns_values cell
-        JOIN page_relation_links relation ON relation.source_cell_id=cell.id
-        JOIN pages target ON target.id=relation.target_page_id AND target.deleted_at IS NULL
-        ${config.operation === 'count' ? '' : 'LEFT JOIN page_columns_values value ON value.page_id=target.id AND value.page_column_id=?'}
-        WHERE cell.page_column_id=? AND cell.page_id IN (${sourcePageIds.map(() => '?').join(',')})
-          AND ${guard.text} GROUP BY cell.page_id`,
-      values: [...(config.operation === 'count' ? [] : [config.targetColumnId]), config.relationColumnId, ...sourcePageIds, ...guard.values],
+      text: `SELECT cell.page_id AS source_page_id,${aggregate} AS result ${joins}
+        ${operation === 'count' ? '' : 'LEFT JOIN page_columns_values value ON value.page_id=target.id AND value.page_column_id=?'}
+        ${where} GROUP BY cell.page_id`,
+      values: [targetDatabaseId, ...(operation === 'count' ? [] : [config.targetColumnId]), ...whereValues],
     }, 'query');
-    const resolved: Record<string, number | null> = {};
-    sourcePageIds.forEach((id) => { resolved[id] = config.operation === 'min' || config.operation === 'max' ? null : 0; });
-    rows.forEach((row) => { resolved[row.source_page_id] = row.result ?? (config.operation === 'min' || config.operation === 'max' ? null : 0); });
+    rows.forEach(row => { resolved[row.source_page_id] = row.result ?? initialValue; });
     return resolved;
   }
 
@@ -298,7 +392,7 @@ export class PageRelationRepository {
       const config = rollupConfig(column);
       if (!config) return column;
       try {
-        const rollupResult = await this.validateRollupConfig(column.parent_id, config, userId);
+        const rollupResult = await this.validateRollupConfig(column.parent_id, config, userId, column.id);
         return { ...column, data: { ...asObject(column.data), rollupResult } } as T;
       } catch {
         const data = { ...asObject(column.data) };

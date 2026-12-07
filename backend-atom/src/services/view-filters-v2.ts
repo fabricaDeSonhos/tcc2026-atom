@@ -1,5 +1,7 @@
 import type { Schema } from "@/db/schemas/index";
 import type { FilterColumnDefinition } from "@/services/types/view-filters.types";
+import { formulaFilterType } from '@/services/formulas/engine/formulaFilter';
+import { ULID_RE } from '@/utils/ulid';
 export type { FilterColumnDefinition } from "@/services/types/view-filters.types";
 
 export const VIEW_FILTERS_VERSION = 2 as const;
@@ -12,6 +14,7 @@ const CONDITIONS = new Set<Schema.ViewFilterCondition>([
   "greaterThan",
   "lessThan",
   "between",
+  "isNotEmpty",
 ]);
 const VIEW_FILTER_KEYS = new Set(["version", "clauses", "groupBy", "passthrough"]);
 
@@ -72,7 +75,17 @@ function valuesAreCompatible(
   condition: Schema.ViewFilterCondition,
   values: readonly string[],
 ): boolean {
+  if (column.type === 'relation') return condition === 'contains' && values.length > 0 && values.every(value => ULID_RE.test(value));
+  if (column.type === 'extract_as') return valuesAreCompatible({ ...column, type: 'numeric' }, condition, values);
+  if (column.type === 'formula') {
+    const type = formulaFilterType(column.resultType);
+    if (type) return valuesAreCompatible({ ...column, type }, condition, values);
+    // Older definitions can be missing resultType. The query derives it under the reader's access.
+    return column.resultType === undefined && ['numeric','text','checkbox'].some(type =>
+      valuesAreCompatible({ ...column, type: type as Schema.ColumnType }, condition, values));
+  }
   if (column.type === "select") return condition === "equals" && values.length > 0;
+  if (column.type === "multi-select") return condition === "contains" && values.length > 0;
   if (column.type === "checkbox") {
     return condition === "equals" && values.length === 1 && ["true", "false"].includes(values[0]!);
   }
@@ -92,6 +105,8 @@ function valuesAreCompatible(
       validDate(values[0]!)
     );
   }
+  // Texto (inclusive o título e fórmulas com resultado texto).
+  if (condition === "isNotEmpty") return values.length === 0;
   if (condition === "equals") return values.length === 1;
   return condition === "contains" && values.length === 1 && values[0]!.length > 0;
 }
@@ -100,9 +115,9 @@ function validateWriteClause(
   clause: Schema.ViewFilterClause,
   column: FilterColumnDefinition,
 ): void {
-  if (column.type === "select") {
+  if (column.type === "select" || column.type === "multi-select") {
     if (
-      clause.condition !== "equals" ||
+      clause.condition !== (column.type === "select" ? "equals" : "contains") ||
       clause.values.length === 0 ||
       clause.values.some((value) => value.trim().length === 0)
     ) {
@@ -145,7 +160,7 @@ export function pruneViewFilters(
     if (!column) continue;
 
     let values = clause.values.slice();
-    if (column.type === "select") {
+    if (column.type === "select" || column.type === "multi-select") {
       const available = new Set<string>((column.options ?? []).map((option) => String(option.id)));
       values = [...new Set(values.filter((value) => available.has(value)))];
     }

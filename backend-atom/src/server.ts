@@ -10,9 +10,11 @@ import inviteRouter from "@routes/invite-route";
 import scheduleRouter from "@routes/schedule-route";
 import notificationRouter from "@routes/notification-route";
 import formRouter from '@/routes/form-route';
+import { PublicPageRouter } from '@/routes/page-publication-route';
 import notificationWorker from '@/services/notifications/notification-worker';
 import mentionRouter from '@/routes/mention-route';
 import favoriteRouter from '@/routes/favorite-route';
+import chatRouter from '@/routes/chat-route';
 import { waitForCluster } from '@/services/cluster/cluster-redis';
 
 const server = new HttpServer([
@@ -26,8 +28,10 @@ const server = new HttpServer([
   { path: "/schedule", router: scheduleRouter },
   { path: "/notifications", router: notificationRouter },
   { path: "/forms", router: formRouter },
+  { path: '/public-pages', router: new PublicPageRouter().build() },
   { path: '/mentions', router: mentionRouter },
   { path: '/favorites', router: favoriteRouter },
+  { path: '/chat', router: chatRouter },
 ]);
 
 await db.waitForDatabase();

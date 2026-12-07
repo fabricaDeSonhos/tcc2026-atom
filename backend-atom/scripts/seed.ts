@@ -101,11 +101,20 @@ async function ensureUser(
   const existing = await db.users.find({ email } as LookupValues<Schema.User>);
   if (existing) {
     stats.skipped += 1;
+    // Seed accounts must be usable without the email activation flow.
+    if (!existing.email_verified_at) {
+      const verified = await db.users.updateAndFind(
+        { email_verified_at: new Date().toISOString() } as UpdateValues<Schema.User>,
+        { id: existing.id } as LookupValues<Schema.User>,
+      );
+      if (!verified) throw new Error(`Seed: falha ao verificar usuário ${email}`);
+      return verified;
+    }
     return existing;
   }
 
   const created = await db.users.create(
-    { name, email, password_hash } as unknown as CreateValues<Schema.User>,
+    { name, email, password_hash, email_verified_at: new Date().toISOString() } as unknown as CreateValues<Schema.User>,
   );
   return track(created, `user ${email}`);
 }

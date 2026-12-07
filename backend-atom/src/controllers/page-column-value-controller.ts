@@ -1,4 +1,4 @@
-import formulas from "@/repositories/page-formula-repository";
+import formulas, { formulaCellValue } from "@/repositories/page-formula-repository";
 import relationWrites from "@/repositories/page-relation-write-repository";
 import pageCellStore from "@/repositories/page-cell-repository";
 import type { PageCellStoreContract } from "@/repositories/types/page-cell-repository.types";
@@ -143,7 +143,8 @@ export class PageColumnValueController {
       if (computed?.type === 'formula' && computed.parent_id && actorUserId) {
         const results = await formulas.evaluate(computed.parent_id, computed.data.formula?.source ?? '', columnId, [pageId], actorUserId);
         const result = results[pageId];
-        return {ok:true,data:{id:columnId,page_id:pageId,page_column_id:columnId,type:'formula',value:result?.ok ? result.value : {kind:'formula-error',message:result?.error.message ?? 'Fórmula indisponível'}}};
+        const value = formulaCellValue(result, { includeNumericFormats: false });
+        return {ok:true,data:{id:columnId,page_id:pageId,page_column_id:columnId,type:'formula',value}};
       }
       const row = await this.cells.findCell(pageId, columnId);
       if (!row) {

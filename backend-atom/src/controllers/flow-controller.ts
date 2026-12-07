@@ -79,6 +79,7 @@ export class FlowController {
       const actionFailure = await validateFlowConfigurationActions(flow, {
         columns: source.columns,
         descriptors: catalog.descriptors,
+        eligibleAlertRecipients: (ids) => this.store.eligibleAlertRecipients(source.workspace.id, parentId, ids),
         canMutate: (targetId) => this.locks.canMutate(parentId, targetId, actorId),
       });
       if (actionFailure) return { ok: false, ...actionFailure };
@@ -101,11 +102,15 @@ export class FlowController {
       const column = await this.store.findFlowColumn(parentId, columnId);
       if (!column) return { ok: false, reason: 'not_found', message: 'Coluna Flow não encontrada' };
       let catalog;
+      let workspaceId;
+      let people: Schema.PageCollaboratorSummary[];
       if (rowId) {
         const source = await this.store.executionSource(rowId, columnId);
         if (!source || source.flowColumn.parent_id !== parentId) {
           return { ok: false, reason: 'not_found', message: 'Página não encontrada nesta database' };
         }
+        workspaceId = source.workspace.id;
+        people = source.people;
         catalog = this.macros.catalog({
           page: source.row,
           workspace: source.workspace,
@@ -118,6 +123,8 @@ export class FlowController {
         if (!source) {
           return { ok: false, reason: 'not_found', message: 'Página da database não encontrada' };
         }
+        workspaceId = source.workspace.id;
+        people = source.people;
         catalog = this.macros.catalog({
           page: source.parent,
           workspace: source.workspace,
@@ -130,7 +137,11 @@ export class FlowController {
         : catalog.descriptors.map((descriptor) => descriptor.key === '@page.title'
           ? { ...descriptor, preview: null }
           : descriptor);
-      return { ok: true, data: { macros: descriptors } };
+      const recipients = await this.store.eligibleAlertRecipients(workspaceId, rowId ?? parentId, people.map((person) => person.id));
+      const eligible = new Set(recipients.map((id) => '@people.' + id + '.email'));
+      return { ok: true, data: { macros: descriptors.map((descriptor) => descriptor.kind === 'person'
+        ? { ...descriptor, canReceiveAlert: eligible.has(descriptor.key) }
+        : descriptor) } };
     } catch {
       return { ok: false, reason: 'server_error', message: 'Erro no servidor' };
     }

@@ -29,6 +29,15 @@ export class PageHierarchyRouter extends ApplicationRouter {
       this.createChild.bind(this),
     );
     this.router.get("/:id/page", middleware.handle, requirePageAccess(), this.getDataset.bind(this));
+    this.router.get("/:id/workspace-context", middleware.handle, requirePageAccess(), async (request, response) => {
+      try {
+        const workspaceId = await this.access.workspaceContext(authenticatedUserId(request), routeParam(request, "id"));
+        return response.status(StatusCode.OK).json({ workspaceId });
+      } catch (error) {
+        console.error("Falha ao consultar workspace da página", error);
+        return response.status(StatusCode.INTERNAL_SERVER_ERROR).json({ message: "Erro no servidor" });
+      }
+    });
     this.router.get("/:id/breadcrumb", middleware.handle, requirePageAccess(), this.getBreadcrumb.bind(this));
   }
 

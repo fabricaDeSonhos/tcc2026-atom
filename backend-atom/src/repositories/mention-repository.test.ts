@@ -42,6 +42,14 @@ describe('scoped mention catalog', () => {
     mocks.sql.mockResolvedValue([]);
     expect(await store.columns(page, user)).toEqual([]);
   });
+  it('returns a readable date property for the catalog and existing mention chips', async () => {
+    const store = new MentionStore();
+    mocks.sql.mockResolvedValue([{ id: org, type: 'date', name: 'Data', value_data: '{"value":"2026-11-14T00:00:00.000Z"}' }]);
+    expect(await store.columns(page, user)).toEqual([{ id: org, name: 'Data', value: '14/11/2026' }]);
+    vi.spyOn(store, 'catalog').mockResolvedValue({ users: [] });
+    const date = mentionId('pages', page, `columns.${org}`);
+    expect(await store.resolve(user, { pageId: page }, [date])).toEqual({ [date]: '14/11/2026' });
+  });
   it('uses the actual page workspace and authorized organization, never the shell selection', async () => {
     const store = new MentionStore(); vi.spyOn(store, 'page').mockResolvedValue({ id: page, title: 'Base' });
     mocks.workspace.mockResolvedValue({ id: workspace, name: 'W', organizationId: org, data: { campaign: 'Outono' } });

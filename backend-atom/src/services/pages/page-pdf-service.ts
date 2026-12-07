@@ -6,13 +6,16 @@ import { zipSync } from 'fflate';
 import store, { PageExportStore } from '@/repositories/page-export-repository';
 import mentions, { MentionStore } from '@/repositories/mention-repository';
 import { decodePageDocument, type DocumentNode } from './page-document-codec.js';
-import { pageExportBody, pageExportHtml } from './page-export-html.js';
+import { pageExportBody, pageExportHtml, type PagePdfRenderOptions } from './page-export-html.js';
 import { PDF_TITLE, readRecursiveConfig, recursiveText, type RecursiveRow } from './recursive-template.js';
 import { formatDatetimeMention, mentionIds, parseMentionId } from '@/services/mentions/template';
 import { slugify } from '@/utils/slugify';
 
 export class PagePdfError extends Error { constructor(public status: number, message: string) { super(message); } }
-export interface PagePdfOptions { includePageTitle?: boolean }
+export interface PagePdfOptions extends PagePdfRenderOptions {
+  includePageTitle?: boolean;
+  styleMentions?: boolean;
+}
 export function pdfFilename(title: string, now = new Date()): string {
   const name = slugify(title.replaceAll('_', ' ')).slice(0, 140);
   return `${name || `cubspage_${now.toISOString().replace(/[-:T.Z]/g, '').slice(0, 17)}`}.pdf`;
@@ -72,7 +75,7 @@ export class PagePdfService {
       throw new PagePdfError(403, 'Template indisponível para esta página');
     }
     const saved = prepared ? null : await this.data.document(sourceId);
-    const document = prepared?.document ?? (saved ? decodePageDocument(saved.content) : { type: 'doc', content: [] });
+    const document: DocumentNode = structuredClone(prepared?.document ?? (saved ? decodePageDocument(saved.content) : { type: 'doc', content: [] }));
     const parentId = templatePageId ?? await this.data.parent(pageId);
     const columns = parentId ? await this.data.columns(parentId) : [];
     const contextRow = parentId ? await this.data.row(page, columns, actor) : { id: pageId, title: page.title ?? '', values: {}, dates: {} };
@@ -113,8 +116,14 @@ export class PagePdfService {
       .replace(/@page\.title\b/g, () => fixed(contextRow.title))
       .replace(/@columns\.([0-9A-Za-z_-]+)/g, (_token, id: string) => fixed(contextRow.values[id] ?? ''));
     for (const row of rows) { row.title = fixed(row.title); for (const key of Object.keys(row.values)) row.values[key] = fixed(row.values[key]!); }
-    const body = pageExportBody(document, { title: fixed(page.title ?? ''), relationRows, resolve: resolveText, includePageTitle: options.includePageTitle !== false });
-    return { html: pageExportHtml(body, await fontAssets()), filename: pdfFilename(fixed(page.title ?? '')) };
+    const body = pageExportBody(document, {
+      title: fixed(page.title ?? ''),
+      relationRows,
+      resolve: resolveText,
+      includePageTitle: options.includePageTitle !== false,
+      styleMentions: options.styleMentions !== false,
+    });
+    return { html: pageExportHtml(body, await fontAssets(), options), filename: pdfFilename(fixed(page.title ?? '')) };
   }
   public async generate(pageId: string, actor: string, templatePageId?: string, signal?: AbortSignal, options: PagePdfOptions = {}, prepared?: { document: DocumentNode }) {
     if (this.active >= 2) throw new PagePdfError(429, 'Há outras exportações em andamento. Tente novamente.');

@@ -103,7 +103,7 @@ export namespace Schema {
   export interface PageEdges extends PageEdge {}
 
   // --- 5. PAGE COLUMNS (Configurações de Colunas) ---
-  export type ColumnType = 'text' | 'numeric' | 'select' | 'date' | 'checkbox' | 'flow' | 'relation' | 'extract_as' | 'formula';
+  export type ColumnType = 'text' | 'numeric' | 'select' | 'multi-select' | 'date' | 'checkbox' | 'flow' | 'relation' | 'extract_as' | 'formula';
 
   export interface FormulaConfig {
     version: 1;
@@ -248,7 +248,13 @@ export namespace Schema {
     };
   }
 
-  export type FlowStepV2 = FlowEmailStepV2 | FlowSetValueStepV2 | FlowSwitchStepV2;
+  export interface FlowAlertStepV2 {
+    id: string;
+    type: 'create_alert';
+    config: { recipientIds: NonEmptyString[]; title: string; message: string };
+  }
+
+  export type FlowStepV2 = FlowEmailStepV2 | FlowSetValueStepV2 | FlowSwitchStepV2 | FlowAlertStepV2;
 
   export interface FlowCallbackNodeV2 {
     id: string;
@@ -274,7 +280,7 @@ export namespace Schema {
     finishedAt: string;
     executedNodeIds: string[];
     callback: string | null;
-    effects: { emailsQueued: number; valuesUpdated: number };
+    effects: { emailsQueued: number; valuesUpdated: number; alertsCreated?: number; alertRecipientsSkipped?: number };
     error?: string;
   }
 
@@ -283,6 +289,7 @@ export namespace Schema {
     key: string;
     label: string;
     kind: MacroKind;
+    canReceiveAlert?: boolean;
     valueType: 'text' | 'number' | 'boolean' | 'date' | 'email' | 'unknown';
     columnId?: NonEmptyString;
     userId?: NonEmptyString;
@@ -390,24 +397,28 @@ export namespace Schema {
     color_column_id: NonEmptyString | null;
   }
 
-  export type NotificationType = 'schedule_pin_request' | 'schedule_event_reminder' | 'flow_email';
-  export type NotificationResourceType = 'schedule_pin_request' | 'page' | 'flow_execution';
+  export type NotificationCategory = 'inbox' | 'alerts';
+  export type NotificationType = 'schedule_pin_request' | 'schedule_event_reminder' | 'flow_alert' | 'chat_message' | 'chat_mention';
+  export type NotificationResourceType = 'schedule_pin_request' | 'page' | 'flow_execution' | 'chat_message';
 
   export interface Notification extends EntityBase {
     workspace_id: NonEmptyString;
-    recipient_user_id: NonEmptyString | null;
+    recipient_user_id: NonEmptyString;
     actor_user_id: NonEmptyString | null;
+    category: NotificationCategory;
+    source: string;
     type: NotificationType;
     resource_type: NotificationResourceType;
     resource_id: NonEmptyString;
-    data: Record<string, unknown>;
+    payload: Record<string, unknown>;
+    payload_version: number;
     dedupe_key: string;
     read_at: string | null;
   }
 
   export type NotificationDeliveryStatus = 'pending' | 'processing' | 'sent' | 'failed';
   export interface NotificationDelivery extends EntityBase {
-    notification_id: NonEmptyString;
+    dedupe_key: string;
     channel: 'email';
     status: NotificationDeliveryStatus;
     attempts: number;
@@ -478,7 +489,9 @@ export namespace Schema {
     | 'contains'
     | 'greaterThan'
     | 'lessThan'
-    | 'between';
+    | 'between'
+    /** Texto com conteúdo (ignora espaços). Não leva valores. */
+    | 'isNotEmpty';
 
   export interface ViewFilterClause {
     /** `page_title` e a unica identidade sintetica; as demais sao ULIDs. */

@@ -51,13 +51,14 @@ export class PageColumnController {
 
   public async listColumns(
     lookup?: LookupsConfig<Schema.PageColumn>,
+    actorUserId?: string,
   ): Promise<Schema.PageColumn[] | null> {
     try {
       const columns = await this.columns.findAll(lookup);
 
       if (!columns) throw new Error("No page columns found");
 
-      return columns;
+      return actorUserId ? await this.relations.resolveColumnMetadata(columns, actorUserId) : columns;
     } catch (error) {
       if (error instanceof Error) {
         console.error(`[${error.cause}] ${error.message}`);
@@ -291,11 +292,13 @@ export class PageColumnController {
       if (effectiveType === "relation") {
         if (!nextData.relation || !existing.parent_id || !actorUserId) throw new Error("Configuração de Relação obrigatória");
         await this.relations.assertRelationCanChange(existing.id, nextData.relation.targetDatabaseId);
-        await this.relations.validateRelationConfig(existing.parent_id, nextData.relation, actorUserId);
+        await this.relations.validateRelationConfig(existing.parent_id, nextData.relation, actorUserId, {
+          requireChildren: existing.type !== 'relation' || existing.data.relation?.targetDatabaseId !== nextData.relation.targetDatabaseId,
+        });
       }
       if (effectiveType === "extract_as") {
         if (!nextData.rollup || !existing.parent_id || !actorUserId) throw new Error("Configuração de Resumo obrigatória");
-        nextData.rollupResult = await this.relations.validateRollupConfig(existing.parent_id, nextData.rollup, actorUserId);
+        nextData.rollupResult = await this.relations.validateRollupConfig(existing.parent_id, nextData.rollup, actorUserId, existing.id);
       }
       delete nextData.rollupResult;
       if (input.formula !== undefined || (effectiveType === 'formula' && existing.type !== 'formula')) {

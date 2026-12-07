@@ -1,4 +1,6 @@
 import formService, { FormError, FormService } from '@/services/forms/form-service';
+import toolbar from '@/services/forms/workspace-toolbar-service';
+import type { ToolbarShortcutKey } from '@/repositories/workspace-toolbar-repository';
 
 export type PageFormResult<T> =
   | { ok: true; data: T }
@@ -20,6 +22,18 @@ export class PageFormController {
 
   public revoke(pageId: string, viewId: string) {
     return this.run(() => this.forms.revoke(pageId, viewId));
+  }
+
+  public listToolbar(workspaceId: string, userId: string) {
+    return this.run(() => toolbar.list(workspaceId, userId));
+  }
+
+  public publishToolbar(key: ToolbarShortcutKey, userId: NonEmptyString, body: unknown) {
+    return this.run(() => toolbar.publish(key, userId, body));
+  }
+
+  public removeToolbar(key: ToolbarShortcutKey) {
+    return this.run(() => toolbar.remove(key));
   }
 
   public definition(publicationId: string, capability: unknown) {

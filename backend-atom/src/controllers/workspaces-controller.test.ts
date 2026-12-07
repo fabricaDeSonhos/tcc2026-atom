@@ -34,8 +34,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   doubles.usersFind.mockResolvedValue({
     id: USER_ID,
-    name: "Helder",
-    email: "helder@example.com",
+    name: "Alex",
+    email: "alex@example.com",
   });
 });
 
@@ -55,7 +55,7 @@ describe("WorkspacesController.createInOrganization", () => {
     doubles.can.mockResolvedValueOnce(false);
 
     await expect(workspacesController.createInOrganization(USER_ID, {
-      name: "Campus",
+      name: "Comercial",
       organizationId: ORGANIZATION_ID,
     })).resolves.toEqual({ ok: false, reason: "forbidden", message: "Acesso não permitido" });
     expect(doubles.createInOrganization).not.toHaveBeenCalled();
@@ -67,7 +67,7 @@ describe("WorkspacesController.createInOrganization", () => {
     doubles.getForUser.mockResolvedValueOnce({ id: WORKSPACE_ID, role: "superadmin" });
 
     const result = await workspacesController.createInOrganization(USER_ID, {
-      name: "Campus",
+      name: "Comercial",
       organizationId: ORGANIZATION_ID,
     });
 
@@ -75,7 +75,7 @@ describe("WorkspacesController.createInOrganization", () => {
     expect(doubles.createInOrganization).toHaveBeenCalledWith(expect.objectContaining({
       organizationId: ORGANIZATION_ID,
       ownerId: USER_ID,
-      workspaceName: "Campus",
+      workspaceName: "Comercial",
     }));
   });
 });

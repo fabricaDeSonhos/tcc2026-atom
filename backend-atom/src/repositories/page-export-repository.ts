@@ -5,7 +5,26 @@ import relations from '@/repositories/page-relation-repository';
 import formulas from '@/repositories/page-formula-repository';
 import documents from './page-document-repository.js';
 import { VALUE_CODECS } from '@/services/value-codec';
+import type { FormulaOutputFormat } from '@/services/formulas/engine/index';
+import { formatDurationDays } from '@/services/formulas/engine/formatDurationDays';
+import { formatFormulaCurrency } from '@/services/formulas/engine/formatFormulaCurrency';
 import type { RecursiveColumn, RecursiveRelation, RecursiveRow } from '@/services/pages/recursive-template';
+
+export function formatCalculatedValue(raw: unknown, format?: FormulaOutputFormat, currency?: string): string {
+  if (raw == null) return '—';
+  if (Array.isArray(raw)) return raw.map(value => formatCalculatedValue(value, format, currency)).join(', ');
+  if (typeof raw === 'object') {
+    const item = raw as {kind?: string; value?: unknown};
+    return item.kind === 'markup' ? formatCalculatedValue(item.value, format, currency) : '—';
+  }
+  if (typeof raw === 'boolean') return raw ? 'Sim' : 'Não';
+  if (typeof raw === 'number') {
+    if (format === 'currency') return formatFormulaCurrency(raw, currency);
+    if (format === 'percentage') return `${raw}%`;
+    if (format === 'duration-days') return formatDurationDays(raw);
+  }
+  return String(raw);
+}
 
 export class PageExportStore {
   public document = (pageId: string) => documents.find(pageId);
@@ -96,11 +115,10 @@ export class PageExportStore {
     }
     const calculated = columns.filter((col) => col.type === 'formula');
     if (calculated.length && rows.length) {
-      const display = (raw: unknown): string => raw == null ? '—' : Array.isArray(raw) ? raw.map(display).join(', ') : typeof raw === 'object' ? (raw as { kind?: string }).kind === 'markup' ? display((raw as { value?: unknown }).value) : '—' : typeof raw === 'boolean' ? raw ? 'Sim' : 'Não' : String(raw);
       for (let offset = 0; offset < rows.length; offset += 50) {
         const batch = rows.slice(offset, offset + 50);
         const values = await formulas.evaluateColumns(parentId, calculated.map((col) => ({ id: col.id, source: col.data?.formula?.source ?? '' })), batch.map((row) => row.id), actor);
-        for (const col of calculated) for (const row of batch) { const value = values[col.id]?.[row.id]; row.values[col.id] = value?.ok ? display(value.value) : value?.error.message ?? 'Fórmula indisponível'; }
+        for (const col of calculated) for (const row of batch) { const value = values[col.id]?.[row.id]; row.values[col.id] = value?.ok ? formatCalculatedValue(value.value, value.format, value.currency) : value?.error.message ?? 'Fórmula indisponível'; }
       }
     }
   }
@@ -109,7 +127,9 @@ export class PageExportStore {
     switch (column.type) {
       case 'checkbox': return raw ? 'Sim' : 'Não';
       case 'select': return column.data?.options?.find((option) => option.id === raw)?.value ?? '';
-      case 'numeric': return typeof raw === 'number' ? column.data?.format === 'currency' ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Math.round(raw) / 100) : column.data?.format === 'percentage' ? `${Number(String(raw).replace(/\D/g, '').slice(0, 3))}%` : String(raw) : '';
+      case 'multi-select': return Array.isArray(raw)
+        ? (column.data?.options ?? []).filter((option) => raw.includes(option.id)).map((option) => option.value).join(', ') : '';
+      case 'numeric': return typeof raw === 'number' ? formatCalculatedValue(raw, column.data?.format) : '';
       case 'date': return typeof raw === 'string' ? raw.split('@').map((part) => /^\d{4}-\d{2}-\d{2}/.test(part) ? `${part.slice(8, 10)}/${part.slice(5, 7)}/${part.slice(0, 4)}${part.slice(11, 16) !== '00:00' && part.length > 10 ? ` ${part.slice(11, 16)}` : ''}` : '').join(' – ') : '';
       // IDs and executable values must never be exposed as printable text.
       case 'relation': return '';

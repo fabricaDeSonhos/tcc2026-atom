@@ -51,6 +51,12 @@ const validateSetValue: FlowConfigurationActionValidator<
 };
 
 export const mappedActionValidators = {
+  create_alert: async (action, context) => {
+    const eligible = await context.eligibleAlertRecipients?.(action.config.recipientIds);
+    return eligible?.length === action.config.recipientIds.length
+      ? null
+      : { reason: 'validation', message: 'Selecione pessoas com acesso à página e ao workspace' };
+  },
   email: validateEmail,
   set_value: validateSetValue,
 } satisfies FlowConfigurationActionValidatorMap;

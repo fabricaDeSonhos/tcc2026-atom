@@ -7,11 +7,11 @@ import authOnboardingStore from "./auth-onboarding-repository.js";
 
 const baseProvision = {
   userId: "01KXDN4AXN6QJBTZTCWP1JWVW4",
-  userName: "Helder",
-  userEmail: "helder@ifc.estudantes.edu.br",
+  userName: "Alex",
+  userEmail: "alex@acme.example",
   passwordHash: "bcrypt-hash",
   workspaceId: "01KXDN4B182DJGAKPX0940H54N",
-  workspaceName: "Area de Trabalho do Helder",
+  workspaceName: "Area de Trabalho do Alex",
   workspaceIcon: "lucide:boxes",
   membershipId: "01KXDN4B182DJGAKPX0940H55A",
 };

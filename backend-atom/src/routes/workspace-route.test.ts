@@ -83,12 +83,12 @@ describe("WorkspaceRouter", () => {
       data: { id: WORKSPACE_ID, role: "superadmin" },
     });
     const created = await request("/workspaces", "POST", {
-      name: "IFC",
+      name: "Acme",
       organizationId: ORGANIZATION_ID,
     });
     expect(created.status).toBe(201);
     expect(controller.createInOrganization).toHaveBeenCalledWith(USER_ID, {
-      name: "IFC",
+      name: "Acme",
       organizationId: ORGANIZATION_ID,
     });
 

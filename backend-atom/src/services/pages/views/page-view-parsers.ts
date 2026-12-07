@@ -13,9 +13,10 @@ import {
   ViewFiltersValidationError,
 } from "@/services/view-filters-v2";
 import { sanitizePublicKeyMetadata } from "@/services/public-key";
+import { parseFormVisibilityRules } from '@/services/forms/form-visibility';
 
 const ULID_PATTERN = /^[0-9A-HJKMNP-TV-Z]{26}$/i;
-const VIEW_KINDS = new Set<PageViewKind>([
+export const PAGE_VIEW_KINDS = [
   "table",
   "grid",
   "board",
@@ -24,17 +25,22 @@ const VIEW_KINDS = new Set<PageViewKind>([
   "graph",
   "form",
   "heatmap",
-]);
+  "dashboard",
+] as const satisfies readonly PageViewKind[];
+const VIEW_KINDS = new Set<PageViewKind>(PAGE_VIEW_KINDS);
 const TITLE_MASKS = new Set<Schema.TextMask>(["cpf", "cep", "phone-br", "date", "email"]);
 const VIEW_PATCH_FIELDS = new Set([
   "view",
   "name",
+  "createPageButtonLabel",
+  "defaultPageTemplateId",
   "title",
   "orderedHeaderCols",
   "orderedRows",
   "columnWidths",
   "tileSize",
   "gridPropertyIds",
+  "gridShowPropertyLabels",
   "dateColumnId",
   "colorColumnId",
   "calendarPropertyIds",
@@ -42,6 +48,7 @@ const VIEW_PATCH_FIELDS = new Set([
   "board",
   "form",
   "heatmap",
+  "dashboard",
 ]);
 
 const FORM_ICON_PATTERN = /^(?:cuida|lucide):[a-z0-9][a-z0-9-]*$/i;
@@ -91,7 +98,7 @@ export function parsePageViewTitle(value: unknown): PageViewTitleInput {
 export function parsePageViewFormConfig(value: unknown): PageViewFormConfig {
   if (
     !isJsonRecord(value) ||
-    Object.keys(value).some((key) => !["version", "flowColumnId", "hiddenFieldIds", "submitButton"].includes(key)) ||
+    Object.keys(value).some((key) => !["version", "flowColumnId", "hiddenFieldIds", "requiredFieldIds", "submitButton", "fieldPresentation", "visibilityRules"].includes(key)) ||
     value.version !== 1 ||
     !isUlid(value.flowColumnId) ||
     !isJsonRecord(value.submitButton) ||
@@ -104,24 +111,65 @@ export function parsePageViewFormConfig(value: unknown): PageViewFormConfig {
     ? value.submitButton.label.trim()
     : "";
   const icon = value.submitButton.icon;
-  const hiddenFieldIds = value.hiddenFieldIds === undefined
-    ? []
-    : parseStringList(value.hiddenFieldIds, "Campos ocultos");
   if (
     !label ||
     label.length > 80 ||
     (icon !== null &&
-      (typeof icon !== "string" || icon.length > 120 || !FORM_ICON_PATTERN.test(icon))) ||
-    hiddenFieldIds.length > 500 ||
-    hiddenFieldIds.some((id) => id !== TITLE_COLUMN_ID && !isUlid(id))
+      (typeof icon !== "string" || icon.length > 120 || !FORM_ICON_PATTERN.test(icon)))
   ) {
     throw new ViewFiltersValidationError("Botão do formulário inválido");
   }
 
+  const validFieldId = (id: string) => id === TITLE_COLUMN_ID || isUlid(id);
+  const parseFieldIds = (raw: unknown, label: string) => {
+    if (raw === undefined) return undefined;
+    const ids = parseStringList(raw, label);
+    if (ids.length > 500 || ids.some((id) => !validFieldId(id))) {
+      throw new ViewFiltersValidationError(`${label}: identificadores de campo inválidos`);
+    }
+    return ids;
+  };
+  const hiddenFieldIds = parseFieldIds(value.hiddenFieldIds, 'Campos ocultos');
+  const requiredFieldIds = parseFieldIds(value.requiredFieldIds, 'Campos obrigatórios');
+  const visibilityRules = value.visibilityRules === undefined ? [] : parseFormVisibilityRules(value.visibilityRules);
+  if (!visibilityRules) throw new ViewFiltersValidationError('Condições de visibilidade do formulário inválidas');
+
+  const settings = value.fieldPresentation;
+  if (settings !== undefined && (!isJsonRecord(settings) || Object.keys(settings).length > 500)) {
+    throw new ViewFiltersValidationError("Apresentação dos campos inválida");
+  }
+  const fieldPresentation: NonNullable<PageViewFormConfig['fieldPresentation']> = {};
+  for (const [id, setting] of Object.entries(settings ?? {})) {
+    if (!validFieldId(id) || !isJsonRecord(setting)) throw new ViewFiltersValidationError("Apresentação de campo inválida");
+    if ((setting.control === 'radio' || setting.control === 'checkboxes') && Object.keys(setting).length === 1) {
+      fieldPresentation[id] = { control: setting.control };
+      continue;
+    }
+    if (setting.control === 'textarea') {
+      const { maxLength } = setting;
+      if (Object.keys(setting).length !== 2 || typeof maxLength !== 'number'
+        || !Number.isInteger(maxLength) || maxLength < 1 || maxLength > 10_000) {
+        throw new ViewFiltersValidationError('O limite de texto deve ser um inteiro de 1 a 10.000');
+      }
+      fieldPresentation[id] = { control: 'textarea', maxLength };
+      continue;
+    }
+    const { min, max, icon } = setting;
+    if (setting.control !== 'rating' || Object.keys(setting).length !== 4
+      || typeof min !== 'number' || typeof max !== 'number' || !Number.isSafeInteger(min)
+      || !Number.isSafeInteger(max) || max < min || max - min >= 20
+      || typeof icon !== 'string' || icon.length > 120 || !FORM_ICON_PATTERN.test(icon)) {
+      throw new ViewFiltersValidationError("Intervalo ou ícone de avaliação inválido");
+    }
+    fieldPresentation[id] = { control: 'rating', min, max, icon };
+  }
   return {
     version: 1,
     flowColumnId: value.flowColumnId,
-    ...(value.hiddenFieldIds !== undefined && { hiddenFieldIds }),
+    ...(hiddenFieldIds && { hiddenFieldIds }),
+    ...(requiredFieldIds && { requiredFieldIds }),
+    ...(Object.keys(fieldPresentation).length > 0 && { fieldPresentation }),
+    ...(visibilityRules.length > 0 && { visibilityRules }),
     submitButton: { label, icon },
   };
 }
@@ -299,6 +347,7 @@ export function toFilterColumnDefinitions(
       id: String(column.id),
       type: column.type,
       ...(Array.isArray(column.data?.options) && { options: column.data.options }),
+      ...(column.type === 'formula' && { resultType: column.data?.formula?.resultType }),
     })),
   ];
 }

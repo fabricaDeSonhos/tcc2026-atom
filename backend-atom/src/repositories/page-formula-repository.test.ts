@@ -1,7 +1,8 @@
 import {DatabaseSync,type SQLInputValue} from 'node:sqlite';
 import {readdir} from 'node:fs/promises';
 import {describe,it,expect,vi} from 'vitest';
-import formulas,{PageFormulaRepository, type FormulaCommit} from './page-formula-repository.js';
+import formulas,{formulaCellValue, PageFormulaRepository, type FormulaCommit} from './page-formula-repository.js';
+import {PageRelationRepository} from './page-relation-repository.js';
 import {PageFormulaController} from '@/controllers/page-formula-controller';
 import type {Schema} from '@/db/schemas/index';
 const id=(n:number)=>`01M${String(n).padStart(23,'0')}`;
@@ -38,10 +39,81 @@ async function fixture(){
     db.prepare('INSERT INTO pages(id,title,owner_id,data) VALUES(?,?,?,?)').run(pageId,'Outra',owner,'{}');
     db.prepare('INSERT INTO page_edges(id,parent_id,child_id) VALUES(?,?,?)').run(pageId,databaseId,pageId);
   };
-  return {db,repo,query,addRow};
+  return {db,repo,query,addRow,relations: new PageRelationRepository(execute)};
 }
 describe('Formula repository and migration',()=>{
-  it('renames rollup without losing values, configuration or foreign keys',async()=>{const {db}=await fixture();try{
+  it('calculates an invoice from a linked currency summary and inherits the leaf format', async () => {
+    const {db, repo, addRow, relations} = await fixture();
+    try {
+      const hub = id(50), products = id(51), product = id(52), productRelation = id(53), productPrice = id(54), stockPrice = id(55);
+      const addPage = (page: string) => db.prepare('INSERT INTO pages(id,owner_id,title) VALUES(?,?,?)').run(page,owner,page);
+      const addColumn = (column: string, name: string, type: string, parent: string, data: unknown) =>
+        db.prepare('INSERT INTO page_columns(id,name,type,parent_id,data) VALUES(?,?,?,?,?)').run(column,name,type,parent,JSON.stringify(data));
+      const setCell = (page: string, column: string, value: unknown) =>
+        db.prepare('INSERT INTO page_columns_values(id,page_id,page_column_id,data) VALUES(?,?,?,?)').run(column,page,column,JSON.stringify({value}));
+      addPage(hub);
+      addPage(products);
+      for (const database of [root, target, products]) db.prepare('INSERT INTO page_edges(id,parent_id,child_id) VALUES(?,?,?)').run(database,hub,database);
+      addRow(product, products);
+      db.prepare('INSERT INTO workspace_members(id,workspace_id,user_id,page_root_id) VALUES(?,?,?,?)').run(id(56),root,owner,hub);
+
+      addColumn(productRelation, 'Produto', 'relation', target, {relation:{version:1,targetDatabaseId:products}});
+      addColumn(productPrice, 'Preço', 'numeric', products, {format:'currency',currency:'BRL'});
+      addColumn(stockPrice, 'Preço Unitário', 'extract_as', target, {rollup:{version:1,relationColumnId:productRelation,operation:'sum',targetColumnId:productPrice}});
+      setCell(order, productRelation, [product]);
+      setCell(product, productPrice, 1234);
+      const rollup = {version:1,relationColumnId:relation,operation:'sum',targetColumnId:stockPrice} as Schema.RollupConfig;
+      db.prepare('UPDATE page_columns SET name=?,data=? WHERE id=?').run('Preço Unitário',JSON.stringify({rollup}),extract);
+      db.prepare('UPDATE page_columns SET name=? WHERE id=?').run('Quantidade',number);
+      db.prepare('UPDATE page_columns_values SET data=? WHERE id=?').run(JSON.stringify({value:2}),number);
+
+      await expect(relations.validateRollupConfig(root, rollup, owner, extract)).resolves.toEqual({type:'numeric',format:'currency',currency:'BRL'});
+      await expect(relations.resolveRollupValues({id:extract,parent_id:root,data:{rollup}}, [row], owner)).resolves.toEqual({[row]:1234});
+      const definition = await repo.definition(root, owner, {version:1,source:'@{Preço Unitário} * @Quantidade'});
+      const calculated = await repo.evaluate(root, definition.source, formula, [row], owner);
+      expect(formulaCellValue(calculated[row])).toEqual({kind:'formatted-number',value:2468,format:'currency'});
+      expect(await repo.affectedDatabases(products)).toEqual(expect.arrayContaining([target, root]));
+
+      const serviceRelation = id(58), servicePrice = id(59), serviceOnly = id(60);
+      addRow(serviceOnly);
+      addColumn(serviceRelation, 'Serviço', 'relation', root, {relation:{version:1,targetDatabaseId:products}});
+      addColumn(servicePrice, 'Preço do Serviço', 'extract_as', root, {rollup:{version:1,relationColumnId:serviceRelation,operation:'sum',targetColumnId:productPrice}});
+      setCell(serviceOnly, serviceRelation, [product]);
+      db.prepare('INSERT INTO page_columns_values(id,page_id,page_column_id,data) VALUES(?,?,?,?)').run(id(61),serviceOnly,number,JSON.stringify({value:2}));
+      db.prepare('UPDATE page_columns_values SET data=? WHERE id=?').run(JSON.stringify({value:3500}),productPrice);
+      const bothPrices = 'coalesce(@{Preço Unitário}, @{Preço do Serviço}) * @Quantidade';
+      const coalesced = await repo.evaluate(root,bothPrices,formula,[row,serviceOnly],owner);
+      for (const receipt of [row, serviceOnly]) expect(formulaCellValue(coalesced[receipt])).toEqual({kind:'formatted-number',value:7000,format:'currency'});
+      const explicit = await repo.evaluate(root,`format(${bothPrices}, "currency", "BRL")`,formula,[serviceOnly],owner);
+      expect(formulaCellValue(explicit[serviceOnly])).toEqual({kind:'formatted-number',value:7000,format:'currency',currency:'BRL'});
+
+      addColumn(id(57), 'Voltar', 'relation', target, {relation:{version:1,targetDatabaseId:root}});
+      db.prepare('UPDATE page_columns SET data=? WHERE id=?').run(JSON.stringify({rollup:{version:1,relationColumnId:id(57),operation:'sum',targetColumnId:extract}}),stockPrice);
+      await expect(relations.validateRollupConfig(root, rollup, owner, extract)).rejects.toThrow('não pode depender de si mesmo');
+      await expect(relations.resolveRollupValues({id:extract,parent_id:root,data:{rollup}}, [row], owner)).resolves.toEqual({});
+    } finally { db.close(); }
+  });
+
+  it('calculates and formats a duration from persisted date properties on the server', async () => {
+    const { db, repo } = await fixture();
+    try {
+      const dates = [
+        { column: id(41), cell: id(42), name: 'Início', value: '2026-11-15T00:00:00.000Z' },
+        { column: id(43), cell: id(44), name: 'Fim', value: '2026-11-16T00:00:00.000Z' },
+      ];
+      for (const { column, cell, name, value } of dates) {
+        db.prepare('INSERT INTO page_columns(id,name,type,parent_id,data) VALUES(?,?,?,?,?)').run(column, name, 'date', root, '{}');
+        db.prepare('INSERT INTO page_columns_values(id,page_id,page_column_id,data) VALUES(?,?,?,?)').run(cell, row, column, JSON.stringify({ value }));
+      }
+      const source = 'if(isEmpty(@Início) && isEmpty(@Fim), "", diffDays(@Início, @Fim))';
+      const results = await repo.evaluate(root, source, undefined, [row], owner);
+      expect(formulaCellValue(results[row], { includeNumericFormats: false })).toEqual({
+        kind: 'formatted-number', value: 1, format: 'duration-days',
+      });
+    } finally { db.close(); }
+  });
+
+  it('preserves formula values, configuration, relation links and foreign keys',async()=>{const {db}=await fixture();try{
     expect(db.prepare('SELECT type,data FROM page_columns WHERE id=?').get(extract)).toMatchObject({type:'extract_as',data:JSON.stringify({rollup:{version:1,relationColumnId:relation,operation:'count'}})});
     expect(db.prepare('SELECT COUNT(*) AS n FROM page_columns_values').get()).toMatchObject({n:3});expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]); expect(db.prepare('SELECT date_column_id FROM pinned_schedule_pages').get()).toMatchObject({date_column_id:number});
     expect(db.prepare('SELECT source_cell_id,target_page_id,position FROM page_relation_links').all()).toEqual([{source_cell_id:relation,target_page_id:order,position:0}]);
@@ -66,7 +138,9 @@ describe('Formula repository and migration',()=>{
     const next={data:{formula:{...data.formula,source:'2',revision:2}}};
     expect(await Promise.all([repo.compareAndUpdate(existing,next),repo.compareAndUpdate(existing,next)])).toEqual([true,false]);
   }finally{db.close()}});
-  it('invalidates only dependent databases containing formulas',async()=>{const {db,repo}=await fixture();try{
+  it('invalidates dependent databases containing calculated properties',async()=>{const {db,repo}=await fixture();try{
+    expect(await repo.affectedDatabases(target)).toEqual([root]);
+    db.prepare('UPDATE page_columns SET deleted_at=CURRENT_TIMESTAMP WHERE id=?').run(extract);
     expect(await repo.affectedDatabases(target)).toEqual([]);
     db.prepare('INSERT INTO page_columns(id,name,type,parent_id,data) VALUES(?,?,?,?,?)').run(formula,'Fórmula','formula',root,JSON.stringify({formula:{version:1,source:'1',revision:1}}));
     expect(await repo.affectedDatabases(target)).toEqual([root]);

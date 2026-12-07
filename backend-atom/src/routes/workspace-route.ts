@@ -1,25 +1,82 @@
 import type { Request, Response } from "express";
 import workspacesController from "@/controllers/workspaces-controller";
+import pageAccessController from "@/controllers/page-access-controller";
 import type { WorkspaceMutationResult } from "@/controllers/types/workspace-controller.types";
 import type { Input } from "@/db/schemas/inputs";
 import { ApplicationRouter } from "@/routes/application-router";
+import { authenticatedUserId, routeParam } from "@/routes/request-values";
 import middleware from "@/services/auth/middleware";
 import { requireWorkspaceAbility } from "@/services/auth/workspace-access-middleware";
 import { StatusCode } from "@/services/http/status-code";
 import pageRelationRepository, { PageRelationError } from '@/repositories/page-relation-repository';
 import workspaceVariables from '@/controllers/workspace-variable-controller';
+import forms from '@/controllers/page-form-controller';
+import { requireScopedPermission } from '@/services/auth/scoped-access-middleware';
 
 export class WorkspaceRouter extends ApplicationRouter {
   public constructor() {
     super(middleware.handle);
   }
 
+  /**
+   * @openapi
+   * /api/v1/workspaces/{id}/toolbar:
+   *   get:
+   *     summary: Lista os atalhos de formulário da barra de ferramentas
+   *     tags: [Workspaces]
+   *     security: [{ bearerAuth: [] }]
+   *     parameters:
+   *       - { in: path, name: id, required: true, schema: { type: string } }
+   *     responses:
+   *       '200': { description: Atalhos acessíveis e permissão para gerenciar a barra }
+   *       '403': { description: Acesso negado à workspace }
+   * /api/v1/workspaces/{id}/toolbar/forms/{pageId}/{viewId}:
+   *   parameters:
+   *     - { in: path, name: id, required: true, schema: { type: string } }
+   *     - { in: path, name: pageId, required: true, schema: { type: string } }
+   *     - { in: path, name: viewId, required: true, schema: { type: string } }
+   *   put:
+   *     summary: Publica uma revisão do atalho de formulário na workspace
+   *     tags: [Workspaces]
+   *     security: [{ bearerAuth: [] }]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             required: [templatePageId, label, icon]
+   *             properties:
+   *               templatePageId: { type: string }
+   *               label: { type: string, maxLength: 80 }
+   *               icon: { type: string, maxLength: 100 }
+   *     responses:
+   *       '200': { description: Atalho publicado com sua revisão }
+   *       '403': { description: Sem permissão para publicar ou usar o modelo }
+   *   delete:
+   *     summary: Remove o atalho da barra de ferramentas
+   *     tags: [Workspaces]
+   *     security: [{ bearerAuth: [] }]
+   *     responses:
+   *       '204': { description: Atalho removido }
+   *       '403': { description: Sem permissão para remover o atalho }
+   */
   protected registerRoutes(): void {
     this.router.get("/", this.list.bind(this));
     this.router.post("/", this.create.bind(this));
+    this.router.get("/:id/shared-pages", requireWorkspaceAbility("read", "Workspace"), this.listSharedPages.bind(this));
     this.router.get("/:id/relation-databases", requireWorkspaceAbility("read", "Workspace"), this.listRelationDatabases.bind(this));
     this.router.get("/:id/page_root", requireWorkspaceAbility("read", "WorkspaceRoot"), this.getPageRoot.bind(this));
     this.router.get("/:id/members", requireWorkspaceAbility("read", "WorkspaceMembers"), this.listMembers.bind(this));
+    this.router.get('/:id/toolbar', requireWorkspaceAbility('read', 'Workspace'), async (req, res) =>
+      this.sendMutation(res, await forms.listToolbar(routeParam(req, 'id'), authenticatedUserId(req)), StatusCode.OK));
+    const shortcutPath = '/:id/toolbar/forms/:pageId/:viewId';
+    const canManage = requireWorkspaceAbility('manage', 'WorkspaceSettings');
+    const canEditForm = requireScopedPermission('page', 'write', 'update', 'pageId');
+    this.router.put(shortcutPath, canManage, canEditForm, async (req, res) =>
+      this.sendMutation(res, await forms.publishToolbar(this.shortcutKey(req), authenticatedUserId(req), req.body), StatusCode.OK));
+    this.router.delete(shortcutPath, canManage, canEditForm, async (req, res) =>
+      this.sendMutation(res, await forms.removeToolbar(this.shortcutKey(req)), StatusCode.NO_CONTENT));
     this.router.put("/:id/members/:userId/role", requireWorkspaceAbility("manage", "WorkspaceMembers"), this.updateMemberRole.bind(this));
     this.router.get("/:id", requireWorkspaceAbility("read", "Workspace"), this.get.bind(this));
     this.router.patch('/:id/variables', requireWorkspaceAbility('manage', 'WorkspaceSettings'), async (req, res) => {
@@ -28,10 +85,21 @@ export class WorkspaceRouter extends ApplicationRouter {
     this.router.put("/:id", requireWorkspaceAbility("manage", "WorkspaceSettings"), this.update.bind(this));
   }
 
+  private shortcutKey(req: Request) {
+    return { workspaceId: routeParam(req, 'id'), pageId: routeParam(req, 'pageId'), viewId: routeParam(req, 'viewId') };
+  }
+
   private async list(req: Request, res: Response): Promise<Response> {
     const workspaces = await workspacesController.listForUser(req.userId as string);
     return workspaces
       ? res.status(StatusCode.OK).json(workspaces)
+      : res.status(StatusCode.INTERNAL_SERVER_ERROR).json({ message: "Erro no servidor" });
+  }
+
+  private async listSharedPages(req: Request, res: Response): Promise<Response> {
+    const pages = await pageAccessController.listSharedPages(authenticatedUserId(req), routeParam(req, "id"));
+    return pages
+      ? res.status(StatusCode.OK).json(pages)
       : res.status(StatusCode.INTERNAL_SERVER_ERROR).json({ message: "Erro no servidor" });
   }
 

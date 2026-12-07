@@ -1,7 +1,9 @@
 import {
   updatePageJsonPaths,
+  updatePageDashboardJson,
   updatePageViewFiltersJson,
 } from "@/repositories/page-json";
+import { canReadPageTemplate } from "@/repositories/page-creation-template";
 import type { ServiceResult } from "@/controllers/types/service-result.types";
 import type {
   FilterWriteResult,
@@ -9,6 +11,7 @@ import type {
 } from "@/controllers/types/page-view-patch-controller.types";
 import { PageViewContextService } from "@/services/pages/views/page-view-context-service";
 import { PageViewPatchPlanner } from "@/services/pages/views/page-view-patch-planner";
+import { dashboardObject } from '@/services/pages/views/page-dashboard-config';
 import {
   isJsonRecord,
   isUlid,
@@ -41,6 +44,7 @@ export class PageViewPatchController {
     pageId: string,
     viewId: string,
     raw: unknown,
+    userId?: string,
   ): Promise<ServiceResult<PageViewPatchResult>> {
     try {
       const input = parsePageViewPatch(viewId, raw);
@@ -61,9 +65,22 @@ export class PageViewPatchController {
         current,
         input,
       );
+      if (input.dashboard !== undefined && (!userId || Object.keys(input).some(key => key !== 'dashboard'))) {
+        return { ok: false, reason: 'validation', message: 'Salve a configuração do Dashboard separadamente.' };
+      }
+      const revision = dashboardObject(current.dashboard).revision ?? 0;
+      if (input.dashboard !== undefined && dashboardObject(input.dashboard).revision !== revision) {
+        return { ok: false, reason: 'conflict', message: 'O Dashboard foi atualizado. Recarregue a configuração.' };
+      }
+      if (typeof input.defaultPageTemplateId === 'string'
+        && (!userId || !await canReadPageTemplate(pageId, input.defaultPageTemplateId, userId))) {
+        return { ok: false, reason: "validation", message: "Modelo de página indisponível nesta base" };
+      }
       if (patches.length > 0) {
-        const updated = await updatePageJsonPaths(pageId, patches, viewId);
+        const updated = input.dashboard === undefined ? await updatePageJsonPaths(pageId, patches, viewId)
+          : await updatePageDashboardJson(pageId, viewId, userId!, patches, Number(revision), String(current.view));
         if (!updated) {
+          if (input.dashboard !== undefined) return { ok: false, reason: 'conflict', message: 'O Dashboard foi atualizado. Recarregue a configuração.' };
           return { ok: false, reason: "not_found", message: "View não encontrada" };
         }
       }

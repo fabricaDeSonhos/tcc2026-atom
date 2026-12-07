@@ -12,7 +12,8 @@ export type FlowConfigurableAction =
   | Schema.FlowEmailNode
   | Schema.FlowSetValueNode
   | Schema.FlowEmailStepV2
-  | Schema.FlowSetValueStepV2;
+  | Schema.FlowSetValueStepV2
+  | Schema.FlowAlertStepV2;
 
 export interface FlowConfigurationValidationFailure {
   reason: 'validation' | 'forbidden';
@@ -22,6 +23,7 @@ export interface FlowConfigurationValidationFailure {
 export interface FlowConfigurationValidationContext {
   columns: readonly Schema.PageColumn[];
   descriptors: readonly Schema.MacroDescriptor[];
+  eligibleAlertRecipients?(ids: NonEmptyString[]): Promise<NonEmptyString[]>;
   canMutate(columnId: NonEmptyString): Promise<boolean>;
 }
 

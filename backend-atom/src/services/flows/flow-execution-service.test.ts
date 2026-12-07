@@ -112,6 +112,31 @@ describe('Flow page PDF configuration', () => {
 });
 
 describe('FlowExecutionService', () => {
+  it('resolve macros do alerta, deduplica pessoas e ignora destinatários sem acesso', async () => {
+    const allowed = '01ARZ3NDEKTSV4RRFFQ69G5FAV' as NonEmptyString;
+    const revoked = '01ARZ3NDEKTSV4RRFFQ69G5FAW' as NonEmptyString;
+    const executionSource = source();
+    executionSource.flowColumn.data = { flow: { version: 2, trigger: { type: 'manual' }, nodes: [
+      { id: 'start', type: 'start', config: {} },
+      { id: 'update', type: 'set_value', config: { columnId: 'score' as NonEmptyString, value: 42 } },
+      { id: 'alert', type: 'create_alert', config: {
+        recipientIds: [allowed, revoked, allowed],
+        title: '@page.title', message: 'Resultado: @columns.score',
+      } },
+      { id: 'done', type: 'callback', config: {} },
+    ] } };
+    const eligibleAlertRecipients = vi.fn(async () => [allowed]);
+    const service = new FlowExecutionService({ eligibleAlertRecipients } as unknown as FlowStore);
+    const plan = await service.plan(executionSource, {
+      assertFlowWritable: async () => undefined,
+      assertColumnWritable: async () => undefined,
+    }, { allowRespondentControlledEmailRecipients: false, newResponsePage: true });
+
+    expect(eligibleAlertRecipients).toHaveBeenCalledWith('workspace', 'database', [allowed, revoked], 'subpages');
+    expect(plan.alerts).toEqual([{ nodeId: 'alert', recipientUserId: allowed, title: 'Reserva 101', message: 'Resultado: 42' }]);
+    expect(plan.summary.effects).toMatchObject({ alertsCreated: 1, alertRecipientsSkipped: 1, valuesUpdated: 1, emailsQueued: 0 });
+  });
+
   it('executa somente o ramo falso v2 e continua depois da condição', async () => {
     const executionSource = source()
     executionSource.flowColumn.data = {
@@ -262,6 +287,7 @@ describe('FlowExecutionService', () => {
       source: executionSource,
       values: [{ columnId: 'score', data: JSON.stringify({ value: 42 }) }],
       emails: [],
+      alerts: [],
     });
   });
 
@@ -393,11 +419,42 @@ describe('FlowExecutionService', () => {
     expect(outcome.summary.effects.emailsQueued).toBe(2);
     const committed = commitExecution.mock.calls[0]![0];
     expect(committed.emails).toHaveLength(2);
-    expect(committed.emails.map((email) => email.recipientUserId)).toEqual(['user-1', 'user-2']);
+    expect(committed.emails.map((email) => email.payload.to.name)).toEqual(['Ana', 'Bruno']);
     expect(committed.emails.map((email) => email.payload.to.email)).toEqual([
       'ana@example.test',
       'bruno@example.test',
     ]);
+  });
+
+  it('formats dates and datetime mentions in the subject, text and HTML sent by email', async () => {
+    const executionSource = source();
+    executionSource.row.title = 'Registro @{2026-11-14T15:04:59.123Z}';
+    executionSource.people = [{ id: 'user-1' as NonEmptyString, name: 'Ana', email: 'ana@example.test' }];
+    executionSource.columns.push(entity('date', { name: 'Data', type: 'date' as const, data: {},
+      parent_id: executionSource.parent.id, deleted_at: null }));
+    executionSource.values.push(entity('date-value', { page_column_id: 'date' as NonEmptyString, page_id: 'row' as NonEmptyString,
+      data: JSON.stringify({ value: '2026-11-14T00:00:00.000Z@2026-11-15T08:30:00.000Z' }) }));
+    executionSource.flowColumn.data = { flow: { version: 2, trigger: { type: 'manual' }, nodes: [
+      { id: 'start', type: 'start', config: {} },
+      { id: 'email', type: 'email', config: {
+        to: '@people.user-1.email', subject: '@columns.date',
+        body: '@page.title\nEmissão: @{2026-11-14T17:00:00.000Z}',
+      } },
+      { id: 'done', type: 'callback', config: {} },
+    ] } };
+    const commitExecution = vi.fn(async (_input: CommitFlowExecutionInput) => true);
+    const flows = { executionSource: vi.fn(async () => executionSource), commitExecution } as unknown as FlowStore;
+    const locks = { canMutate: vi.fn(async () => true) } as unknown as ColumnLockStore;
+    const macros = new MacroService();
+    const service = new FlowExecutionService(flows, new FlowDefinitionService(), macros, locks);
+    await service.execute('row' as NonEmptyString, 'flow' as NonEmptyString, 'actor' as NonEmptyString);
+    expect(commitExecution.mock.calls[0]![0].emails[0]?.payload).toMatchObject({
+      subject: '14/11/2026 → 15/11/2026 08:30',
+      content: {
+        text: 'Registro 14/11/2026 às 12:04\nEmissão: 14/11/2026 às 14:00',
+        html: '<p>Registro 14/11/2026 às 12:04<br>Emissão: 14/11/2026 às 14:00</p>',
+      },
+    });
   });
 
   it('resolve page.title e colunas mask=email no contexto da row', async () => {
@@ -460,8 +517,8 @@ describe('FlowExecutionService', () => {
 
     expect(outcome.summary.effects.emailsQueued).toBe(2);
     expect(commitExecution.mock.calls[0]![0].emails).toEqual([
-      expect.objectContaining({ recipientUserId: null, recipientEmail: 'externo@example.test' }),
-      expect.objectContaining({ recipientUserId: 'user-2', recipientEmail: 'bruno@example.test' }),
+      expect.objectContaining({ recipientEmail: 'externo@example.test' }),
+      expect.objectContaining({ recipientEmail: 'bruno@example.test' }),
     ]);
   });
 });

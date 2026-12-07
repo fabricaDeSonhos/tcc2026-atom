@@ -20,6 +20,7 @@ const supportsOperator = (
     case 'checkbox':
       return operator === 'equals' || operator === 'not_equals';
     case 'relation':
+    case 'multi-select':
     case 'extract_as':
       return false;
   }
@@ -58,6 +59,7 @@ const validateComparisonValue = (
       }
       return;
     case 'relation':
+    case 'multi-select':
     case 'extract_as':
     case 'formula':
       throw new Error('Relação e Resumo não são aceitos em condições de Flow');

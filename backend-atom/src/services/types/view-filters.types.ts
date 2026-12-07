@@ -4,4 +4,5 @@ export interface FilterColumnDefinition {
   id: string;
   type: Schema.ColumnType;
   options?: readonly Schema.SelectOption[];
+  resultType?: unknown;
 }

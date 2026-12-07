@@ -18,7 +18,7 @@ export class PageDocumentRouter extends ApplicationRouter {
   private async get(request: Request, response: Response) {
     const result = await this.documents.get(routeParam(request, 'id'));
     if (!result.ok) return response.status(result.reason === 'validation' ? StatusCode.BAD_REQUEST : StatusCode.INTERNAL_SERVER_ERROR).json({ message: result.message });
-    return response.status(StatusCode.OK).json(result.data ?? { content: null, revision: 0 });
+    return response.status(StatusCode.OK).json({ ...(result.data ?? { content: null, revision: 0 }), mode: result.mode });
   }
 
   private async save(request: Request, response: Response) {
@@ -26,6 +26,7 @@ export class PageDocumentRouter extends ApplicationRouter {
     if (!result.ok) {
       const status = result.reason === 'validation' ? StatusCode.BAD_REQUEST
         : result.reason === 'not_found' ? StatusCode.NOT_FOUND
+        : result.reason === 'conflict' ? StatusCode.CONFLICT
           : StatusCode.INTERNAL_SERVER_ERROR;
       return response.status(status).json({ message: result.message });
     }

@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { updateOrganizationBranding } from "@/controllers/organization-branding-controller";
 import controller from "@controllers/organizations-controller";
 import type { OrganizationMutationResult } from "@/controllers/types/organization-controller.types";
 import { ApplicationRouter } from "@/routes/application-router";
@@ -18,6 +19,10 @@ export class OrganizationRouter extends ApplicationRouter {
     this.router.get("/:id/workspaces", requireScopedPermission("organization", "read", "workspaces"), this.catalog.bind(this));
     this.router.put("/:id/workspaces/:workspaceId", this.linkWorkspace.bind(this));
     this.router.get("/:id", requireScopedPermission("organization", "read", "view"), this.get.bind(this));
+    this.router.patch("/:id/appearance", requireScopedPermission("organization", "write", "update"), async (req, res) => {
+      const result = await updateOrganizationBranding(req.params.id as string, req.userId as string, req.body);
+      return this.send(res, result, StatusCode.OK);
+    });
     this.router.put("/:id", requireScopedPermission("organization", "write", "update"), this.update.bind(this));
     this.router.patch('/:id/variables', requireScopedPermission('organization', 'write', 'update'), async (req, res) => {
       return this.send(res, await variables.set(req.params.id as string, req.userId as string, req.body), StatusCode.OK);

@@ -23,9 +23,15 @@ export interface FlowValueWrite {
 
 export interface FlowEmailWrite {
   nodeId: string;
-  recipientUserId: NonEmptyString | null;
   recipientEmail: string;
   payload: EmailOutboxPayload;
+}
+
+export interface FlowAlertWrite {
+  nodeId: string;
+  recipientUserId: NonEmptyString;
+  title: string;
+  message: string;
 }
 
 export interface CommitFlowExecutionInput {
@@ -36,4 +42,5 @@ export interface CommitFlowExecutionInput {
   summary: Schema.FlowExecutionSummary;
   values: FlowValueWrite[];
   emails: FlowEmailWrite[];
+  alerts: FlowAlertWrite[];
 }

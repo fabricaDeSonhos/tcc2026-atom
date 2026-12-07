@@ -1,6 +1,6 @@
-import type { Schema } from "@/db/schemas/index";
+import type { Input } from "@/db/schemas/inputs";
 
-export type PageChildCreationData = Partial<Pick<Schema.Page, "title" | "data">> & {values?: Record<string, unknown>};
+export type PageChildCreationData = Input.CreateChildPage;
 
 export interface ParentPageRow {
   parent_id: NonEmptyString;

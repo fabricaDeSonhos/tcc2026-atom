@@ -54,6 +54,7 @@ Uma referência a outra fórmula usa o resultado calculado e seu tipo; a apresen
 | Lógica | `isEmpty(valor)` | Verdadeiro para `null`, texto vazio e coleção vazia. Zero e `false` são valores presentes. |
 | Conversão | `toNumber(texto)`, `toText(valor)` | Número decimal com ponto; texto de valor simples. `toText(null)` resulta em texto vazio. |
 | Número | `abs`, `floor`, `ceil`, `round(número, casas?)` | `round` aceita de 0 a 10 casas; padrão 0. |
+| Data | `diffDays(start, end)` | Fim menos início em dias de 24 horas, com fração para horas e minutos. |
 | Texto | `lower`, `upper`, `trim`, `length` | `length` conta caracteres Unicode. |
 | Texto | `padStart(texto, tamanho, preenchimento?)`, `padEnd(texto, tamanho, preenchimento?)` | Completa o início/final até o tamanho em caracteres Unicode, repetindo e cortando somente o preenchimento. Padrão: espaço; preenchimento vazio mantém o texto. Nunca encurta o texto original. |
 | Texto | `contains`, `startsWith`, `endsWith` | Comparação literal, distinguindo maiúsculas. |
@@ -71,6 +72,8 @@ Por exemplo, `padStart("7", 3, "0")` retorna `"007"` e `"7".padEnd(3, "0")` reto
 
 A prévia com valores temporários valida `index()` e permite salvar, mas não inventa uma posição para a página simbólica. A prévia da API com `pageId` real calcula a posição autorizada.
 
+`diffDays(@{Data de início}, @{Data de fim})` aceita propriedades com datas individuais ou texto em ISO 8601. Por exemplo, `diffDays("2026-11-15T09:30", "2026-11-16T21:30")` exibe `1d 12h` e fornece o número `1.5` para outros cálculos. A exibição omite unidades zeradas e usa `0m` quando a duração tem menos de um minuto. Datas sem hora começam à meia-noite. Datas sem fuso são interpretadas em UTC. Se o fim for anterior ao início, o resultado é negativo. Use `isEmpty()` para tratar propriedades sem data.
+
 As cores são `red`, `pink`, `orange`, `yellow`, `green`, `blue`, `purple` e `grey`, usando os chips do sistema. Conteúdo textual é escapado: `markup` não interpreta HTML.
 
 ## Tipos e operadores
@@ -85,7 +88,7 @@ Propriedades sem valor produzem `null`. Para somar um número opcional, use `coa
 
 Erros sintáticos, tipos incompatíveis, referências inválidas, ciclos e erros constantes como `1 / 0` impedem salvar. Um erro dependente dos dados de uma página aparece nessa célula; ele não apaga a fórmula das outras páginas. Excluir uma propriedade ou mudar seu tipo pode tornar fórmulas dependentes indisponíveis até corrigir a referência.
 
-Nesta versão, `date` e `flow` não podem ser usados como operandos. Fórmulas não participam de filtros, agrupamentos ou eixos de visualização. `filter()` continua disponível para relações dentro da expressão.
+Propriedades `date` são lidas como texto no formato ISO do Cub's. `diffDays()` exige datas individuais; campos com intervalos não são aceitos por essa função. Propriedades `flow` não podem ser usadas como operandos. Fórmulas não participam de filtros, agrupamentos ou eixos de visualização. `filter()` continua disponível para relações dentro da expressão.
 
 ## Execução e API
 

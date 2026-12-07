@@ -63,6 +63,16 @@ describe('Recursive PDF', () => {
     expect(data.document).toHaveBeenCalledWith('one');
     expect(result.html).toContain('Documento atual');
     expect(result.html).not.toContain('Documento do pai');
+    expect(result.html).toContain('@page{size:A4;margin:16mm}');
+    expect(result.html).toContain('--pdf-font-adjustment:0px;--pdf-mention-color:#8150bd');
+  });
+  it('preserves supported paragraph and heading alignments and ignores invalid values', () => {
+    const html = pageExportBody({ type: 'doc', content: [
+      { type: 'paragraph', attrs: { textAlign: 'justify' }, content: [{ type: 'text', text: 'Parágrafo' }] },
+      { type: 'heading', attrs: { level: 2, textAlign: 'center' }, content: [{ type: 'text', text: 'Título' }] },
+      { type: 'paragraph', attrs: { textAlign: 'left;color:red' }, content: [{ type: 'text', text: 'Seguro' }] },
+    ] }, { title: '', includePageTitle: false, resolve: (text) => text });
+    expect(html).toBe('<p style="text-align:justify">Parágrafo</p><h2 style="text-align:center">Título</h2><p>Seguro</p>');
   });
   it('projects each selected row relation separately, including one, many and empty relations', async () => {
     const { service, data, render } = setup();
@@ -141,11 +151,15 @@ describe('Recursive PDF', () => {
   });
   it('uses the parent template for each selected child and wipes intermediate PDF buffers', async () => {
     const { service, render } = setup();
-    const result = await service.batch('parent', 'actor', ['one', 'two']);
+    const result = await service.batch('parent', 'actor', ['one', 'two'], undefined, { marginMm: 8.5, fontSize: 'large', mentionColor: '#be123c' });
     expect(result.contentType).toBe('application/zip');
     const files = unzipSync(result.buffer);
     expect(Object.keys(files)).toEqual(['minha-pagina.pdf', 'minha-pagina-2.pdf']);
     expect(new TextDecoder().decode(Object.values(files)[0])).toContain('%PDF');
+    for (const [html] of render.mock.calls) {
+      expect(html).toContain('@page{size:A4;margin:8.5mm}');
+      expect(html).toContain('--pdf-font-adjustment:3px;--pdf-mention-color:#be123c');
+    }
     for (const returned of render.mock.results) expect((await returned.value).every((byte: number) => byte === 0)).toBe(true);
   });
   it('downloads one child as PDF and rejects cross-parent or inaccessible templates atomically', async () => {
@@ -167,33 +181,48 @@ describe('Recursive PDF', () => {
     expect(buffer.length).toBeGreaterThan(1000);
     buffer.fill(0);
   }, 30_000);
-  it('resolves persisted mention nodes, which store an ID without the text-token wrapper', async () => {
+  it('resolves persisted mention nodes with or without the mention styling', async () => {
     const { service, data, refs } = setup();
     const id = 'pages:01K89WJ7X00000000000000012:title';
-    data.document.mockResolvedValueOnce({ content: encodePageDocument({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'mention', attrs: { id } }] }] }) });
-    refs.resolve.mockResolvedValueOnce({ [id]: 'Título resolvido' });
-    expect((await service.html('one', 'actor')).html).toContain('Título resolvido');
+    data.document.mockResolvedValue({ content: encodePageDocument({
+      type: 'doc', content: [{ type: 'paragraph', content: [
+        { type: 'text', text: 'Página: ' },
+        { type: 'mention', attrs: { id } },
+        { type: 'mention', attrs: { id }, marks: [{ type: 'bold' }] },
+      ] }],
+    }) });
+    refs.resolve.mockResolvedValue({ [id]: 'Título & detalhes' });
+    expect((await service.html('one', 'actor')).html).toContain('<span class="mention">Título &amp; detalhes</span>');
+    const plain = await service.html('one', 'actor', undefined, { styleMentions: false });
+    expect(plain.html).not.toContain('class="mention"');
+    expect(plain.html).toContain('<p>Página: Título &amp; detalhes<strong>Título &amp; detalhes</strong></p>');
   });
   it('sanitizes unsafe links, remote images and arbitrary text; preserves math and marks', () => {
     const html = pageExportBody({ type: 'doc', content: [
       { type: 'paragraph', content: [{ type: 'text', text: '<script>alert(1)</script>', marks: [{ type: 'bold' }, { type: 'link', attrs: { href: 'javascript:alert(1)' } }] }] },
       { type: 'imageBlock', attrs: { src: 'http://127.0.0.1/secret' } },
+      { type: 'imageBlock', attrs: { src: 'data:image/png;base64,AAAA' } },
       { type: 'blockMath', attrs: { latex: 'x^2' } },
     ] }, { title: 'Seguro', rows: [], resolve: (text) => text });
     expect(html).toContain('<strong>&lt;script&gt;'); expect(html).toContain('katex');
-    expect(html).not.toContain('javascript:'); expect(html).not.toContain('127.0.0.1');
+    expect(html).not.toContain('javascript:'); expect(html).not.toContain('127.0.0.1'); expect(html).not.toContain('<img');
     expect(pageExportHtml(html)).toContain("default-src 'none'");
   });
   it('exports the editor color tokens and highlights through the compact codec, including inline math and mentions', () => {
     const doc = { type: 'doc', content: [{ type: 'paragraph', content: [
       { type: 'text', text: 'Roxo', marks: [{ type: 'textStyle', attrs: { color: 'var(--p-purple)' } }, { type: 'bold' }] },
       { type: 'text', text: 'Marca', marks: [{ type: 'highlight', attrs: { color: 'color-mix(in oklab, var(--p-green) 28%, transparent)' } }] },
+      { type: 'text', text: 'Novas cores', marks: [
+        { type: 'textStyle', attrs: { color: 'var(--p-orange)' } },
+        { type: 'highlight', attrs: { color: 'color-mix(in oklab, var(--p-yellow) 28%, transparent)' } },
+      ] },
       { type: 'mention', attrs: { id: 'test' }, marks: [{ type: 'textStyle', attrs: { color: 'var(--p-red)' } }] },
       { type: 'inlineMath', attrs: { latex: 'x^2' }, marks: [{ type: 'textStyle', attrs: { color: 'var(--p-blue)' } }] },
     ] }] };
     const html = pageExportBody(decodePageDocument(encodePageDocument(doc)), { title: 'Cores', resolve: (text) => text.replace('@{test}', 'Menção') });
     expect(html).toContain('<strong><span style="color:#8150bd">Roxo</span></strong>');
     expect(html).toContain('background:color-mix(in oklab, #279464 28%, transparent)');
+    expect(html).toContain('<mark style="background:color-mix(in oklab, #a07112 28%, transparent)"><span style="color:#c57728">Novas cores</span></mark>');
     expect(html).toContain('<span class="mention" style="color:#d14262">Menção</span>');
     expect(html).toContain('<span style="color:#3480cc"><span class="math-inline"><span class="katex">');
     expect(html).not.toContain('var(--p-');

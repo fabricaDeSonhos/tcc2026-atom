@@ -6,6 +6,7 @@ import type { FlowStore } from '@/repositories/flow-repository';
 import { PageRelationError } from '@/repositories/page-relation-repository';
 import type { FormPublicationRecord } from '@/repositories/types/form-repository.types';
 import type { FlowExecutionService } from '@/services/flows/flow-execution-service';
+import type { FormVisibilityRule } from '@/services/forms/form-visibility';
 import { FormService } from '@/services/forms/form-service';
 import { createOpaqueToken, hashOpaqueToken } from '@/services/opaque-token';
 import { PageViewSnapshot } from '@/services/pages/views/page-view-snapshot';
@@ -95,7 +96,7 @@ function service(overrides: Partial<Record<string, unknown>> = {}) {
         startedAt: data.now, finishedAt: data.now, executedNodeIds: [], callback: 'ok',
         effects: { emailsQueued: 0, valuesUpdated: 0 },
       },
-      updatedValues: [], values: [], emails: [],
+      updatedValues: [], values: [], emails: [], alerts: [],
     })),
   };
   const locks = { canMutate: vi.fn(async () => true), list: vi.fn(async () => ({} as Record<string, { userIds: string[] }>)) };
@@ -122,6 +123,141 @@ function service(overrides: Partial<Record<string, unknown>> = {}) {
 }
 
 describe('FormService', () => {
+  it('publica condições com chaves públicas e só aceita campos do ramo visível', async () => {
+    const { instance, data, forms } = service();
+    const category = '01KXVZ00000000000000000008';
+    const option = '01KXVZ00000000000000000009';
+    data.columns.push({
+      ...data.columns[0]!, id: category, name: 'Categoria', type: 'select',
+      data: { publicKey: { key: 'categoria', aliases: [] },
+        options: [{ id: option, value: 'Suporte', publicKey: { key: 'suporte', aliases: [] } }] },
+    });
+    const config = (data.page.data[VIEW] as { form: { requiredFieldIds?: string[]; visibilityRules?: FormVisibilityRule[] } }).form;
+    config.requiredFieldIds = [EMAIL];
+    config.visibilityRules = [
+      { id: VIEW, type: 'select', sourceFieldId: category, values: [option], targetFieldIds: [EMAIL] },
+    ];
+    const definition = await instance.publicDefinition(PUBLICATION, data.fillKey);
+    expect(definition.visibilityRules).toEqual([
+      { id: VIEW, type: 'select', sourceFieldId: 'categoria', values: ['suporte'], targetFieldIds: ['email'] },
+    ]);
+    const email = { key: 'email', value: 'teste@example.com' };
+    const select = { key: 'categoria', value: 'suporte' };
+    const submit = (fields: Array<{ key: string; value: string }>) =>
+      instance.submitPublic(PUBLICATION, data.fillKey, 'visibility', { fields });
+    await expect(submit([email])).rejects.toThrow('está oculto');
+    await expect(submit([select])).rejects.toThrow('Preencha o campo E-mail');
+    expect(forms.commitSubmission).not.toHaveBeenCalled();
+    await submit([]);
+    await submit([select, email]);
+    expect(forms.commitSubmission).toHaveBeenCalledTimes(2);
+    expect(forms.commitSubmission).toHaveBeenLastCalledWith(expect.objectContaining({
+      responseValues: expect.arrayContaining([{ columnId: EMAIL, data: JSON.stringify({ value: email.value }) }]),
+    }));
+  });
+
+  it('valida o envio de um formulário incorporado com as condições da versão publicada', async () => {
+    const { instance, data, forms } = service();
+    const config = (data.page.data[VIEW] as { form: { requiredFieldIds?: string[]; visibilityRules?: FormVisibilityRule[] } }).form;
+    config.requiredFieldIds = [EMAIL];
+    config.visibilityRules = [
+      { id: VIEW, type: 'text', sourceFieldId: 'page_title', values: ['Alex'], targetFieldIds: [EMAIL] },
+    ];
+    const published = await instance.snapshotForDocument(PAGE, VIEW);
+    config.visibilityRules = [{ ...config.visibilityRules[0]!, values: ['Ana'] }];
+    const guard = { id: PUBLICATION, version: 1, tokenHash: 'a'.repeat(64), ownerId: USER };
+    const submit = (value: string) => instance.submitFromDocument(PAGE, VIEW, USER, published, guard, 'visibility-doc', {
+      fields: [{ key: 'nome', value }],
+    });
+    await expect(submit('Alex')).rejects.toThrow('Preencha o campo E-mail');
+    await submit('Ana');
+    expect(forms.commitSubmission).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ responseValues: [] }));
+  });
+
+  it('valida presença e tamanho do texto longo, preservando as regras do documento publicado', async () => {
+    const { instance, data, forms, locks } = service();
+    const config = (data.page.data[VIEW] as { form: { requiredFieldIds?: string[]; fieldPresentation?: Record<string, unknown> } }).form;
+    config.requiredFieldIds = [EMAIL, 'page_title'];
+    config.fieldPresentation = { [EMAIL]: { control: 'textarea', maxLength: 8 }, page_title: { control: 'textarea', maxLength: 12 } };
+    const published = await instance.snapshotForDocument(PAGE, VIEW);
+    expect(published.definition.fields).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: 'email', required: true, presentation: { control: 'textarea', maxLength: 8 } }),
+      expect.objectContaining({ key: 'nome', required: true, presentation: { control: 'textarea', maxLength: 12 } }),
+    ]));
+    const answer = (key: string, value: unknown) => ({ key, value });
+    const submit = (fields: Array<{ key: string; value: unknown }>) =>
+      instance.submitPublic(PUBLICATION, data.fillKey, 'long-text', { fields });
+    for (const fields of [[], [answer('email', '   ')], [answer('email', 'Ana\nLima!'), answer('nome', 'Ana')],
+      [answer('email', 'Ana'), answer('nome', 'Nome muito longo')]]) {
+      await expect(submit(fields)).rejects.toMatchObject({ reason: 'validation' });
+    }
+    expect(forms.commitSubmission).not.toHaveBeenCalled();
+
+    config.requiredFieldIds = [];
+    config.fieldPresentation = { [EMAIL]: { control: 'textarea', maxLength: 2 } };
+    const guard = { id: PUBLICATION, version: 1, tokenHash: 'a'.repeat(64), ownerId: USER };
+    const submitPublished = (fields: Array<{ key: string; value: unknown }>) =>
+      instance.submitFromDocument(PAGE, VIEW, USER, published, guard, 'published-text', { fields });
+    await expect(submitPublished([answer('email', 'Ana')])).rejects.toMatchObject({ reason: 'validation' });
+    locks.list.mockResolvedValue({ title: { userIds: [USER] } });
+    await submitPublished([answer('email', 'Ana\nLima')]);
+    expect(forms.commitSubmission).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      responseValues: [{ columnId: EMAIL, data: JSON.stringify({ value: 'Ana\nLima' }) }],
+    }));
+  });
+
+  it('persists multiple public option keys as IDs and displays the keys again in review', async () => {
+    const optionA = '01KXVZ00000000000000000008';
+    const optionB = '01KXVZ00000000000000000009';
+    const { instance, data, forms } = service({
+      reviewPage: vi.fn(async () => [{ id: VIEW, response_page_id: PAGE, created_at: '2026-10-02T20:00:00Z' }]),
+      responseValues: vi.fn(async () => [{ page_id: PAGE, page_column_id: EMAIL, data: JSON.stringify({ value: [optionA, optionB] }) }]),
+    });
+    data.columns[0] = { ...data.columns[0]!, type: 'multi-select', data: {
+      publicKey: { key: 'areas', aliases: [] },
+      options: [
+        { id: optionA, value: 'Operações', publicKey: { key: 'ops', aliases: [] } },
+        { id: optionB, value: 'Atendimento', publicKey: { key: 'support', aliases: [] } },
+      ],
+    } };
+    const payload = (value: unknown) => ({ fields: [{ key: 'areas', value }] });
+    for (const invalid of ['ops', ['ops', 'ops'], ['missing'], [optionA]]) {
+      await expect(instance.submitPublic(PUBLICATION, data.fillKey, 'invalid-options', payload(invalid)))
+        .rejects.toMatchObject({ reason: 'validation' });
+    }
+    await instance.submitPublic(PUBLICATION, data.fillKey, 'multiple-options', payload(['support', 'ops']));
+    expect(forms.commitSubmission).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      responseValues: [{ columnId: EMAIL, data: JSON.stringify({ value: [optionA, optionB] }) }],
+    }));
+    const reviewed = await instance.review(PUBLICATION, data.reviewKey, undefined, undefined);
+    expect(reviewed.submissions[0]?.answers).toContainEqual({ key: 'areas', value: ['ops', 'support'] });
+  });
+  it('validates rating bounds and keeps the published scale until the page is republished', async () => {
+    const { instance, data, forms } = service();
+    const rating = '01KXVZ00000000000000000008';
+    data.columns.push({
+      ...data.columns[0]!, id: rating, type: 'numeric', name: 'Impacto',
+      data: { publicKey: { key: 'impacto', aliases: [] } },
+    });
+    const config = (data.page.data[VIEW] as { form: { fieldPresentation?: Record<string, unknown> } }).form;
+    config.fieldPresentation = { [rating]: { control: 'rating', min: 0, max: 5, icon: 'lucide:heart' } };
+    const published = await instance.snapshotForDocument(PAGE, VIEW);
+    expect(published.definition.fields.find((field) => field.key === 'impacto')?.presentation).toEqual(config.fieldPresentation[rating]);
+    for (const value of [-1, 6, 2.5, '3']) {
+      await expect(instance.submitPublic(PUBLICATION, data.fillKey, 'invalid-rating', {
+        fields: [{ key: 'impacto', value }],
+      })).rejects.toMatchObject({ reason: 'validation' });
+    }
+    config.fieldPresentation = { [rating]: { control: 'rating', min: 0, max: 2, icon: 'lucide:star' } };
+    const guard = { id: PUBLICATION, version: 1, tokenHash: 'a'.repeat(64), ownerId: USER };
+    await instance.submitFromDocument(PAGE, VIEW, USER, published, guard, 'published-rating', {
+      fields: [{ key: 'impacto', value: 5 }],
+    });
+    expect(forms.commitSubmission).toHaveBeenCalledWith(expect.objectContaining({
+      documentGuard: expect.objectContaining(guard),
+      responseValues: [{ columnId: rating, data: '{"value":5}' }],
+    }));
+  });
   it('rejects false checkbox answers to a locked column', async () => {
     const { instance, data, locks, forms } = service();
     const checkbox = '01KXVZ00000000000000000008';
@@ -238,7 +374,7 @@ describe('FormService', () => {
     expect(executor.plan).toHaveBeenCalledWith(
       expect.objectContaining({ flowColumn: expect.objectContaining({ id: FLOW }) }),
       expect.any(Object),
-      { allowRespondentControlledEmailRecipients: false },
+      { allowRespondentControlledEmailRecipients: false, newResponsePage: true },
     );
     const plannedSource = executor.plan.mock.calls[0]![0] as { values: unknown[] };
     expect(plannedSource.values).toEqual([

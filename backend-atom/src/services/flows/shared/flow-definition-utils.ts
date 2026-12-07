@@ -3,6 +3,7 @@ import type { FlowConfigurableAction } from '@/services/flows/types/flow-configu
 
 export const FLOW_MAX_NODES = 100;
 export const FLOW_MAX_TEXT = 20_000;
+export const FLOW_ALERT_MAX_TITLE = 200;
 export const FLOW_PAGE_TITLE_COLUMN_ID = 'page_title';
 
 export const flowRecipientKeys = (value: string): string[] => (

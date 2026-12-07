@@ -3,8 +3,11 @@ export const PAGE_VIEW_QUERY_VERSION = 1 as const;
 export const PAGE_VIEW_BATCH_SIZE = 50;
 export const PAGE_VIEW_CACHE_ROWS = 250;
 export const PAGE_VIEW_UNASSIGNED = '__unassigned__';
-export type QueryViewKind = 'table' | 'grid' | 'board' | 'calendar' | 'timeline' | 'graph' | 'form' | 'heatmap';
-export interface QueryFilterClause { columnId: string; condition: 'equals' | 'contains' | 'greaterThan' | 'lessThan' | 'between'; values: string[] }
+export type QueryViewKind = 'table' | 'grid' | 'board' | 'calendar' | 'timeline' | 'graph' | 'form' | 'heatmap' | 'dashboard';
+/** Filter conditions accepted by views and dashboards. `isNotEmpty` takes no values. */
+export const QUERY_FILTER_CONDITIONS = ['equals', 'contains', 'greaterThan', 'lessThan', 'between', 'isNotEmpty'] as const;
+export type QueryFilterCondition = typeof QUERY_FILTER_CONDITIONS[number];
+export interface QueryFilterClause { columnId: string; condition: QueryFilterCondition; values: string[] }
 export interface QueryFilters { version: 2; clauses: QueryFilterClause[]; groupBy: string[]; passthrough?: [string, string][]; updatedAt?: string | null }
 export interface QueryGroupValue { columnId: string; value: string | null }
 export type PageViewQueryScope =
@@ -31,11 +34,18 @@ export interface PageViewQueryRequest {
   /** Hydrate up to 50 authorized child pages held by local editors, independently of windows/filters. */
   includeRowIds?: string[];
 }
+export interface GridTrashAllRequest {
+  all: true;
+  filters: QueryFilters;
+  excludedRowIds: string[];
+  expectedCount: number;
+}
+export interface GridTrashAllResult { deletedRowIds: string[] }
 export interface QueryDatasetCell {
   row_id: string | null;
   row_data: string | null;
   column_name: string | null;
-  column_type: 'text' | 'numeric' | 'select' | 'date' | 'checkbox' | 'flow' | 'relation' | 'extract_as' | 'formula' | null;
+  column_type: 'text' | 'numeric' | 'select' | 'multi-select' | 'date' | 'checkbox' | 'flow' | 'relation' | 'extract_as' | 'formula' | null;
   column_data: string | null;
 }
 export interface QueryDatasetRow { page_id: string; page_title: string | null; page_columns: Record<string, QueryDatasetCell> }

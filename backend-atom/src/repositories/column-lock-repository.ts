@@ -1,5 +1,6 @@
 import db from '@models/index';
 import { accessGuard } from '@/repositories/scoped-access-repository';
+import { isActivePageView } from '@/services/pages/views/page-view-parsers';
 import type {
   ColumnLockEditorRow,
   ColumnLocksDocument,
@@ -107,8 +108,65 @@ export class ColumnLockStore {
     return rows[0] ? parseColumnLocks(rows[0].data) : null;
   }
 
-  public async listEligibleEditors(
+  /** Active view snapshot ids; restricted-visibility writes only target live views. */
+  public async activeViewIds(parentId: NonEmptyString): Promise<Set<string> | null> {
+    const rows = await db.sqlRaw<{ data: unknown }>({
+      text: `SELECT data FROM pages WHERE id = ? AND deleted_at IS NULL LIMIT 1`,
+      values: [parentId],
+    }, 'query');
+    if (!rows[0]) return null;
+    return new Set(Object.entries(object(rows[0].data) ?? {})
+      .filter(([, value]) => isActivePageView(value))
+      .map(([viewId]) => viewId));
+  }
+
+  /**
+   * Restringe quem LISTA a view. Não é controle de acesso aos dados: quem
+   * tem acesso à página continua podendo consultar as linhas por outra view.
+   */
+  public async saveViewViewers(
     parentId: NonEmptyString,
+    viewId: NonEmptyString,
+    userIds: readonly NonEmptyString[],
+    actorId: NonEmptyString,
+  ): Promise<Record<string, unknown> | null> {
+    const viewPath = `$."${viewId}"`;
+    const path = `$."${viewId}".viewers`;
+    const guard = accessGuard('page', parentId, actorId, 'write', 'lock_columns');
+    const statement = userIds.length === 0
+      ? {
+          text: `UPDATE pages
+            SET data = cubs_json_remove(COALESCE(data, '{}'), ?), updated_at = clock_timestamp()
+            WHERE id = ? AND deleted_at IS NULL AND cubs_json_type(COALESCE(data, '{}'), ?) IS NOT NULL
+              AND ${guard.text}
+            RETURNING data`,
+          values: [path, parentId, viewPath, ...guard.values],
+        }
+      : {
+          text: `UPDATE pages
+            SET data = cubs_json_set(COALESCE(data, '{}'), ?, (?::jsonb)), updated_at = clock_timestamp()
+            WHERE id = ? AND deleted_at IS NULL AND cubs_json_type(COALESCE(data, '{}'), ?) IS NOT NULL
+              AND ${guard.text}
+            RETURNING data`,
+          values: [path, JSON.stringify({ userIds }), parentId, viewPath, ...guard.values],
+        };
+    const rows = await db.sqlRaw<{ data: unknown }>(statement, 'request');
+    return rows[0] ? object(rows[0].data) ?? {} : null;
+  }
+
+  public listEligibleEditors(parentId: NonEmptyString): Promise<ColumnLockEditorRow[]> {
+    return this.listEligibleUsers(parentId, 'write', 'update');
+  }
+
+  /** Pessoas que conseguem abrir a database e, portanto, podem listar views. */
+  public listEligibleViewers(parentId: NonEmptyString): Promise<ColumnLockEditorRow[]> {
+    return this.listEligibleUsers(parentId, 'read', 'view');
+  }
+
+  private async listEligibleUsers(
+    parentId: NonEmptyString,
+    kind: 'read' | 'write',
+    action: string,
   ): Promise<ColumnLockEditorRow[]> {
     const candidates = await db.sqlRaw<ColumnLockEditorRow>({
       text: `WITH RECURSIVE branch(id) AS (
@@ -145,7 +203,7 @@ export class ColumnLockStore {
 
     const values: unknown[] = [];
     const statements = candidates.map((candidate) => {
-      const update = accessGuard('page', parentId, candidate.id, 'write', 'update');
+      const update = accessGuard('page', parentId, candidate.id, kind, action);
       // A allowlist restringe quem já pode editar; ela não concede acesso.
       // Exigir `edit_subpages` aqui tornava inelegível quem pode editar/travar
       // a própria database, embora `canManage` e as rotas de schema aceitem

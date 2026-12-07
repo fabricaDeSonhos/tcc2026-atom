@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { ulid } from 'ulid';
 
 import type { Schema } from '@/db/schemas/index';
@@ -6,7 +7,7 @@ import relations, { PageRelationError, PageRelationRepository } from '@/reposito
 import columnLockStore, { ColumnLockStore } from '@/repositories/column-lock-repository';
 import formStore, { FormStore } from '@/repositories/form-repository';
 import flowStore, { FlowStore } from '@/repositories/flow-repository';
-import type { FormPublicationRecord } from '@/repositories/types/form-repository.types';
+import type { DocumentSubmissionGuard, FormPublicationRecord } from '@/repositories/types/form-repository.types';
 import { FlowExecutionError } from '@/services/flows/flow-execution-error';
 import flowExecutionService, { FlowExecutionService } from '@/services/flows/flow-execution-service';
 import type { FlowExecutionAuthorization } from '@/services/flows/types/flow-execution.types';
@@ -25,7 +26,8 @@ import {
   opaqueTokenHint,
 } from '@/services/opaque-token';
 import { VALUE_CODECS } from '@/services/value-codec';
-import { TITLE_COLUMN_ID } from '@/services/view-filters-v2';
+import { TITLE_COLUMN_ID, ViewFiltersValidationError } from '@/services/view-filters-v2';
+import { projectFormVisibilityRules, visibleFormFieldIds } from '@/services/forms/form-visibility';
 import type {
   FormPublicationSecrets,
   FormPublicationStatus,
@@ -33,6 +35,7 @@ import type {
   PublicFormDefinition,
   PublicFormField,
   PublicFormReviewPage,
+  PublishedDocumentForm,
 } from '@/services/forms/form.types';
 
 export type FormFailureReason = 'not_found' | 'validation' | 'forbidden' | 'conflict' | 'server_error';
@@ -58,6 +61,14 @@ interface ResolvedField {
   optionKeysById: Map<string, string>;
 }
 
+function formFieldId(field: ResolvedField): string {
+  return field.column?.id ?? TITLE_COLUMN_ID;
+}
+
+function isEmptyAnswer(value: unknown): boolean {
+  return value == null || (typeof value === 'string' && !value.trim()) || (Array.isArray(value) && !value.length);
+}
+
 interface ResolvedForm {
   definition: PublicFormDefinition;
   publication: FormPublicationRecord;
@@ -73,7 +84,7 @@ function active(publication: FormPublicationRecord): boolean {
     && (publication.expires_at == null || Date.parse(publication.expires_at) > Date.now());
 }
 
-function hashesEqual(left: string, right: string): boolean {
+export function hashesEqual(left: string, right: string): boolean {
   const a = Buffer.from(left, 'hex');
   const b = Buffer.from(right, 'hex');
   return a.length === b.length && timingSafeEqual(a, b);
@@ -166,6 +177,47 @@ export class FormService {
     })) };
   }
 
+  public async snapshotForDocument(pageId: string, viewId: string): Promise<PublishedDocumentForm> {
+    const resolved = await this.resolveForm(pageId, viewId);
+    return {
+      definition: resolved.definition,
+      flowColumnId: resolved.flowColumn.id,
+      fields: resolved.fillFields.map((field) => ({ key: field.definition.key, columnId: field.column?.id ?? null })),
+    };
+  }
+
+  public async assertDocumentFormCurrent(pageId: string, viewId: string, published: PublishedDocumentForm): Promise<void> {
+    const current = await this.snapshotForDocument(pageId, viewId);
+    const currentFields = new Map(current.definition.fields.map((field, index) =>
+      [current.fields[index]?.columnId, field]));
+    const compatible = published.flowColumnId === current.flowColumnId
+      && published.definition.fields.every((field, index) => {
+        const live = currentFields.get(published.fields[index]?.columnId);
+        return live?.key === field.key && live.type === field.type && live.mask === field.mask
+          && isDeepStrictEqual(live.relation, field.relation)
+          && (field.options ?? []).every((option) => live.options?.some((candidate) => candidate.key === option.key));
+      });
+    if (!compatible) throw new FormError('conflict', 'Atualize a publicação para disponibilizar este formulário.');
+  }
+
+  public async documentDefinition(pageId: string, viewId: string, published: PublishedDocumentForm) {
+    await this.assertDocumentFormCurrent(pageId, viewId, published);
+    const locks = await this.locks.list(pageId as NonEmptyString);
+    if (locks === null) throw new FormError('not_found', 'Base do formulário não encontrada');
+    return { ...published.definition, submitDisabled: Boolean(locks[published.flowColumnId]), fields: published.definition.fields.map((field, index) => ({
+      ...field, readOnly: Boolean(locks[published.fields[index]?.columnId ?? 'title']),
+    })) };
+  }
+
+  public async submitFromDocument(
+    pageId: string, viewId: string, ownerId: string, published: PublishedDocumentForm,
+    guard: DocumentSubmissionGuard, requestId: unknown, payload: unknown,
+  ): Promise<FormSubmissionOutcome> {
+    await this.assertDocumentFormCurrent(pageId, viewId, published);
+    const publication = await this.ensureDraft(pageId, viewId, ownerId);
+    return this.submit(publication, requestId, payload, null, true, null, { ...guard, published, ownerId });
+  }
+
   public async relationOptions(
     publicationId: string,
     capability: unknown,
@@ -174,15 +226,33 @@ export class FormService {
   ) {
     const publication = await this.authorize(publicationId, capability, 'fill');
     const resolved = await this.resolve(publication);
+    return this.loadRelationOptions(resolved, publication.created_by_user_id, fieldKey, input);
+  }
+
+  public async documentRelationOptions(
+    pageId: string, viewId: string, ownerId: string, published: PublishedDocumentForm,
+    fieldKey: string, input: { search?: string; cursor?: string; limit?: number },
+  ) {
+    await this.assertDocumentFormCurrent(pageId, viewId, published);
+    if (!published.definition.fields.some((field) => field.key === fieldKey && field.type === 'relation')) {
+      throw new FormError('not_found', 'Campo de Relação não encontrado');
+    }
+    return this.loadRelationOptions(await this.resolveForm(pageId, viewId), ownerId, fieldKey, input);
+  }
+
+  private async loadRelationOptions(
+    resolved: Pick<ResolvedForm, 'fillFields' | 'page'>, ownerId: string, fieldKey: string,
+    input: { search?: string; cursor?: string; limit?: number },
+  ) {
     const field = resolved.fillFields.find((candidate) => candidate.definition.key === fieldKey);
     if (field?.column?.type !== 'relation' || !field.column.data.relation) {
       throw new FormError('not_found', 'Campo de Relação não encontrado');
     }
-    const locks = await this.locks.list(publication.page_id);
+    const locks = await this.locks.list(resolved.page.id);
     if (locks === null) throw new FormError('not_found', 'Base do formulário não encontrada');
     if (locks[field.column.id]) throw new FormError('forbidden', 'Coluna de Relação bloqueada');
     return this.relationStore.listOptions(
-      field.column.data.relation.targetDatabaseId, publication.created_by_user_id,
+      field.column.data.relation.targetDatabaseId, ownerId,
       input.search, input.cursor, input.limit,
     ).catch(relationFailure);
   }
@@ -205,6 +275,11 @@ export class FormService {
     payload: unknown,
   ): Promise<FormSubmissionOutcome> {
     await this.resolveView(pageId, viewId);
+    const publication = await this.ensureDraft(pageId, viewId, userId);
+    return this.submit(publication, clientRequestId, payload, userId, false, null);
+  }
+
+  private async ensureDraft(pageId: string, viewId: string, userId: string): Promise<FormPublicationRecord> {
     let publication = await this.forms.publicationByPageView(pageId, viewId);
     if (!publication) {
       const fillKey = createOpaqueToken('cubs_form_fill_v1_');
@@ -220,7 +295,7 @@ export class FormService {
       });
     }
     if (!publication) throw new FormError('server_error', 'Não foi possível preparar o formulário');
-    return this.submit(publication, clientRequestId, payload, userId, false, null);
+    return publication;
   }
 
   public async review(
@@ -271,6 +346,10 @@ export class FormService {
             if (field.column?.type === 'select' && typeof value === 'string') {
               value = field.optionKeysById.get(value) ?? null;
             }
+            if (field.column?.type === 'multi-select' && Array.isArray(value)) {
+              const selected = new Set(value);
+              value = [...field.optionIdsByKey].flatMap(([key, id]) => selected.has(id) ? [key] : []);
+            }
             return { key: field.definition.key, value };
           }),
           flow: { status: 'succeeded' as const, callback: summary?.callback ?? null },
@@ -289,6 +368,7 @@ export class FormService {
     actorUserId: string | null,
     publicRequest: boolean,
     expectedSubmitTokenHash: string | null,
+    document?: DocumentSubmissionGuard & { published: PublishedDocumentForm; ownerId: string },
   ): Promise<FormSubmissionOutcome> {
     const clientRequestId = typeof rawClientRequestId === 'string' ? rawClientRequestId.trim() : '';
     if (!clientRequestId || clientRequestId.length > 128 || !/^[A-Za-z0-9._:-]+$/.test(clientRequestId)) {
@@ -324,9 +404,31 @@ export class FormService {
     }
 
     const resolved = await this.resolve(publication);
+    const definition = document?.published.definition ?? resolved.definition;
+    const definitionsByKey = new Map(definition.fields.map((field) => [field.key, field]));
+    const ownerId = (document?.ownerId ?? publication.created_by_user_id) as NonEmptyString;
     const fieldsByKey = new Map(resolved.fillFields.map((field) => [field.definition.key, field]));
     const inputLocks = await this.locks.list(publication.page_id);
     if (inputLocks === null) throw new FormError('not_found', 'Base do formulário não encontrada');
+    const answersByKey = new Map(fields.map(({ key, value }) => [key, value]));
+    const canAnswer = (field: ResolvedField) => {
+      const lock = inputLocks[field.title ? 'title' : field.column!.id];
+      return !lock || Boolean(actorUserId && lock.userIds.includes(actorUserId));
+    };
+    const visibleKeys = visibleFormFieldIds([...definitionsByKey.keys()], definition.visibilityRules, (key) => {
+      const field = fieldsByKey.get(key);
+      const input = definitionsByKey.get(key);
+      if (!field || !input || !canAnswer(field)) return undefined;
+      if (!answersByKey.has(key) && input.type === 'checkbox' && !input.required) return false;
+      return answersByKey.get(key);
+    });
+    for (const field of resolved.fillFields) {
+      const definition = definitionsByKey.get(field.definition.key);
+      if (!definition?.required || !visibleKeys.has(definition.key) || !canAnswer(field)) continue;
+      if (isEmptyAnswer(answersByKey.get(definition.key))) {
+        throw new FormError('validation', `Preencha o campo ${definition.label}`);
+      }
+    }
     let title: string | null = null;
     const responseValues: Array<{ columnId: NonEmptyString; data: string }> = [];
     const sourceValues: Schema.PageColumnValue[] = [];
@@ -334,10 +436,17 @@ export class FormService {
     const rowId = ulid() as NonEmptyString;
     for (const answer of fields) {
       const field = fieldsByKey.get(answer.key);
-      if (!field) throw new FormError('validation', `Campo desconhecido: ${answer.key}`);
-      const lock = inputLocks[field.title ? 'title' : field.column!.id];
-      if (lock && (!actorUserId || !lock.userIds.includes(actorUserId))) {
+      const definition = definitionsByKey.get(answer.key);
+      if (!field || !definition) throw new FormError('validation', `Campo desconhecido: ${answer.key}`);
+      if (!canAnswer(field)) {
         throw new FormError('forbidden', `A coluna ${field.definition.label} está bloqueada`);
+      }
+      if (!visibleKeys.has(answer.key)) {
+        throw new FormError('validation', `O campo ${definition.label} está oculto para estas respostas`);
+      }
+      const presentation = definition.presentation;
+      if (presentation?.control === 'textarea' && (typeof answer.value !== 'string' || answer.value.length > presentation.maxLength)) {
+        throw new FormError('validation', `Use até ${presentation.maxLength} caracteres no campo ${definition.label}`);
       }
       if (field.title) {
         if (typeof answer.value !== 'string') throw new FormError('validation', 'Título inválido');
@@ -351,14 +460,27 @@ export class FormService {
         try { ids = VALUE_CODECS.relation.validate(rawValue, column) as string[]; }
         catch (error) { throw new FormError('validation', error instanceof Error ? error.message : 'Relação inválida'); }
         rawValue = await this.relationStore.prepareRelationTargets(
-          column, rowId, ids, actorUserId ?? publication.created_by_user_id,
+          column, rowId, ids, actorUserId ?? ownerId,
         ).catch(relationFailure);
       }
-      if (column.type === 'select') {
-        if (typeof rawValue !== 'string' || !field.optionIdsByKey.has(rawValue)) {
-          throw new FormError('validation', `Opção inválida para ${field.definition.label}`);
-        }
-        rawValue = field.optionIdsByKey.get(rawValue)!;
+      if (column.type === 'select' || column.type === 'multi-select') {
+        const allowed = new Set(definition.options?.map(({ key }) => key));
+        const optionId = (key: unknown) => {
+          const id = typeof key === 'string' && allowed.has(key) && field.optionIdsByKey.get(key);
+          if (!id) throw new FormError('validation', `Opção inválida para ${field.definition.label}`);
+          return id;
+        };
+        if (column.type === 'multi-select') {
+          if (!Array.isArray(rawValue) || rawValue.length > allowed.size) {
+            throw new FormError('validation', `Seleção inválida para ${field.definition.label}`);
+          }
+          rawValue = rawValue.map(optionId);
+        } else rawValue = optionId(rawValue);
+      }
+      const rating = presentation;
+      if (rating?.control === 'rating' && (typeof rawValue !== 'number'
+        || !Number.isSafeInteger(rawValue) || rawValue < rating.min || rawValue > rating.max)) {
+        throw new FormError('validation', `Avaliação fora do intervalo: ${definition.label}`);
       }
       let data: string;
       try {
@@ -386,7 +508,7 @@ export class FormService {
         id: rowId,
         title,
         data: {},
-        owner_id: publication.created_by_user_id,
+        owner_id: ownerId,
         deleted_at: null,
         created_at: now,
         updated_at: now,
@@ -394,7 +516,7 @@ export class FormService {
       flowColumn: resolved.flowColumn,
       values: sourceValues,
     };
-    const authorizationUserId = (actorUserId ?? publication.created_by_user_id) as NonEmptyString;
+    const authorizationUserId = (actorUserId ?? ownerId) as NonEmptyString;
     const authorization: FlowExecutionAuthorization = {
       assertFlowWritable: async (candidate) => {
         if (!candidate.flowColumn.parent_id || !await this.locks.canMutate(
@@ -413,6 +535,7 @@ export class FormService {
     try {
       plan = await this.executor.plan(source, authorization, {
         allowRespondentControlledEmailRecipients: !publicRequest,
+        newResponsePage: true,
       });
     } catch (error) {
       if (error instanceof FlowExecutionError) throw new FormError(error.reason, error.message);
@@ -422,6 +545,7 @@ export class FormService {
     const committed = await this.forms.commitSubmission({
       publication,
       expectedSubmitTokenHash,
+      ...(document && { documentGuard: document }),
       submissionId,
       rowId,
       title,
@@ -436,6 +560,7 @@ export class FormService {
         summary: plan.summary,
         values: plan.values,
         emails: plan.emails,
+        alerts: plan.alerts,
       },
     }).catch(relationFailure);
     if (!committed) {
@@ -490,23 +615,38 @@ export class FormService {
     const context = await this.views.load(pageId);
     const view = context?.snapshot.active(viewId);
     if (!context || !view || view.view !== 'form') throw new FormError('not_found', 'Formulário não encontrado');
-    const config = parsePageViewFormConfig(view.form);
-    assertFormFlowColumn(config, context.columns);
+    let config;
+    try {
+      config = parsePageViewFormConfig(view.form);
+      assertFormFlowColumn(config, context.columns);
+    } catch (error) {
+      if (error instanceof ViewFiltersValidationError) throw new FormError('conflict', error.message);
+      throw error;
+    }
     return { context, view, config };
   }
 
   private async resolve(publication: FormPublicationRecord): Promise<ResolvedForm> {
-    const { context, view, config } = await this.resolveView(publication.page_id, publication.view_id);
+    const resolved = await this.resolveForm(publication.page_id, publication.view_id);
+    return { ...resolved, publication, definition: { ...resolved.definition, publicationId: publication.id } };
+  }
+
+  private async resolveForm(pageId: string, viewId: string) {
+    const { context, view, config } = await this.resolveView(pageId, viewId);
     const titleConfig = isJsonRecord(view.title) ? view.title : null;
     const titleKey = sanitizePublicKeyMetadata(titleConfig?.publicKey);
     if (!titleConfig || typeof titleConfig.column_name !== 'string' || !titleKey) {
       throw new FormError('conflict', 'Chaves públicas do formulário precisam ser reconciliadas');
     }
+    const requiredFieldIds = new Set(config.requiredFieldIds ?? []);
+    const titlePresentation = config.fieldPresentation?.[TITLE_COLUMN_ID];
     const fields: ResolvedField[] = [{
       definition: {
         key: titleKey.key,
         label: titleConfig.column_name,
         type: 'text',
+        ...(requiredFieldIds.has(TITLE_COLUMN_ID) && { required: true }),
+        ...(titlePresentation?.control === 'textarea' && { presentation: titlePresentation }),
         ...(typeof titleConfig.mask === 'string' && { mask: titleConfig.mask as Schema.TextMask }),
       },
       column: null,
@@ -518,16 +658,23 @@ export class FormService {
       if (column.type === 'flow' || column.type === 'formula' || column.type === 'extract_as') continue;
       const key = sanitizePublicKeyMetadata(column.data?.publicKey);
       if (!key) throw new FormError('conflict', 'Chaves públicas do formulário precisam ser reconciliadas');
-      const options = column.type === 'select' ? (column.data?.options ?? []).map((option) => {
+      const hasOptions = column.type === 'select' || column.type === 'multi-select';
+      const options = hasOptions ? (column.data?.options ?? []).map((option) => {
         const optionKey = sanitizePublicKeyMetadata(option.publicKey);
         if (!optionKey) throw new FormError('conflict', 'Chaves públicas das opções precisam ser reconciliadas');
         return { id: option.id, key: optionKey.key, label: option.value, color: option.color };
       }) : [];
+      const presentation = config.fieldPresentation?.[column.id];
       fields.push({
         definition: {
           key: key.key,
           label: column.name ?? '',
           type: column.type,
+          ...(requiredFieldIds.has(column.id) && { required: true }),
+          ...((column.type === 'numeric' && presentation?.control === 'rating'
+            || column.type === 'text' && presentation?.control === 'textarea'
+            || column.type === 'select' && presentation?.control === 'radio'
+            || column.type === 'multi-select' && presentation?.control === 'checkboxes') && { presentation }),
           ...(column.type === 'relation' && column.data.relation && { relation: {
             version: column.data.relation.version,
             targetDatabaseId: column.data.relation.targetDatabaseId,
@@ -536,7 +683,7 @@ export class FormService {
           ...(column.type === 'text' && column.data?.mask && { mask: column.data.mask }),
           ...(column.type === 'numeric' && column.data?.format && { format: column.data.format }),
           ...(column.type === 'numeric' && column.data?.currency && { currency: column.data.currency }),
-          ...(column.type === 'select' && {
+          ...(hasOptions && {
             options: options.map(({ key: optionKey, label, color }) => ({
               key: optionKey,
               label,
@@ -555,30 +702,31 @@ export class FormService {
       : [];
     const indexById = new Map(order.map((id, index) => [id, index]));
     fields.sort((a, b) => {
-      const aId = a.title ? TITLE_COLUMN_ID : a.column!.id;
-      const bId = b.title ? TITLE_COLUMN_ID : b.column!.id;
-      return (indexById.get(aId) ?? Number.MAX_SAFE_INTEGER)
-        - (indexById.get(bId) ?? Number.MAX_SAFE_INTEGER);
+      return (indexById.get(formFieldId(a)) ?? Number.MAX_SAFE_INTEGER)
+        - (indexById.get(formFieldId(b)) ?? Number.MAX_SAFE_INTEGER);
     });
     const flowColumn = context.columns.find((column) => column.id === config.flowColumnId)!;
     const hiddenFieldIds = new Set(config.hiddenFieldIds ?? []);
-    const fillFields = fields.filter((field) => !hiddenFieldIds.has(
-      field.title ? TITLE_COLUMN_ID : field.column!.id,
-    ));
+    const fillFields = fields.filter((field) => !hiddenFieldIds.has(formFieldId(field)));
+    const visibilityRules = projectFormVisibilityRules(config.visibilityRules, fillFields.map((field) => ({
+      id: formFieldId(field),
+      key: field.definition.key,
+      type: field.definition.type,
+      options: field.optionKeysById,
+    })));
     return {
-      publication,
       page: context.page,
       columns: context.columns,
       flowColumn,
       fields,
       fillFields,
       definition: {
-        version: 1,
-        publicationId: publication.id,
+        version: 1 as const,
         title: context.page.title,
         name: typeof view.name === 'string' ? view.name : 'Formulário',
         submitButton: config.submitButton,
         fields: fillFields.map((field) => field.definition),
+        ...(visibilityRules.length > 0 && { visibilityRules }),
       },
     };
   }

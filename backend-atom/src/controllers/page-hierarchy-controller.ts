@@ -1,7 +1,7 @@
 import type { Input } from "@/db/schemas/inputs";
 import pageHierarchyStore, { PageHierarchyStore } from "@/repositories/page-hierarchy-repository";
 import { isUlid } from "@/utils/ulid";
-import formulas from '@/repositories/page-formula-repository';
+import formulas, { formulaCellValue } from '@/repositories/page-formula-repository';
 import type { PageDatasetRow } from '@/repositories/types/page-hierarchy-repository.types';
 import {PageChildInputError} from '@/repositories/page-child-values';
 
@@ -62,7 +62,8 @@ export class PageHierarchyController {
         const results=calculated[column.id]!;
         for(const row of batch){
           const result=results[row.page_id];
-          row.page_columns[column.id]={row_id:null,column_name:column.name,column_type:'formula',column_data:JSON.stringify({formula:{version:1,source:column.source}}),row_data:JSON.stringify({value:result?.ok?result.value:{kind:'formula-error',message:result?.error.message??'Fórmula indisponível'}})};
+          const value = formulaCellValue(result, { includeNumericFormats: false });
+          row.page_columns[column.id]={row_id:null,column_name:column.name,column_type:'formula',column_data:JSON.stringify({formula:{version:1,source:column.source}}),row_data:JSON.stringify({value})};
         }
       }
     }

@@ -1,22 +1,29 @@
 import db from '@models/index';
-import formulas from '@/repositories/page-formula-repository';
+import { sqlBatch } from '@/db/client-db';
+import formulaRepository, { formulaCellValue, PageFormulaRepository } from '@/repositories/page-formula-repository';
 import type { Schema } from '@/db/schemas/index';
 import { accessGuard, correlatedPageReadGuard } from '@/repositories/scoped-access-repository';
 import { readOrderRevision } from '@/repositories/page-view-row-order';
-import { compileQueryFilters, type QueryColumn, type QuerySqlFragment } from '@/repositories/page-view-query-filters';
+import { pageActivityTouchStatement } from '@/repositories/page-activity';
+import { compileCalculatedFilters, compileQueryFilters, type CompiledQueryFilters, type QueryColumn, type QuerySqlFragment } from '@/repositories/page-view-query-filters';
 import { PageViewQueryCursor, PageViewQueryError, queryFingerprint, type QueryCursorContext } from '@/repositories/page-view-query-cursor';
 import { reconcileViewFilters } from '@/services/view-filters-v2';
-import pageRelationRepository, { type PageRelationRepository } from '@/repositories/page-relation-repository';
+import pageRelationRepository, { PageRelationRepository } from '@/repositories/page-relation-repository';
 import {cellDateIntervalSql, cellTypeSql, cellValueSql} from '@/repositories/page-json-value-sql';
 import { parsePageViewHeatmapConfig } from '@/services/pages/views/page-view-parsers';
+import { compileFormula } from '@/services/formulas/engine/index';
 import {
   PAGE_VIEW_BATCH_SIZE, PAGE_VIEW_UNASSIGNED, pageViewScopeKey,
+  type GridTrashAllRequest,
   type PageViewQueryGroup, type PageViewQueryProjection, type PageViewQueryRequest, type PageViewQueryScope, type PageViewQueryWindow,
   type QueryDatasetRow, type QueryFilters, type QueryGroupValue, type QueryViewKind,
 } from '@/services/pages/views/page-view-query-contract';
 
 export const QUERY_FALLBACK_VIEW = '01KXVZ0000FALLBACKTABLE001';
+/** Views que agrupam linhas por coluna (`filters.groupBy`) com grupos e streams vindos do servidor. */
+const GROUPABLE_VIEW_KINDS: ReadonlySet<QueryViewKind> = new Set<QueryViewKind>(['table', 'grid']);
 type QueryExecutor = <T>(statement: QuerySqlFragment) => Promise<T[]>;
+const executeQuery: QueryExecutor = statement => db.sqlRaw(statement as SqlStatement, 'query');
 interface MetadataPage { id: string; title: string | null; owner_id: string; created_at: string; updated_at: string; data: Record<string, unknown> }
 export interface PageViewQueryMetadata { page: MetadataPage; columns: QueryColumn[] }
 interface SqlPage extends Omit<MetadataPage, 'data'> { data: string }
@@ -43,13 +50,22 @@ function groupToken(alias: string): string {
 }
 function titleToken(): string { return "CASE WHEN candidate.title IS NULL THEN NULL ELSE 'string:' || candidate.title END"; }
 
+export function candidateAccess(parentId: string, userId: string): QuerySqlFragment {
+  const row = correlatedPageReadGuard('candidate.id', userId);
+  const parent = accessGuard('page', parentId, userId, 'read', 'subpages');
+  // O guard da linha já herda a posse dos ancestrais; um atalho extra com OR
+  // aprofundaria as subconsultas que o SQLite expande em cada braço do UNION.
+  return { text: `(${parent.text} AND ${row.text})`, values: [...parent.values, ...row.values] };
+}
+
 /** SQL owns membership, counts, grouping and bounded materialization. */
 export class PageViewQueryStore {
   constructor(
-    private readonly execute: QueryExecutor = (statement) => db.sqlRaw(statement as SqlStatement, 'query'),
+    private readonly execute: QueryExecutor = executeQuery,
     private readonly readRevision: (view: unknown) => number = readOrderRevision,
     private readonly cursor = new PageViewQueryCursor(),
     private readonly relations: PageRelationRepository = pageRelationRepository,
+    private readonly formulas: PageFormulaRepository = formulaRepository,
   ) {}
 
   async metadata(pageId: string, userId: string): Promise<PageViewQueryMetadata> {
@@ -64,6 +80,16 @@ export class PageViewQueryStore {
     if (!page) throw new PageViewQueryError(404, '"Page" não encontrado');
     const columns = await this.execute<SqlColumn>({ text: 'SELECT id,name,type,data,parent_id FROM page_columns WHERE parent_id = ? AND deleted_at IS NULL ORDER BY id', values: [pageId] });
     const parsed = columns.map((column) => ({ ...column, data: parseData(column.data) }));
+    const legacy = parsed.filter(column => column.type === 'formula' && typeof object(column.data.formula).source === 'string' && !object(column.data.formula).resultType);
+    if (legacy.length) {
+      const repository = new PageFormulaRepository(statement => this.execute(typeof statement === 'string' ? {text:statement,values:[]} : statement));
+      const catalog = await repository.catalog(pageId, userId).catch(() => []);
+      for (const column of legacy) {
+        const formula = object(column.data.formula);
+        const compiled = compileFormula(String(formula.source), {catalog, databaseId:pageId, columnId:column.id});
+        if (compiled.ok) column.data.formula = {...formula,resultType:compiled.valueType};
+      }
+    }
     return { page: { ...page, data: parseData(page.data) }, columns: await this.relations.resolveColumnMetadata(parsed, userId) };
   }
 
@@ -73,8 +99,60 @@ export class PageViewQueryStore {
     return projection;
   }
 
+  async trashGridRows(pageId: string, viewId: string, userId: string, request: GridTrashAllRequest): Promise<string[]> {
+    const { columns } = await this.metadata(pageId, userId);
+    const computedIds = new Set(columns.filter(column => column.type === 'formula' || column.type === 'extract_as').map(column => column.id));
+    const computedClauses = request.filters.clauses.filter(clause => computedIds.has(clause.columnId));
+    if (compileCalculatedFilters(columns, computedClauses).length !== computedClauses.length) {
+      throw new PageViewQueryError(409, 'Os filtros da seleção mudaram. Atualize a visualização.', 'SELECTION_CHANGED');
+    }
+    const filters = await this.prepareFilters(pageId, userId, columns, request.filters.clauses);
+    // Ownership of the parent implies delete permission on its children through the same ancestor chain.
+    const owner = accessGuard('page', pageId, userId, 'owner', 'owner');
+    const activeView = {
+      text: `EXISTS (SELECT 1 FROM pages parent, json_each(CASE WHEN json_valid(parent.data) THEN parent.data ELSE '{}' END) view
+        WHERE parent.id = ? AND view.key = ? AND view.type = 'object'
+          AND json_extract(view.value, '$.view') = 'grid' AND json_extract(view.value, '$.deletedAt') IS NULL)`,
+      values: [pageId, viewId],
+    };
+    const matches = {
+      text: `SELECT candidate.id FROM page_edges edge JOIN pages candidate ON candidate.id = edge.child_id
+        ${filters.joins.text}
+        WHERE edge.parent_id = ? AND candidate.deleted_at IS NULL
+          AND candidate.id NOT IN (SELECT value FROM json_each(?)) AND ${filters.where.text}`,
+      values: [...filters.joins.values, pageId, JSON.stringify(request.excludedRowIds), ...filters.where.values],
+    };
+    const [state] = await this.execute<{ allowed: number; grid: number; matches: number }>({
+      text: `SELECT ${owner.text} AS allowed, ${activeView.text} AS grid, (SELECT COUNT(*) FROM (${matches.text})) AS matches`,
+      values: [...owner.values, ...activeView.values, ...matches.values],
+    });
+    if (!state?.allowed || !state.grid) throw new PageViewQueryError(404, 'Visualização não encontrada');
+    if (Number(state.matches) !== request.expectedCount) throw new PageViewQueryError(409, 'A seleção mudou. Atualize a visualização.', 'SELECTION_CHANGED');
+    if (!request.expectedCount) return [];
+    // Conjunto, contagem e autorização são reconferidos no próprio UPDATE: ou todas as linhas saem, ou nenhuma.
+    const deleted = await this.write<{ id: string }>({
+      text: `UPDATE pages SET deleted_at = CURRENT_TIMESTAMP
+        WHERE deleted_at IS NULL AND id IN (${matches.text})
+          AND (SELECT COUNT(*) FROM (${matches.text})) = ?
+          AND ${owner.text} AND ${activeView.text}
+        RETURNING id`,
+      values: [...matches.values, ...matches.values, request.expectedCount, ...owner.values, ...activeView.values],
+    });
+    if (deleted.length !== request.expectedCount) throw new PageViewQueryError(409, 'A seleção mudou. Atualize a visualização.', 'SELECTION_CHANGED');
+    const [touch, ...touchValues] = pageActivityTouchStatement(pageId);
+    await this.write({ text: touch as string, values: touchValues });
+    return deleted.map(row => row.id);
+  }
+
+  /** Escritas passam pelo endpoint de escrita do rqlite; executores de teste recebem o SQL direto. */
+  private async write<T>(statement: QuerySqlFragment): Promise<T[]> {
+    if (this.execute !== executeQuery) return this.execute<T>(statement);
+    const [rows] = await sqlBatch<T>([[statement.text, ...statement.values]], 'request');
+    return Array.isArray(rows) ? rows : [];
+  }
+
   /** Revalida a autorização ao final sem depender de contador ou revisão persistida. */
-  private async requirePageAccess(pageId: string, userId: string): Promise<void> {
+  async requirePageAccess(pageId: string, userId: string): Promise<void> {
     const guard = accessGuard('page', pageId, userId, 'read', 'view');
     const [allowed] = await this.execute<{allowed: number}>({
       text: `SELECT 1 AS allowed FROM pages WHERE id = ? AND deleted_at IS NULL AND ${guard.text}`,
@@ -87,13 +165,15 @@ export class PageViewQueryStore {
     const metadata = await this.metadata(pageId, userId);
     const view = viewId === QUERY_FALLBACK_VIEW ? { view: 'table' } : object(metadata.page.data[viewId]);
     if (typeof view.view !== 'string' || view.deletedAt != null) throw new PageViewQueryError(404, 'View não encontrada');
+    if (view.view === 'dashboard') throw new PageViewQueryError(400, 'Use a consulta do Dashboard');
     const kind = view.view as QueryViewKind;
     if (request.view !== undefined && request.view !== kind) {
       throw new PageViewQueryError(409, 'A visualização mudou. Recarregue a página.', 'VIEW_CHANGED');
     }
     const filters = request.filters ?? reconcileViewFilters(view.filters, [
       { id: 'page_title', type: 'text' }, ...metadata.columns.map((column) => ({ id: column.id, type: column.type as Schema.ColumnType,
-        ...(Array.isArray(column.data?.options) && { options: column.data.options as Schema.SelectOption[] }) })),
+        ...(Array.isArray(column.data?.options) && { options: column.data.options as Schema.SelectOption[] }),
+        ...(column.type === 'formula' && { resultType: object(column.data?.formula).resultType }) })),
     ]);
     if (viewId !== QUERY_FALLBACK_VIEW && kind !== 'form') await this.requireReadyOrder(pageId, viewId, view);
     const orderRevision = viewId === QUERY_FALLBACK_VIEW ? 0 : this.readRevision(view);
@@ -107,7 +187,7 @@ export class PageViewQueryStore {
       total: count?.total ?? 0, windows: [] };
     const limit = request.limit ?? PAGE_VIEW_BATCH_SIZE;
     if (request.scope && request.scope.type !== 'root') {
-      if (request.scope.type === 'board' && kind !== 'board' || request.scope.type === 'group' && kind !== 'table'
+      if (request.scope.type === 'board' && kind !== 'board' || request.scope.type === 'group' && !GROUPABLE_VIEW_KINDS.has(kind)
         || request.scope.type === 'calendar' && !['calendar', 'timeline'].includes(kind)
         || request.scope.type === 'heatmap' && kind !== 'heatmap' || request.scope.type === 'graph' && kind !== 'graph') {
         throw new PageViewQueryError(400, 'Escopo incompatível com a visualização');
@@ -149,7 +229,7 @@ export class PageViewQueryStore {
       projection.windows = await this.readAllocated(context, base, streams);
       this.seedEmptyWindows(context, groups, projection.windows);
       this.attachWindows(groups, projection.windows);
-    } else if (kind === 'table' && base.groupColumnIds.length) {
+    } else if (GROUPABLE_VIEW_KINDS.has(kind) && base.groupColumnIds.length) {
       const leafGroups = await this.tableGroups(base, context, request.groupCursor);
       projection.groups = leafGroups.groups;
       projection.groupsNextCursor = leafGroups.nextCursor;
@@ -218,8 +298,8 @@ export class PageViewQueryStore {
     }
     // The legacy Graph applied view filters to roots; explicitly opened branches
     // show their authorized children independently of the root's column schema.
-    const filters = compileQueryFilters(context.columns, scope?.type === 'graph' && parentId !== context.page.id ? [] : context.filters.clauses);
-    const groupColumnIds = context.kind === 'table' ? [...new Set(context.filters.groupBy.filter((id) => id === 'page_title' || context.columns.some((column) => column.id === id && !['flow', 'relation', 'extract_as', 'formula'].includes(String(column.type)))))] : [];
+    const filters = await this.prepareFilters(parentId, context.userId, context.columns, parentId !== context.page.id ? [] : context.filters.clauses);
+    const groupColumnIds = GROUPABLE_VIEW_KINDS.has(context.kind) ? [...new Set(context.filters.groupBy.filter((id) => id === 'page_title' || context.columns.some((column) => column.id === id && !['flow', 'relation', 'extract_as', 'formula'].includes(String(column.type)))))] : [];
     const board = object(context.view.board);
     const selectColumn = context.kind === 'board' ? board.selectColumnId === undefined ? context.columns.find((column) => column.type === 'select')
       : context.columns.find((column) => column.id === board.selectColumnId && column.type === 'select') : undefined;
@@ -263,14 +343,58 @@ export class PageViewQueryStore {
     const natural = viewId === QUERY_FALLBACK_VIEW || parentId !== context.page.id;
     const rank = natural ? 'candidate.id' : 'row_order.rank';
     if (!natural) { joins.unshift('JOIN page_view_row_order row_order ON row_order.edge_id = child_edge.id AND row_order.view_id = ?'); joinValues.unshift(viewId); }
-    const rowGuard = correlatedPageReadGuard('candidate.id', context.userId);
-    const parentGuard = accessGuard('page', parentId, context.userId, 'read', 'subpages');
+    const access = candidateAccess(parentId, context.userId);
     const select = [`candidate.id`, `candidate.title`, `${rank} AS rank_key`, ...projected].join(',');
     return { sql: { text: `SELECT ${select} FROM pages candidate JOIN page_edges child_edge ON child_edge.child_id = candidate.id
       ${joins.join('\n')} ${filters.joins.text}
-      WHERE child_edge.parent_id = ? AND candidate.deleted_at IS NULL AND ${parentGuard.text} AND ${rowGuard.text} AND ${filters.where.text}`,
-      values: [...options, ...checkboxColumns.map((column) => column.id), ...joinValues, ...filters.joins.values, parentId, ...parentGuard.values, ...rowGuard.values, ...filters.where.values] }, groupColumnIds,
+      WHERE child_edge.parent_id = ? AND candidate.deleted_at IS NULL AND ${access.text} AND ${filters.where.text}`,
+      values: [...options, ...checkboxColumns.map((column) => column.id), ...joinValues, ...filters.joins.values, parentId, ...access.values, ...filters.where.values] }, groupColumnIds,
       ...(selectColumn && { selectColumn }), ...(dateColumn && { dateColumn }), checkboxColumns };
+  }
+
+  private async prepareFilters(pageId: string, userId: string, columns: readonly QueryColumn[], clauses: QueryFilters['clauses']): Promise<CompiledQueryFilters> {
+    const stored = compileQueryFilters(columns, clauses, userId);
+    const calculated = compileCalculatedFilters(columns, clauses);
+    if (!calculated.length) return stored;
+
+    const selected = [...new Map(calculated.map(({column}) => [column.id, column])).values()];
+    const formulaColumns = selected.filter(column => column.type === 'formula')
+      .map(column => ({id:column.id,source:String(object(column.data?.formula).source ?? '')}));
+    const summaries = selected.filter(column => column.type === 'extract_as');
+    const access = candidateAccess(pageId, userId);
+    const matching: string[] = [];
+    let after = '';
+    // Apply stored predicates and authorization first, and resolve computed values in bounded batches
+    // before counts, groups, cursors, or the materialization of the visible window.
+    const batchSize = 200;
+    for (;;) {
+      const batch = await this.execute<{id:string}>({
+        text: `SELECT candidate.id FROM page_edges edge JOIN pages candidate ON candidate.id = edge.child_id
+          ${stored.joins.text} WHERE edge.parent_id = ? AND candidate.id > ? AND candidate.deleted_at IS NULL
+          AND ${access.text} AND ${stored.where.text} ORDER BY candidate.id LIMIT ?`,
+        values: [...stored.joins.values,pageId,after,...access.values,...stored.where.values,batchSize],
+      });
+      if (!batch.length) break;
+      const ids = batch.map(row => row.id);
+      const [results, rollups] = await Promise.all([
+        this.formulas.evaluateColumns(pageId,formulaColumns,ids,userId),
+        Promise.all(summaries.map(async column => [column.id, await this.relations.resolveRollupValues({...column,parent_id:pageId},ids,userId)] as const)),
+      ]);
+      const summaryValues = new Map(rollups);
+      for (const id of ids) {
+        if (calculated.every(({column,matches}) => {
+          if (column.type === 'extract_as') return matches(summaryValues.get(column.id)?.[id]);
+          const result = results[column.id]?.[id];
+          return result?.ok && matches(result.value);
+        })) matching.push(id);
+      }
+      if (batch.length < batchSize) break;
+      after = ids.at(-1)!;
+    }
+    return { ...stored, where: {
+      text: `${stored.where.text} AND candidate.id IN (SELECT value FROM json_each(?))`,
+      values: [...stored.where.values,JSON.stringify(matching)],
+    }};
   }
 
   private scopeCondition(base: BaseQuery, scope: PageViewQueryScope): QuerySqlFragment {
@@ -438,6 +562,12 @@ export class PageViewQueryStore {
     if (token == null) return 'Sem valor';
     const raw = token.slice(token.indexOf(':') + 1), column = context.columns.find((entry) => entry.id === columnId);
     if (column?.type === 'select') return (Array.isArray(column.data?.options) ? column.data.options : []).map(object).find((option) => option.id === raw)?.value as string ?? 'Sem valor';
+    if (column?.type === 'multi-select') {
+      if (!token.startsWith('array:')) return 'Sem valor';
+      const selected = stringList(JSON.parse(raw));
+      const options = Array.isArray(column.data?.options) ? column.data.options.map(object) : [];
+      return options.filter((option) => selected.includes(String(option.id))).map((option) => option.value).join(', ') || 'Sem valor';
+    }
     if (column?.type === 'checkbox') return raw === 'true' ? 'Sim' : 'Não';
     if (column?.type === 'numeric') {
       if (!token.startsWith('number:') || !Number.isFinite(Number(raw))) return 'Sem valor';
@@ -470,10 +600,10 @@ export class PageViewQueryStore {
       projection.includedRows = hydrated.map((row) => visible.get(row.id) ?? this.toDataset(row));
     }
     const rows = [...new Map([...visible.values(), ...(projection.includedRows ?? [])].map((row) => [row.page_id, row] as const)).values()];
-    if (!rows.length) return projection;
-
     const relationColumns = context.columns.filter((column) => column.type === 'relation');
-    const targetIds: string[] = [];
+    const relationColumnIds = new Set(relationColumns.map(column => column.id));
+    const targetIds = context.filters.clauses.flatMap(clause => clause.condition === 'contains' && relationColumnIds.has(clause.columnId) ? clause.values : []);
+    if (!rows.length && !targetIds.length) return projection;
     const decoded = new Map<string, string[]>();
     for (const row of rows) {
       for (const column of relationColumns) {
@@ -500,7 +630,7 @@ export class PageViewQueryStore {
     }
 
     for (const column of context.columns.filter((candidate) => candidate.type === 'extract_as' && candidate.data?.rollupResult)) {
-      const values = await this.relations.resolveRollupValues({ data: column.data as Schema.PageColumnData }, rows.map((row) => row.page_id), context.userId);
+      const values = await this.relations.resolveRollupValues({ ...column, parent_id: context.page.id }, rows.map((row) => row.page_id), context.userId);
       for (const row of rows) {
         const value = values[row.page_id];
         row.page_columns[column.id] = {
@@ -514,12 +644,12 @@ export class PageViewQueryStore {
     }
     if (rows.length && context.columns.some(column => column.type === 'formula')) {
       const columns = context.columns.filter(column => column.type === 'formula');
-      const calculated = await formulas.evaluateColumns(context.page.id, columns.map(column => ({id: column.id, source: (column.data as Schema.PageColumnData)?.formula?.source ?? ''})), rows.map(row => row.page_id), context.userId);
+      const calculated = await this.formulas.evaluateColumns(context.page.id, columns.map(column => ({id: column.id, source: (column.data as Schema.PageColumnData)?.formula?.source ?? ''})), rows.map(row => row.page_id), context.userId);
       for (const column of columns) {
         const results = calculated[column.id]!;
         for (const row of rows) {
           const result = results[row.page_id];
-          const value = result?.ok ? result.value : {kind:'formula-error',message:result?.error.message ?? 'Fórmula indisponível'};
+          const value = formulaCellValue(result);
           row.page_columns[column.id] = {row_id:null,row_data:JSON.stringify({value}),column_name:column.name,column_type:'formula',column_data:JSON.stringify(column.data)};
         }
       }

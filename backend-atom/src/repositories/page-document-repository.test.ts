@@ -15,9 +15,9 @@ describe('page_blocks document persistence', () => {
     sqlite = new DatabaseSync(':memory:');
     sqlite.exec(`CREATE TABLE pages(id TEXT PRIMARY KEY,deleted_at TEXT);
       CREATE TABLE page_blocks(id TEXT PRIMARY KEY,page_id TEXT UNIQUE NOT NULL,
-        content TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,
-        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);`);
+        content TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,collaboration_state BYTEA,
+        created_at TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);`);
     sqlite.prepare('INSERT INTO pages(id) VALUES (?)').run(pageId);
     store = new PageDocumentStore(async <T>(statement: string | SqlStatement) => {
       const text = typeof statement === 'string' ? statement : statement.text;

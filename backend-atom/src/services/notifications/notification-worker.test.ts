@@ -125,7 +125,7 @@ describe('NotificationWorker schedule reminders', () => {
       resourceType: 'page',
       resourceId: ids.page,
       dedupeKey: `schedule-reminder:${ids.pin}:2026-10-01T00:00:00.000Z`,
-      data: {
+      payload: {
         pageId: ids.page,
         pageTitle: 'Reserva da sala',
         start: '2026-10-01',

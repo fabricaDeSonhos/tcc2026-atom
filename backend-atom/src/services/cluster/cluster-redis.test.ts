@@ -12,14 +12,14 @@ const valid = { CUBS_CLUSTER_ENABLED: 'true',
   CLUSTER_REDIS_SENTINELS: '100.96.0.1:26379,100.96.0.2:26379,100.96.0.3:26379',
   CLUSTER_REDIS_PASSWORD_FILE: secret };
 
-describe('campus coordination configuration', () => {
+describe('cluster coordination configuration', () => {
   it('keeps a single server independent of the cluster service', () => {
     expect(clusterRedisOptions({})).toBeNull();
   });
   it('requires three distinct private sentinels and a protected secret', () => {
     const config = clusterRedisOptions(valid)!;
     expect(config.sentinels).toHaveLength(3);
-    expect(config.name).toBe('cubs-campus');
+    expect(config.name).toBe('cubs-cluster');
     expect(config.password).toBe('a'.repeat(64));
     for (const endpoints of ['', '100.96.0.1:26379',
       '100.96.0.1:26379,100.96.0.1:26379,100.96.0.3:26379',
@@ -28,5 +28,9 @@ describe('campus coordination configuration', () => {
       expect(() => clusterRedisOptions({ ...valid, CLUSTER_REDIS_SENTINELS: endpoints })).toThrow();
     }
     expect(() => clusterRedisOptions({ ...valid, CLUSTER_REDIS_PASSWORD_FILE: '' })).toThrow();
+  });
+  it('keeps the master name of sentinels initialized before the rename', () => {
+    expect(clusterRedisOptions({ ...valid, CLUSTER_REDIS_MASTER_NAME: 'cubs-campus' })!.name).toBe('cubs-campus');
+    expect(() => clusterRedisOptions({ ...valid, CLUSTER_REDIS_MASTER_NAME: 'bad name' })).toThrow();
   });
 });

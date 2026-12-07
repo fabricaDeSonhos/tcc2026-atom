@@ -19,9 +19,11 @@ describe('paginated view HTTP routes', () => {
   let server: Server, base: string;
   const metadata = vi.fn(async () => ({ page: { id: ROOT, data: { [VIEW]: { view: 'table' } } }, columns: [] }));
   const query = vi.fn(async () => ({ version: 1, kind: 'table', pageId: ROOT, viewId: VIEW, orderRevision: 0, total: 0, queryKey: 'test', windows: [] }));
+  const trashGridRows = vi.fn(async () => [USER]);
+  const rowsTrashed = vi.fn(async () => {});
   beforeAll(async () => {
     const application = express(); application.use(express.json());
-    application.use('/api/v1/pages', new PageViewQueryRouter(new PageViewQueryController({ metadata, query } as unknown as PageViewQueryStore)).build());
+    application.use('/api/v1/pages', new PageViewQueryRouter(new PageViewQueryController({ metadata, query, trashGridRows } as unknown as PageViewQueryStore), { rowsTrashed }).build());
     server = application.listen(0, '127.0.0.1'); await once(server, 'listening');
     const address = server.address(); if (!address || typeof address === 'string') throw new Error('Missing test listener');
     base = `http://127.0.0.1:${address.port}/api/v1/pages`;
@@ -46,5 +48,18 @@ describe('paginated view HTTP routes', () => {
     expect((await fetch(`${base}/${ROOT}/view-metadata`, { headers: { authorization: 'deny' } })).status).toBe(401);
     expect((await fetch(`${base}/${USER}/view-metadata`)).status).toBe(404);
     expect(metadata).not.toHaveBeenCalled(); expect(query).not.toHaveBeenCalled();
+  });
+  it('requires an explicit all flag and publishes confirmed Grid deletions', async () => {
+    const input = { all: true, filters: { version: 2, clauses: [], groupBy: [] }, excludedRowIds: [], expectedCount: 1 };
+    const send = (body: unknown) => fetch(`${base}/${ROOT}/views/${VIEW}/rows/trash`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    });
+    expect((await send({ ...input, all: false })).status).toBe(400);
+    expect(trashGridRows).not.toHaveBeenCalled();
+    const response = await send(input);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ deletedRowIds: [USER] });
+    expect(trashGridRows).toHaveBeenCalledExactlyOnceWith(ROOT, VIEW, USER, input);
+    expect(rowsTrashed).toHaveBeenCalledExactlyOnceWith(ROOT, [USER], USER);
   });
 });

@@ -4,7 +4,8 @@ export type OpaqueTokenPrefix =
   | 'cubs_verify_v1_'
   | 'cubs_invite_v1_'
   | 'cubs_form_fill_v1_'
-  | 'cubs_form_review_v1_';
+  | 'cubs_form_review_v1_'
+  | 'cubs_page_v1_';
 
 export function createOpaqueToken(prefix: OpaqueTokenPrefix) {
   return prefix + randomBytes(32).toString('base64url');

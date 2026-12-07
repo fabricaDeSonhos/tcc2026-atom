@@ -1,7 +1,11 @@
 import store, { PageViewQueryStore, QUERY_FALLBACK_VIEW } from '@/repositories/page-view-query-repository';
 import { PageViewQueryError } from '@/repositories/page-view-query-cursor';
 import { isUlid } from '@/utils/ulid';
-import type { PageViewQueryRequest, PageViewQueryScope, QueryFilters, QueryViewKind } from '@/services/pages/views/page-view-query-contract';
+import dashboardStore from '@/repositories/page-dashboard-repository';
+import { ViewFiltersValidationError } from '@/services/view-filters-v2';
+import type { DashboardQuery, DashboardResult } from '@/contracts/dashboard';
+import type { GridTrashAllResult, PageViewQueryRequest, PageViewQueryScope, QueryFilters, QueryViewKind } from '@/services/pages/views/page-view-query-contract';
+import { QUERY_FILTER_CONDITIONS } from '@/services/pages/views/page-view-query-contract';
 
 function record(value: unknown): value is Record<string, unknown> { return Boolean(value && typeof value === 'object' && !Array.isArray(value)); }
 function keys(value: Record<string, unknown>, allowed: string[]): boolean { return Object.keys(value).every((key) => allowed.includes(key)); }
@@ -10,7 +14,7 @@ function fail(): never { throw new PageViewQueryError(400, 'Consulta de visualiz
 
 export function parsePageViewQueryRequest(raw: unknown): PageViewQueryRequest {
   if (!record(raw) || !keys(raw, ['view', 'filters', 'scope', 'cursor', 'groupCursor', 'direction', 'limit', 'visibleGroupKeys', 'anchorId', 'metadataOnly', 'includeRowIds'])) fail();
-  if (raw.view !== undefined && !['table', 'grid', 'board', 'calendar', 'timeline', 'graph', 'form', 'heatmap'].includes(String(raw.view))) fail();
+  if (raw.view !== undefined && !['table', 'grid', 'board', 'calendar', 'timeline', 'graph', 'form', 'heatmap', 'dashboard'].includes(String(raw.view))) fail();
   if (raw.metadataOnly !== undefined && typeof raw.metadataOnly !== 'boolean') fail();
   if (raw.limit !== undefined && (typeof raw.limit !== 'number' || !Number.isInteger(raw.limit) || raw.limit < 1 || raw.limit > 50)) fail();
   if (raw.direction !== undefined && !['next', 'previous'].includes(String(raw.direction))) fail();
@@ -26,7 +30,7 @@ export function parsePageViewQueryRequest(raw: unknown): PageViewQueryRequest {
       || value.groupBy.some((id) => typeof id !== 'string' || id.length > 100)) fail();
     for (const clause of value.clauses) {
       if (!record(clause) || !keys(clause, ['columnId', 'condition', 'values']) || typeof clause.columnId !== 'string' || clause.columnId.length > 100
-        || !['equals', 'contains', 'greaterThan', 'lessThan', 'between'].includes(String(clause.condition)) || !Array.isArray(clause.values)
+        || !(QUERY_FILTER_CONDITIONS as readonly string[]).includes(String(clause.condition)) || !Array.isArray(clause.values)
         || clause.values.length > 500 || clause.values.some((operand) => typeof operand !== 'string' || operand.length > 4096)) fail();
     }
     filters = { version: 2, clauses: value.clauses as QueryFilters['clauses'], groupBy: value.groupBy as string[] };
@@ -66,7 +70,7 @@ export function parsePageViewQueryRequest(raw: unknown): PageViewQueryRequest {
     ...(raw.anchorId !== undefined && { anchorId: raw.anchorId as string }), ...(raw.includeRowIds !== undefined && { includeRowIds: [...new Set(raw.includeRowIds as string[])] }), ...(raw.metadataOnly !== undefined && { metadataOnly: raw.metadataOnly as boolean }) };
 }
 
-type QueryResult<T> = { ok: true; data: T } | { ok: false; status: 400 | 404 | 409 | 500; message: string; code?: string };
+type QueryResult<T> = { ok: true; data: T } | { ok: false; status: 400 | 403 | 404 | 409 | 500; message: string; code?: string };
 export class PageViewQueryController {
   constructor(private readonly queries: PageViewQueryStore = store) {}
   async metadata(pageId: string, userId: string): Promise<QueryResult<Awaited<ReturnType<PageViewQueryStore['metadata']>>>> {
@@ -76,12 +80,38 @@ export class PageViewQueryController {
     return this.run(async () => { if (!isUlid(pageId) || !isUlid(userId) || viewId !== QUERY_FALLBACK_VIEW && !isUlid(viewId)) fail();
       return this.queries.query(pageId, viewId, userId, parsePageViewQueryRequest(input)); });
   }
-  private async run<T>(operation: () => Promise<T>): Promise<QueryResult<T>> {
+  async trashGridRows(pageId: string, viewId: string, userId: string, input: unknown): Promise<QueryResult<GridTrashAllResult>> {
+    return this.run(async () => {
+      if (!isUlid(pageId) || !isUlid(viewId) || !isUlid(userId) || !record(input)
+        || !keys(input, ['all', 'filters', 'excludedRowIds', 'expectedCount']) || input.all !== true
+        || !Array.isArray(input.excludedRowIds) || input.excludedRowIds.some((id) => !isUlid(id))
+        || typeof input.expectedCount !== 'number' || !Number.isSafeInteger(input.expectedCount) || input.expectedCount < 1) fail();
+      const { filters } = parsePageViewQueryRequest({ filters: input.filters });
+      if (!filters) fail();
+      const deletedRowIds = await this.queries.trashGridRows(pageId, viewId, userId, {
+        all: true, filters, excludedRowIds: input.excludedRowIds, expectedCount: input.expectedCount,
+      });
+      return { deletedRowIds };
+    }, 'Não foi possível enviar as páginas para a lixeira');
+  }
+  async dashboard(pageId: string, viewId: string, userId: string, input: unknown): Promise<QueryResult<DashboardResult>> {
+    return this.run(async () => {
+      if (!isUlid(pageId) || !isUlid(viewId) || !isUlid(userId) || !record(input) || !keys(input, ['pages', 'preview'])) fail();
+      const { pages, preview } = input;
+      if (preview !== undefined && (!record(preview) || !keys(preview, ['widget', 'variables']) || !record(preview.widget) || !Array.isArray(preview.variables))) fail();
+      if (pages !== undefined && (!record(pages) || Object.keys(pages).length > 8 || Object.entries(pages).some(([id, value]) =>
+        !isUlid(id) || !record(value) || !keys(value, ['current', 'baseline']) || Object.values(value).some(page =>
+          typeof page !== 'number' || !Number.isSafeInteger(page) || page < 0)))) fail();
+      try { return await dashboardStore.query(pageId, viewId, userId, input as DashboardQuery); }
+      catch (error) { if (error instanceof ViewFiltersValidationError) throw new PageViewQueryError(400, error.message); throw error; }
+    }, 'Não foi possível carregar o Dashboard');
+  }
+  private async run<T>(operation: () => Promise<T>, failureMessage = 'Não foi possível carregar a visualização'): Promise<QueryResult<T>> {
     try { return { ok: true, data: await operation() }; }
     catch (error) {
       if (error instanceof PageViewQueryError) return { ok: false, status: error.status, message: error.message, ...(error.code && { code: error.code }) };
-      console.error('[cubs:page-view-query] Falha na leitura da projeção', error);
-      return { ok: false, status: 500, message: 'Não foi possível carregar a visualização' };
+      console.error('[cubs:page-view-query]', failureMessage, error);
+      return { ok: false, status: 500, message: failureMessage };
     }
   }
 }

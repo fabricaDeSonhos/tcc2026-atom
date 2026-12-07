@@ -97,6 +97,24 @@
       "file": "20261025024712094_68ff1f26_add_page_favorites.ts",
       "snapshot": "20261025024712094_68ff1f26_add_page_favorites.snapshot.json",
       "checksum": "346f6b11ca53e0ac6edee7c70e035c8d22faab0767010a3c7fb4df514c8ffb48"
+    },
+    {
+      "id": "20261206225348081_e850091c_chat_publications_collaboration_and_toolbar",
+      "file": "20261206225348081_e850091c_chat_publications_collaboration_and_toolbar.ts",
+      "snapshot": "20261206225348081_e850091c_chat_publications_collaboration_and_toolbar.snapshot.json",
+      "checksum": "5468a8010b873afdcd7e3219df405161a8a5ca0553ca53124411f7b9da25349a"
+    },
+    {
+      "id": "20261206225405498_3b1f71da_notification_inbox_and_alerts",
+      "file": "20261206225405498_3b1f71da_notification_inbox_and_alerts.ts",
+      "snapshot": "20261206225405498_3b1f71da_notification_inbox_and_alerts.snapshot.json",
+      "checksum": "f03884824c1111afc48e30de3c4f86afbf7a9b365ba782485ca85dddf7a3fa3b"
+    },
+    {
+      "id": "20261206225457198_b1da2b2d_multi_select_columns",
+      "file": "20261206225457198_b1da2b2d_multi_select_columns.ts",
+      "snapshot": "20261206225457198_b1da2b2d_multi_select_columns.snapshot.json",
+      "checksum": "984f3d0cd7522a019a7e96bc48092ab30faf534e502060ffdb1e1aca0be1230c"
     }
   ]
 }

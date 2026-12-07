@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   parseViewFiltersWrite,
+  pruneViewFilters,
   reconcileViewFilters,
+  TITLE_COLUMN_ID,
   ViewFiltersValidationError,
   type FilterColumnDefinition,
 } from "./view-filters-v2.js";
@@ -131,6 +133,24 @@ describe("filters v2", () => {
         "2026-09-01T12:00:00.000Z",
       ),
     ).toThrow(ViewFiltersValidationError);
+  });
+
+  it("aceita 'isNotEmpty' sem valores só em texto (título e fórmula texto) e poda o resto", () => {
+    const columns: FilterColumnDefinition[] = [
+      { id: TITLE_COLUMN_ID, type: "text" },
+      { id: "numero", type: "numeric" },
+      { id: "estado", type: "select", options: [{ id: "a", value: "A", publicKey: { key: "a", aliases: [] } }] },
+    ];
+    const document = pruneViewFilters({
+      version: 2, updatedAt: null, groupBy: [], passthrough: [],
+      clauses: [
+        { columnId: TITLE_COLUMN_ID, condition: "isNotEmpty", values: [] },
+        { columnId: TITLE_COLUMN_ID, condition: "isNotEmpty", values: ["x"] },
+        { columnId: "numero", condition: "isNotEmpty", values: [] },
+        { columnId: "estado", condition: "isNotEmpty", values: [] },
+      ],
+    }, columns);
+    expect(document.clauses).toEqual([{ columnId: TITLE_COLUMN_ID, condition: "isNotEmpty", values: [] }]);
   });
 
   it("recusa updatedAt e campos desconhecidos do cliente", () => {

@@ -90,7 +90,7 @@ export class PageRoomChannel implements RealtimeChannel {
       const sockets = await this.io!.in(this.room.name(pageId)).fetchSockets();
       this.io!.to(this.room.name(pageId)).emit('page-presence', { pageId, count: sockets.length });
     } catch {
-      console.error('[cubs:cluster] Could not count page presence across campuses');
+      console.error('[cubs:cluster] Could not count page presence across cluster instances');
     }
   }
 

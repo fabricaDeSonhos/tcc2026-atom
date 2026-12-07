@@ -13,6 +13,7 @@ const COLUMN_TYPES = new Set<Schema.ColumnType>([
   "text",
   "numeric",
   "select",
+  "multi-select",
   "date",
   "checkbox",
   "flow",
@@ -34,7 +35,7 @@ export class PageColumnConfigurationService {
   }
 
   public base(type: Schema.ColumnType): Schema.PageColumnData {
-    return type === "select" ? { options: [] } : {};
+    return type === "select" || type === "multi-select" ? { options: [] } : {};
   }
 
   public merge(

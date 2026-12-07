@@ -8,9 +8,15 @@ import middleware from '@/services/auth/middleware';
 import { requirePageAccess } from '@/services/auth/page-access-middleware';
 import { requireScopedPermission } from '@/services/auth/scoped-access-middleware';
 import { StatusCode } from '@/services/http/status-code';
+import pageRealtimePublisher, {
+  PageRealtimePublisher,
+} from '@/services/realtime/page-realtime-publisher';
 
 export class PageColumnLockRouter extends ApplicationRouter {
-  public constructor(private readonly locks: ColumnLockController = columnLockController) {
+  public constructor(
+    private readonly locks: ColumnLockController = columnLockController,
+    private readonly realtime: PageRealtimePublisher = pageRealtimePublisher,
+  ) {
     super();
   }
 
@@ -33,6 +39,31 @@ export class PageColumnLockRouter extends ApplicationRouter {
       requireScopedPermission('page', 'write', 'lock_columns'),
       this.save.bind(this),
     );
+    this.router.put(
+      '/:id/views/:viewId/viewers',
+      middleware.handle,
+      requireScopedPermission('page', 'write', 'lock_columns'),
+      this.saveViewers.bind(this),
+    );
+  }
+
+  private async saveViewers(request: Request, response: Response): Promise<Response> {
+    const result = await this.locks.saveViewViewers(
+      routeParam(request, 'id'),
+      routeParam(request, 'viewId'),
+      authenticatedUserId(request),
+      (request.body ?? {}) as { userIds?: unknown },
+    );
+    if (!result.ok) return sendPageFailure(response, result);
+    await this.realtime.pageChanged({
+      pageId: routeParam(request, 'id'),
+      data: result.data.data,
+      originUserId: authenticatedUserId(request),
+    });
+    return response.status(StatusCode.OK).json({
+      viewId: result.data.viewId,
+      viewers: result.data.viewers,
+    });
   }
 
   private async titleStatus(request: Request, response: Response): Promise<Response> {

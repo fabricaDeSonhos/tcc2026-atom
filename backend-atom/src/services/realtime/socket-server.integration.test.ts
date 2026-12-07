@@ -1,12 +1,15 @@
 import { createServer, type Server as NodeHttpServer } from "node:http";
+import express from 'express';
 import { io as createClient, type Socket as ClientSocket } from "socket.io-client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type {
   CellUpdatedPayload,
   ClientToServerEvents,
+  RowOrderUpdatedPayload,
   ServerToClientEvents,
 } from "@/services/realtime/contracts/realtime-contract-v1";
 import { PageEditChannel } from "@/services/realtime/page-edit-channel";
+import { PageDocumentChannel } from "@/services/realtime/page-document-channel";
 import { PageInteractionChannel } from "@/services/realtime/page-interaction-channel";
 import { PageRealtimePublisher } from "@/services/realtime/page-realtime-publisher";
 import { PageRoomChannel } from "@/services/realtime/page-room-channel";
@@ -15,6 +18,11 @@ import { RealtimeEventFactory } from "@/services/realtime/realtime-event-factory
 import { SocketServer } from "@/services/realtime/socket-server";
 import type { CubsSocketServer } from "@/services/realtime/types/socket.types";
 import { SystemChannel } from "@/services/realtime/system-channel";
+import { ChatChannel } from "@/services/realtime/chat-channel";
+import { PageViewRowMoveController } from '@/controllers/page-view-row-move-controller';
+import { PageViewRowMoveStore } from '@/repositories/page-view-row-move-repository';
+import formulas from '@/repositories/page-formula-repository';
+import { PageViewRowMoveRouter } from '@/routes/page/page-view-row-move-router';
 
 // SocketServer oferece verifier injetável, mas o módulo mantém o singleton JWT
 // como default de produção. O teste não deve depender das envs reais do host.
@@ -23,6 +31,15 @@ vi.mock("@/services/auth/jwt-service", () => ({
 }));
 vi.mock("@/services/http/cors.config", () => ({
   corsConfig: { origin: true, credentials: true },
+}));
+vi.mock('@/services/auth/middleware', () => ({
+  default: { handle: (request: express.Request, _response: express.Response, next: express.NextFunction) => {
+    request.userId = OWNER_ID as NonEmptyString;
+    next();
+  } },
+}));
+vi.mock('@/services/auth/scoped-access-middleware', () => ({
+  requireScopedPermission: () => (_request: express.Request, _response: express.Response, next: express.NextFunction) => next(),
 }));
 
 const PAGE_ID = "01KXDN4B182DJGAKPX0940H54N";
@@ -33,6 +50,7 @@ const OWNER_ID = "01KXDN4AXN6QJBTZTCWP1JWVW4";
 const COLLABORATOR_ID = "01KXDN4AYKMRW4AJQBT9XS6CYT";
 const STRANGER_ID = "01KXDN4AZDDTZV48VQ9VQ0W3CT";
 const UPDATED_AT = "2026-08-15T20:00:00.000Z";
+const VIEW_ID = '01KXDN4B9A7MYYCTQS1K452QAB';
 
 type TestClient = ClientSocket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -41,6 +59,7 @@ let ioServer: CubsSocketServer;
 let url: string;
 let pageEdit: PageEditChannel;
 let publisher: PageRealtimePublisher;
+const rowMoves = new PageViewRowMoveStore();
 const clients: TestClient[] = [];
 
 beforeAll(async () => {
@@ -52,9 +71,11 @@ beforeAll(async () => {
   };
   const registry = new RealtimeChannelRegistry([
     new SystemChannel(() => new Date(UPDATED_AT)),
+    new ChatChannel(),
     new PageRoomChannel(access),
     new PageInteractionChannel(async()=>true),
     pageEdit,
+    new PageDocumentChannel(),
   ]);
   const usersByToken = new Map([
     ["owner-token", OWNER_ID],
@@ -69,13 +90,6 @@ beforeAll(async () => {
     },
   });
 
-  httpServer = createServer();
-  ioServer = socketServer.attach(httpServer);
-  await new Promise<void>((resolve) => httpServer.listen(0, "127.0.0.1", resolve));
-  const address = httpServer.address();
-  if (!address || typeof address === "string") throw new Error("Porta efêmera indisponível");
-  url = `http://127.0.0.1:${address.port}`;
-
   publisher = new PageRealtimePublisher(
     pageEdit,
     { getParentId: async (rowId) => rowId === ROW_ID ? PAGE_ID : null },
@@ -83,6 +97,14 @@ beforeAll(async () => {
     undefined,
     { getUpdatedAt: async () => UPDATED_AT },
   );
+  const application = express();
+  application.use(express.json(), new PageViewRowMoveRouter(new PageViewRowMoveController(rowMoves), publisher).build());
+  httpServer = createServer(application);
+  ioServer = socketServer.attach(httpServer);
+  await new Promise<void>((resolve) => httpServer.listen(0, "127.0.0.1", resolve));
+  const address = httpServer.address();
+  if (!address || typeof address === "string") throw new Error("Porta efêmera indisponível");
+  url = `http://127.0.0.1:${address.port}`;
 });
 
 afterAll(async () => {
@@ -139,6 +161,39 @@ async function nextTurn(): Promise<void> {
 }
 
 describe("SocketServer + channels com clientes reais", () => {
+  it('broadcasts one committed move to each client after one HTTP request', async () => {
+    const owner = await connect('owner-token'), collaborator = await connect('collaborator-token');
+    const selectChange = { columnId: COLUMN_ID, optionId: null };
+    const committed = { rowId: ROW_ID, orderRevision: 7, selectColumnId: COLUMN_ID, optionId: null };
+    const write = vi.spyOn(rowMoves, 'move').mockResolvedValue({ ...committed, selectChange });
+    const affected = vi.spyOn(formulas, 'affectedDatabases').mockResolvedValue([PAGE_ID]);
+    try {
+      await Promise.all([join(owner, PAGE_ID), join(collaborator, PAGE_ID)]);
+      const received = [owner, collaborator].map((client) => {
+        const events: string[] = [];
+        client.onAny((event) => {
+          if (event !== 'page-presence') events.push(event);
+        });
+        return { events, move: onceEvent<RowOrderUpdatedPayload>(client, 'row-order-updated') };
+      });
+      const body = { expectedOrderRevision: 6, targetOptionId: null, previousOptionId: OTHER_PAGE_ID };
+      const response = await fetch(`${url}/${PAGE_ID}/views/${VIEW_ID}/rows/${ROW_ID}/move`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual(committed);
+      expect(write).toHaveBeenCalledExactlyOnceWith(PAGE_ID, VIEW_ID, OWNER_ID, { ...body, rowId: ROW_ID });
+      for (const { move } of received) await expect(move).resolves.toEqual({
+        pageId: PAGE_ID, viewId: VIEW_ID, rowId: ROW_ID, orderRevision: 7, selectChange,
+        databaseUpdatedAt: UPDATED_AT, updatedAt: UPDATED_AT, originUserId: OWNER_ID,
+      });
+      await nextTurn();
+      for (const { events } of received) expect(events).toEqual(['row-order-updated']);
+    } finally {
+      write.mockRestore(); affected.mockRestore(); owner.disconnect(); collaborator.disconnect();
+    }
+  });
+
   it("isola rooms, inclui o autor e exige novo join após reconectar", async () => {
     const owner = await connect("owner-token");
     const collaborator = await connect("collaborator-token");

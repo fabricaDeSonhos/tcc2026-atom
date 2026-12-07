@@ -1,8 +1,8 @@
 import db from '@models/index';
-import {rqlite} from '@/db/client-db';
+import { rqlite } from '@/db/client-db';
 import type { Schema } from '@/db/schemas/index';
 import { accessGuard, correlatedPageReadGuard } from '@/repositories/scoped-access-repository';
-import relations, { PageRelationError } from '@/repositories/page-relation-repository';
+import { PageRelationError, PageRelationRepository } from '@/repositories/page-relation-repository';
 import { pageActivityTouchStatement } from '@/repositories/page-activity';
 import { compileFormula, evaluateFormula, type CompiledFormula, type FormulaNode, type FormulaPage, type FormulaSymbol, type EvaluationResult } from '@/services/formulas/engine/index';
 import { ULID_RE } from '@/utils/ulid';
@@ -12,9 +12,24 @@ const parse = (data: string): Schema.PageColumnData => { try { return JSON.parse
 const limit = (condition: boolean) => { if (condition) throw new PageRelationError(400, 'A fórmula excedeu o limite de propriedades ou páginas relacionadas'); };
 export type FormulaCommit = (statements: RqliteStatement[], endpoint: 'execute', options: {transaction: true}) => Promise<boolean[]>;
 
+export function formulaCellValue(
+  result: EvaluationResult | undefined,
+  { includeNumericFormats = true } = {},
+) {
+  if (!result?.ok) return { kind: 'formula-error', message: result?.error.message ?? 'Fórmula indisponível' };
+  if (result.format && (includeNumericFormats || result.format === 'duration-days' || result.currency)) {
+    return { kind: 'formatted-number', value: result.value, format: result.format, ...(result.currency && {currency:result.currency}) };
+  }
+  return result.value;
+}
+
 /** All formula I/O is authorized, bounded and scoped to the current request. */
 export class PageFormulaRepository {
-  constructor(private readonly execute: typeof db.sqlRaw = db.sqlRaw, private readonly commit: FormulaCommit = rqlite) {}
+  private readonly relations: PageRelationRepository;
+
+  constructor(private readonly execute: typeof db.sqlRaw = db.sqlRaw, private readonly commit: FormulaCommit = rqlite) {
+    this.relations = new PageRelationRepository(execute);
+  }
 
   async catalog(databaseId: string, userId: string, includeRelated = true): Promise<FormulaSymbol[]> {
     if (!ULID_RE.test(databaseId)) throw new PageRelationError(400, 'Página inválida');
@@ -30,9 +45,14 @@ export class PageFormulaRepository {
         values: [current, ...guard.values],
       }, 'query');
       limit(result.length + rows.length > 512);
-      for (const row of rows) {
-        const data = parse(row.data);
+      const definitions = rows.map(row => ({ ...row, data: parse(row.data) }));
+      const rollups = await this.relations.resolveColumnMetadata(definitions.filter(row => row.type === 'extract_as'), userId);
+      const rollupFormats = new Map(rollups.map(row => [row.id, row.data.rollupResult?.format]));
+      for (const row of definitions) {
+        const data = row.data;
+        const format = row.type === 'extract_as' ? rollupFormats.get(row.id) : row.type === 'numeric' ? data.format : undefined;
         result.push({id: row.id, name: row.name ?? '', type: row.type, databaseId: current,
+          ...(format === 'currency' || format === 'percentage' ? {format} : {}),
           ...(data.formula && {source: data.formula.source}), ...(data.options && {options: data.options}),
           ...(data.relation && {targetDatabaseId: data.relation.targetDatabaseId})});
         if (includeRelated && row.type === 'relation' && data.relation) pending.push(data.relation.targetDatabaseId);
@@ -130,9 +150,12 @@ export class PageFormulaRepository {
             if(symbol.type==='relation' && Array.isArray(value)) { limit(value.length>250); value.forEach(id=>{if(typeof id==='string'&&!seen.has(id))next.add(id);}); }
           }
           for (const symbol of columns.filter(c=>c.type==='extract_as')) {
-            const [column]=await this.execute<{data:string}>({text:'SELECT data FROM page_columns WHERE id=? AND deleted_at IS NULL',values:[symbol.id]},'query');
+            const [column]=await this.execute<{id:string;parent_id:string;data:string}>({
+              text:"SELECT id,parent_id,data FROM page_columns WHERE id=? AND parent_id=? AND type='extract_as' AND deleted_at IS NULL",
+              values:[symbol.id,symbol.databaseId],
+            },'query');
             if (!column) continue;
-            const values=await relations.resolveRollupValues({data:parse(column.data)},rows.filter(r=>r.databaseId===symbol.databaseId).map(r=>r.id),userId);
+            const values=await this.relations.resolveRollupValues({...column,data:parse(column.data)},rows.filter(r=>r.databaseId===symbol.databaseId).map(r=>r.id),userId,{emptySumAsNull:true});
             for (const [id,value] of Object.entries(values)) (pages[id]!.values as Record<string,unknown>)[symbol.id]=value;
           }
         }
@@ -166,7 +189,7 @@ export class PageFormulaRepository {
       SELECT ? UNION SELECT c.parent_id FROM page_columns c JOIN affected a ON json_extract(c.data,'$.relation.targetDatabaseId')=a.id
       WHERE c.type='relation' AND c.deleted_at IS NULL
     ) SELECT DISTINCT id FROM affected WHERE id IS NOT NULL
-      AND EXISTS(SELECT 1 FROM page_columns f WHERE f.parent_id=affected.id AND f.type='formula' AND f.deleted_at IS NULL)`,values:[databaseId]},'query');
+      AND EXISTS(SELECT 1 FROM page_columns f WHERE f.parent_id=affected.id AND f.type IN ('formula','extract_as') AND f.deleted_at IS NULL)`,values:[databaseId]},'query');
     return rows.map(r=>r.id);
   }
 }

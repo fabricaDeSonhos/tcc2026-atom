@@ -58,6 +58,87 @@ function fixture(count = 100) {
 }
 
 describe('SQL view projections', () => {
+  it('filters formatted formula outputs before pagination, counts and bulk Grid actions', async () => {
+    const f = fixture(220), totalId = id(91001);
+    const engine = new PageFormulaRepository(statement => f.execute(typeof statement === 'string' ? {text:statement,values:[]} : statement));
+    const store = new PageViewQueryStore(f.execute, undefined, new PageViewQueryCursor('test-secret'), undefined, engine);
+    try {
+      const formula = await engine.definition(ROOT, OWNER, {version:1, source:`format(@columns.${NUMERIC} * 1, "currency", "BRL")`});
+      f.database.prepare('INSERT INTO page_columns(id,name,type,parent_id,data) VALUES (?,?,?,?,?)')
+        .run(totalId, 'Total', 'formula', ROOT, JSON.stringify({formula}));
+      f.cell(2, NUMERIC, 0);
+      f.cell(202, NUMERIC, -1);
+      f.cell(203, NUMERIC, 7000);
+      f.cell(217, NUMERIC, 200);
+      const filters = {version:2 as const, clauses:[{columnId:totalId,condition:'greaterThan' as const,values:['0']}],groupBy:[],passthrough:[]};
+      f.setView({filters, defaultPageTemplateId:id(1)});
+      const first = await store.query(ROOT, VIEW, OWNER, {limit:1});
+      expect(first.total).toBe(2);
+      expect(first.windows[0]?.rows.map(row => row.page_id)).toEqual([id(203)]);
+      expect(JSON.parse(first.windows[0]!.rows[0]!.page_columns[totalId]!.row_data!))
+        .toEqual({value:{kind:'formatted-number',value:7000,format:'currency',currency:'BRL'}});
+      const second = await store.query(ROOT, VIEW, OWNER, {limit:1,cursor:first.windows[0]!.nextCursor});
+      expect(second.windows[0]?.rows.map(row => row.page_id)).toEqual([id(217)]);
+      f.setView({view:'grid'});
+      await expect(store.trashGridRows(ROOT, VIEW, OWNER,{all:true,filters,expectedCount:1,excludedRowIds:[id(217)]}))
+        .resolves.toEqual([id(203)]);
+      expect((await store.query(ROOT, VIEW, OWNER, {})).total).toBe(1);
+      expect(f.database.prepare('SELECT deleted_at FROM pages WHERE id=?').get(id(1))).toEqual({deleted_at:null});
+    } finally { f.close(); }
+  });
+
+  it('matches relation membership and applies numeric summary filters to the same projection', async () => {
+    const f = fixture(6), relationId = id(91002), totalId = id(91003);
+    const relations = new PageRelationRepository(statement => f.execute(typeof statement === 'string' ? {text:statement,values:[]} : statement));
+    vi.spyOn(relations, 'validateRelationConfig').mockResolvedValue();
+    const store = new PageViewQueryStore(f.execute, undefined, new PageViewQueryCursor('test-secret'), relations);
+    try {
+      const insert = f.database.prepare('INSERT INTO page_columns(id,name,type,parent_id,data) VALUES (?,?,?,?,?)');
+      insert.run(relationId,'Estoque','relation',ROOT,JSON.stringify({relation:{version:1,targetDatabaseId:ROOT}}));
+      insert.run(totalId,'Resumo','extract_as',ROOT,JSON.stringify({rollup:{version:1,relationColumnId:relationId,targetColumnId:NUMERIC,operation:'sum'}}));
+      f.cell(1, relationId, [id(4)]);
+      f.cell(2, relationId, [id(4),id(5)]);
+      f.cell(3, relationId, [id(6)]);
+      f.cell(4, NUMERIC, 5);
+      f.cell(5, NUMERIC, 8);
+      f.cell(6, NUMERIC, 20);
+      const filters = {version:2 as const, clauses:[
+        {columnId:relationId,condition:'contains' as const,values:[id(4)]},
+        {columnId:totalId,condition:'greaterThan' as const,values:['10']},
+      ],groupBy:[]};
+      const result = await store.query(ROOT, VIEW, OWNER, {filters});
+      expect(result.total).toBe(1);
+      expect(result.windows[0]?.rows.map(row => row.page_id)).toEqual([id(2)]);
+      expect(JSON.parse(result.windows[0]!.rows[0]!.page_columns[totalId]!.row_data!)).toEqual({value:13});
+    } finally { f.close(); }
+  });
+
+  it('trashes every matching Grid page beyond the first window, preserves exclusions, and rejects a stale count', async () => {
+    const f = fixture(120);
+    try {
+      f.setView({ view: 'grid' });
+      f.database.prepare('INSERT INTO page_roles(id,page_id,roles) VALUES (?,?,?)').run('editor', ROOT, JSON.stringify({ read: ['view', 'subpages'], write: ['update', 'edit_subpages'] }));
+      f.database.prepare('INSERT INTO page_collaborators(page_id,user_id,page_member_role_id) VALUES (?,?,?)').run(ROOT, VIEWER, 'editor');
+      const filters = { version: 2 as const, clauses: [{ columnId: 'page_title', condition: 'contains' as const, values: ['Página 1'] }], groupBy: [] };
+      const projection = await f.query({ filters, limit: 2 });
+      expect(projection.total).toBeGreaterThan(2);
+      const request = { all: true as const, filters, excludedRowIds: [id(1)], expectedCount: projection.total - 1 };
+      expect((await f.query({ filters, limit: 1 }, VIEWER)).total).toBe(projection.total);
+      await expect(f.store.trashGridRows(ROOT, VIEW, VIEWER, request)).rejects.toMatchObject({ status: 404 });
+      await expect(f.store.trashGridRows(ROOT, VIEW, OWNER, { ...request, expectedCount: request.expectedCount + 1 }))
+        .rejects.toMatchObject({ status: 409, code: 'SELECTION_CHANGED' });
+      expect((await f.query({ filters })).total).toBe(projection.total);
+
+      const deleted = await f.store.trashGridRows(ROOT, VIEW, OWNER, request);
+      expect(deleted).toHaveLength(request.expectedCount);
+      expect(deleted).toContain(id(120));
+      expect(deleted).not.toContain(id(1));
+      expect(deleted).not.toContain(id(2));
+      expect((await f.query({ filters })).total).toBe(1);
+      expect((await f.query()).total).toBe(120 - deleted.length);
+    } finally { f.close(); }
+  });
+
   it('calculates a newly created Lote outside filters/windows using the real canonical index, without storing a formula cell', async () => {
     const f = fixture(100), formulaId = id(91000), newId = id(101);
     const engine = new PageFormulaRepository(<T>(statement: string | SqlStatement) => f.execute<T>(typeof statement === 'string' ? { text: statement, values: [] } : statement));
@@ -182,6 +263,18 @@ describe('SQL view projections', () => {
       expect(result.windows[0]?.rows.map((row) => row.page_id)).toEqual([id(2), id(3), id(6)]);
     } finally { f.close(); }
   });
+  it('isNotEmpty keeps only text with content (spaces count as empty), for columns and the title', async () => {
+    const f = fixture(6);
+    try {
+      f.cell(1, TEXT, 'Notas'); f.cell(2, TEXT, ''); f.cell(3, TEXT, '   '); f.cell(4, TEXT, null); f.cell(5, TEXT, 42);
+      const text = await f.query({ filters: { version: 2, groupBy: [], clauses: [{ columnId: TEXT, condition: 'isNotEmpty', values: [] }] } });
+      expect(text.total).toBe(1); expect(text.windows[0]?.rows.map((row) => row.page_id)).toEqual([id(1)]);
+      f.database.prepare('UPDATE pages SET title=? WHERE id=?').run('  ', id(2));
+      f.database.prepare('UPDATE pages SET title=NULL WHERE id=?').run(id(3));
+      const title = await f.query({ filters: { version: 2, groupBy: [], clauses: [{ columnId: 'page_title', condition: 'isNotEmpty', values: [] }] } });
+      expect(title.windows[0]?.rows.map((row) => row.page_id)).toEqual([1, 4, 5, 6].map(id));
+    } finally { f.close(); }
+  });
   it('counts only authorized rows, including direct ACL overrides, before allocating the first 50', async () => {
     const f = fixture();
     try {
@@ -254,6 +347,21 @@ describe('SQL view projections', () => {
       expect(first.groups).toHaveLength(50); expect(first.windows.reduce((sum, window) => sum + window.rows.length, 0)).toBe(50); expect(first.groupsNextCursor).toBeTruthy();
       const next = await f.query({ groupCursor: first.groupsNextCursor ?? null });
       expect(next.groups?.[0]?.label).toBe('Grupo 51'); expect(next.groups).toHaveLength(50);
+    } finally { f.close(); }
+  });
+  it('groups Grid views on the server with the same group tree and group scopes as Table', async () => {
+    const f = fixture(6);
+    try {
+      f.setView({ view: 'grid', filters: { version: 2, groupBy: [SELECT], clauses: [], passthrough: [] } });
+      for (const row of [1, 2, 3]) f.cell(row, SELECT, A);
+      f.cell(4, SELECT, B);
+      const first = await f.query();
+      expect(first.groups?.map((group) => [group.label, group.total])).toEqual([['Primeiro', 3], ['Segundo', 1], ['Sem valor', 2]]);
+      const scope = { type: 'group' as const, path: first.groups![1]!.path };
+      const leaf = await f.query({ scope });
+      expect(leaf.windows[0]?.rows.map((row) => row.page_id)).toEqual([id(4)]);
+      f.setView({ view: 'calendar' });
+      await expect(f.query({ scope })).rejects.toMatchObject({ status: 400 });
     } finally { f.close(); }
   });
   it('keeps ancestor group totals complete when only 50 leaf headers are returned', async () => {
@@ -509,7 +617,8 @@ describe('relation snapshots and SQL links', () => {
   it('resolves titles and aggregates only readable, active targets through the link index', async () => {
     const f = fixture(5), relations = new PageRelationRepository(f.execute);
     try {
-      f.database.prepare('INSERT INTO page_columns(id,name,type,parent_id,data) VALUES (?,?,?,?,?)').run(RELATION,'Relação','relation',ROOT,'{}');
+      vi.spyOn(relations, 'validateRelationConfig').mockResolvedValue();
+      f.database.prepare('INSERT INTO page_columns(id,name,type,parent_id,data) VALUES (?,?,?,?,?)').run(RELATION,'Relação','relation',ROOT,JSON.stringify({relation:{version:1,targetDatabaseId:ROOT}}));
       f.cell(1, RELATION, [id(2), id(3), id(4), id(5)]);
       f.cell(2, NUMERIC, 10); f.cell(3, NUMERIC, 900); f.cell(4, NUMERIC, 100); f.cell(5, NUMERIC, '20');
       f.database.prepare('UPDATE pages SET owner_id=? WHERE id=?').run(VIEWER, id(3));
@@ -519,7 +628,7 @@ describe('relation snapshots and SQL links', () => {
       const visible = await relations.resolveVisibleTargets([id(2),id(3),id(4),id(5)], OWNER);
       expect(Object.keys(visible)).toEqual([id(2), id(5)]);
       for (const [operation, expected] of [['count',2],['sum',10],['min',10],['max',10]] as const) {
-        expect(await relations.resolveRollupValues({data:{rollup:{version:1,relationColumnId:RELATION,targetColumnId:NUMERIC,operation}}},[id(1)],OWNER))
+        expect(await relations.resolveRollupValues({id: id(91001), parent_id: ROOT, data:{rollup:{version:1,relationColumnId:RELATION,targetColumnId:NUMERIC,operation}}},[id(1)],OWNER))
           .toEqual({[id(1)]:expected});
       }
       f.database.prepare('UPDATE pages SET title=? WHERE id=?').run('Título atual', id(2));

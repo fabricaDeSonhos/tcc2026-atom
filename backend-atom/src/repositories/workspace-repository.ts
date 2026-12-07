@@ -1,4 +1,5 @@
 import { ulid } from 'ulid';
+import { readBrandingTemplate } from '@/contracts/organization-branding';
 import { rqlite } from '@/db/client-db';
 import type { Schema } from '@/db/schemas/index';
 import access, { accessGuard } from './scoped-access-repository.js';
@@ -27,7 +28,7 @@ class WorkspaceStore {
     const allowed = await access.get('workspace', workspaceId, userId);
     if (!allowed?.permissions.read.includes('view')) return null;
     const [rows] = await rqlite<Record<string, unknown>>([[
-      `SELECT w.*, o.name AS organization_name, COALESCE(m.page_root_id, w.id) AS page_root_id,
+      `SELECT w.*, o.name AS organization_name, o.template AS organization_template, COALESCE(m.page_root_id, w.id) AS page_root_id,
         owner.id AS owner_user_id, owner.name AS owner_name, owner.email AS owner_email
        FROM workspaces w LEFT JOIN organizations o ON o.id = w.organization_id
        LEFT JOIN users owner ON owner.id = w.created_by_user_id
@@ -37,6 +38,8 @@ class WorkspaceStore {
     const row = rows?.[0];
     return row ? { ...allowed, id: workspaceId, name: row.name as string | null, data: parseData(row.data),
       organizationId: row.organization_id as string | null, organizationName: row.organization_name as string | null,
+      organizationBrandingTemplate: typeof row.organization_id === 'string'
+        ? readBrandingTemplate(row.organization_template) : null,
       isPersonal: row.organization_id == null,
       icon: row.icon as string || 'lucide:boxes', createdByUserId: row.created_by_user_id as string | null,
       role: allowed.roleId, pageRootId: row.page_root_id as string,

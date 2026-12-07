@@ -109,6 +109,7 @@ export class PageViewRouter extends ApplicationRouter {
       routeParam(request, "id"),
       routeParam(request, "viewId"),
       request.body,
+      authenticatedUserId(request),
     );
     if (!result.ok) return sendPageFailure(response, result);
 

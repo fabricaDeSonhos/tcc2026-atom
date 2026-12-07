@@ -118,7 +118,7 @@ export class PageColumnRouter extends ApplicationRouter {
   private async list(request: Request, response: Response): Promise<Response> {
     const columns = await this.columns.listColumns({
       parent_id: routeParam(request, "id"),
-    } as LookupsConfig<Schema.PageColumn>);
+    } as LookupsConfig<Schema.PageColumn>, authenticatedUserId(request));
     return response.status(StatusCode.OK).json(columns ?? []);
   }
 
@@ -211,7 +211,7 @@ export class PageColumnRouter extends ApplicationRouter {
   private typeFromQuery(raw: unknown): Schema.ColumnType | undefined | null {
     if (typeof raw !== "string") return undefined;
     if (raw === "number") return "numeric";
-    if (raw === "text" || raw === "numeric" || raw === "select" || raw === "date" || raw === "checkbox" || raw === "flow" || raw === "relation" || raw === "extract_as" || raw === "formula") {
+    if (raw === "text" || raw === "numeric" || raw === "select" || raw === "multi-select" || raw === "date" || raw === "checkbox" || raw === "flow" || raw === "relation" || raw === "extract_as" || raw === "formula") {
       return raw;
     }
     return null;

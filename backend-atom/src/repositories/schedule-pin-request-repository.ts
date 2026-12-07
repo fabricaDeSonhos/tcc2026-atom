@@ -1,8 +1,9 @@
 import { rqlite } from '@/db/client-db';
 import type { Schema } from '@/db/schemas/index';
 import db from '@models/index';
+import { emailDeliveryInsert, notificationInsert } from '@/repositories/notification-repository';
 import { accessGuard } from '@/repositories/scoped-access-repository';
-import type { EmailOutboxPayload } from '@/repositories/types/notification-repository.types';
+import type { EmailOutboxPayload, NotificationContent } from '@/repositories/types/notification-repository.types';
 import type {
   SchedulePinRequestRow,
   ScheduleRecipientRow,
@@ -12,15 +13,14 @@ import type {
 export interface CreateSchedulePinRequestInput {
   requestId: NonEmptyString;
   notificationId: NonEmptyString;
-  deliveryId: NonEmptyString;
   workspaceId: NonEmptyString;
   pageId: NonEmptyString;
   requestedByUserId: NonEmptyString;
   recipientUserId: NonEmptyString;
   dateColumnId: NonEmptyString;
   colorColumnId: NonEmptyString | null;
-  notificationData: Record<string, unknown>;
-  email: EmailOutboxPayload;
+  notificationData: Extract<NotificationContent, { type: 'schedule_pin_request' }>['payload'];
+  email?: EmailOutboxPayload & { deliveryId: NonEmptyString };
 }
 
 function structuralTargetSql(): string {
@@ -157,6 +157,7 @@ export class SchedulePinRequestStore {
       'read',
       'view',
     );
+    const dedupeKey = 'schedule-pin-request:' + input.requestId;
     const results = await rqlite([
       [`INSERT OR IGNORE INTO schedule_pin_requests (
         id, workspace_id, page_id, requested_by_user_id, recipient_user_id,
@@ -180,29 +181,26 @@ export class SchedulePinRequestStore {
       ...recipientPage.values,
       ...recipientWorkspace.values,
       ...structuralTargetValues(input)],
-      [`INSERT INTO notifications (
-        id, workspace_id, recipient_user_id, actor_user_id, type,
-        resource_type, resource_id, data, dedupe_key
-      ) SELECT ?, ?, ?, ?, 'schedule_pin_request', 'schedule_pin_request', ?, ?, ?
-        WHERE EXISTS (SELECT 1 FROM schedule_pin_requests WHERE id = ?)`,
-      input.notificationId,
-      input.workspaceId,
-      input.recipientUserId,
-      input.requestedByUserId,
-      input.requestId,
-      JSON.stringify(input.notificationData),
-      `schedule-pin-request:${input.requestId}`,
-      input.requestId],
-      [`INSERT INTO notification_deliveries (
-        id, notification_id, channel, status, payload
-      ) SELECT ?, ?, 'email', 'pending', ?
-        WHERE EXISTS (SELECT 1 FROM notifications WHERE id = ?)`,
-      input.deliveryId,
-      input.notificationId,
-      JSON.stringify(input.email),
-      input.notificationId],
+      notificationInsert({
+        id: input.notificationId,
+        workspaceId: input.workspaceId,
+        recipientUserId: input.recipientUserId,
+        actorUserId: input.requestedByUserId,
+        category: 'inbox',
+        source: 'schedule',
+        type: 'schedule_pin_request',
+        resourceType: 'schedule_pin_request',
+        resourceId: input.requestId,
+        payload: input.notificationData,
+        dedupeKey,
+      }, { text: 'EXISTS (SELECT 1 FROM schedule_pin_requests WHERE id = ?)', values: [input.requestId] }),
+      ...(input.email ? [emailDeliveryInsert(input.email.deliveryId, dedupeKey, {
+        to: input.email.to, subject: input.email.subject, content: input.email.content,
+      }, {
+        text: 'EXISTS (SELECT 1 FROM notifications WHERE id = ?)', values: [input.notificationId],
+      })] : []),
     ], 'execute', { transaction: true });
-    return results[0] === true && results[1] === true && results[2] === true;
+    return results.every(Boolean);
   }
 
   public async findForRecipient(
@@ -260,7 +258,7 @@ export class SchedulePinRequestStore {
     const notificationUpdate: RqliteStatement = [
       `UPDATE notifications
         SET read_at = COALESCE(read_at, CURRENT_TIMESTAMP),
-          data = json_set(data, '$.status', ?), updated_at = CURRENT_TIMESTAMP
+          payload = json_set(payload, '$.status', ?), updated_at = CURRENT_TIMESTAMP
         WHERE resource_type = 'schedule_pin_request' AND resource_id = ?
           AND recipient_user_id = ?`,
       decision,

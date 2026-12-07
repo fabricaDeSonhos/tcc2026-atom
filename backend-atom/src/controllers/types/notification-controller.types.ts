@@ -1,13 +1,15 @@
-import type { Schema } from '@/db/schemas/index';
+import type { NotificationContent } from '@/repositories/types/notification-repository.types';
 
-export interface NotificationDto {
+export type NotificationDto = NotificationContent & {
   id: string;
   workspaceId: string;
-  type: Schema.NotificationType;
-  resourceType: Schema.NotificationResourceType;
   resourceId: string;
-  actor: { id: string; name: string | null; email: string } | null;
-  data: Record<string, unknown>;
+  payloadVersion: number;
   readAt: string | null;
   createdAt: string;
+};
+
+export interface NotificationPageDto {
+  items: NotificationDto[];
+  nextCursor: string | null;
 }

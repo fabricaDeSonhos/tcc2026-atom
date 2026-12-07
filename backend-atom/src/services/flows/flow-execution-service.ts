@@ -72,6 +72,7 @@ export class FlowExecutionService {
       summary: plan.summary,
       values: plan.values,
       emails: plan.emails,
+      alerts: plan.alerts,
     });
     if (!committed) throw new FlowExecutionError('server_error', 'Não foi possível concluir o flow');
     return { summary: plan.summary, updatedValues: plan.updatedValues };
@@ -113,6 +114,14 @@ export class FlowExecutionService {
       executedNodeIds: [],
       valueWrites: new Map(),
       emails: [],
+      alerts: [],
+      alertRecipientsSkipped: 0,
+      eligibleAlertRecipients: (ids) => this.flows.eligibleAlertRecipients(
+        source.workspace.id,
+        policy.newResponsePage ? source.parent.id : source.row.id,
+        ids,
+        policy.newResponsePage ? 'subpages' : 'view',
+      ),
       rawValues: decodeFlowValues(source),
       callback: null,
     };

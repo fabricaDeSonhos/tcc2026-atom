@@ -22,6 +22,7 @@ export class NotificationRouter extends ApplicationRouter {
 
   protected registerRoutes(): void {
     const canReadWorkspace = requireScopedPermission('workspace', 'read', 'view', 'workspaceId');
+    this.router.get('/:workspaceId/counts', canReadWorkspace, this.counts.bind(this));
     this.router.get('/:workspaceId', canReadWorkspace, this.list.bind(this));
     this.router.put(
       '/:workspaceId/:notificationId/read',
@@ -34,7 +35,16 @@ export class NotificationRouter extends ApplicationRouter {
     const result = await this.notifications.list(
       routeParam(request, 'workspaceId'),
       authenticatedUserId(request),
+      request.query.category,
+      request.query.cursor,
     );
+    return result.ok
+      ? response.status(StatusCode.OK).json(result.data)
+      : response.status(FAILURE_STATUS[result.reason]).json({ message: result.message });
+  }
+
+  private async counts(request: Request, response: Response): Promise<Response> {
+    const result = await this.notifications.counts(routeParam(request, 'workspaceId'), authenticatedUserId(request));
     return result.ok
       ? response.status(StatusCode.OK).json(result.data)
       : response.status(FAILURE_STATUS[result.reason]).json({ message: result.message });

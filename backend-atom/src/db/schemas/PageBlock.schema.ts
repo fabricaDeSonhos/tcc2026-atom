@@ -13,4 +13,8 @@ export class PageBlockSchema extends BaseSchema {
 
   @Column() @Default(1)
   revision!: number;
+
+  /** Estado Yjs (base64) do documento colaborativo; `null` até a 1ª sessão. */
+  @Column() @Default(null)
+  collaboration_state!: string | null;
 }

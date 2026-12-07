@@ -12,4 +12,8 @@ export class OrganizationSchema extends BaseSchema {
 
   @Column() @Default(null)
   owner_id!: string | null;
+
+  /** White label (cores, logo, rótulos). `null` usa a aparência padrão do Cub's. */
+  @Column() @Json() @Default(null)
+  template!: Record<string, unknown> | null;
 }

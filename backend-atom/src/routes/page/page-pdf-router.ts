@@ -3,7 +3,8 @@ import { ApplicationRouter } from '@/routes/application-router';
 import { routeParam } from '@/routes/request-values';
 import middleware from '@/services/auth/middleware';
 import { requireScopedPermission } from '@/services/auth/scoped-access-middleware';
-import pdf, { PagePdfError, PagePdfService } from '@/services/pages/page-pdf-service';
+import { isPagePdfFontSize, isPdfMentionColor } from '@/services/pages/page-export-html';
+import pdf, { PagePdfError, PagePdfService, type PagePdfOptions } from '@/services/pages/page-pdf-service';
 import { isUlid } from '@/services/pages/views/page-view-parsers';
 
 export class PagePdfRouter extends ApplicationRouter {
@@ -39,6 +40,10 @@ export class PagePdfRouter extends ApplicationRouter {
      *             type: object
      *             properties:
      *               includePageTitle: { type: boolean, default: true }
+     *               styleMentions: { type: boolean, default: true }
+     *               marginMm: { type: number, minimum: 0, maximum: 50, default: 16 }
+     *               fontSize: { type: string, enum: [small, medium, large], default: medium }
+     *               mentionColor: { type: string, description: Cor da marca em hexadecimal ou OKLCH }
      *               childIds: { type: array, minItems: 1, maxItems: 50, items: { type: string } }
      *     responses:
      *       200:
@@ -65,11 +70,22 @@ export class PagePdfRouter extends ApplicationRouter {
   /** Authenticated, no-store binary export; no generated document is persisted. */
   private async download(request: Request, response: Response) {
     const body: unknown = request.body ?? {};
-    if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some((key) => !['childIds', 'includePageTitle'].includes(key))) return response.status(400).json({ message: 'Exportação inválida' });
-    const includePageTitle = (body as { includePageTitle?: unknown }).includePageTitle;
+    if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some((key) => !['childIds', 'includePageTitle', 'styleMentions', 'marginMm', 'fontSize', 'mentionColor'].includes(key))) return response.status(400).json({ message: 'Exportação inválida' });
+    const { childIds, includePageTitle, styleMentions, marginMm, fontSize, mentionColor } = body as Partial<Record<'childIds' | keyof PagePdfOptions, unknown>>;
     if (includePageTitle !== undefined && typeof includePageTitle !== 'boolean') return response.status(400).json({ message: 'Opção de título inválida' });
-    const options = { includePageTitle: includePageTitle !== false };
-    const childIds = (body as { childIds?: unknown }).childIds;
+    if (styleMentions !== undefined && typeof styleMentions !== 'boolean') return response.status(400).json({ message: 'Opção de estilo de menções inválida' });
+    if (marginMm !== undefined && (typeof marginMm !== 'number' || !Number.isFinite(marginMm) || marginMm < 0 || marginMm > 50)) {
+      return response.status(400).json({ message: 'Informe uma margem de 0 a 50 mm.' });
+    }
+    if (fontSize !== undefined && !isPagePdfFontSize(fontSize)) return response.status(400).json({ message: 'Tamanho de fonte inválido' });
+    if (mentionColor !== undefined && !isPdfMentionColor(mentionColor)) return response.status(400).json({ message: 'Cor de menção inválida' });
+    const options: PagePdfOptions = {
+      includePageTitle: includePageTitle !== false,
+      ...(styleMentions !== undefined && { styleMentions }),
+      ...(marginMm !== undefined && { marginMm }),
+      ...(fontSize !== undefined && { fontSize }),
+      ...(mentionColor !== undefined && { mentionColor }),
+    };
     if (childIds !== undefined && (!Array.isArray(childIds) || childIds.some((id) => !isUlid(id)))) return response.status(400).json({ message: 'Filhas inválidas' });
     const abort = new AbortController();
     const close = () => { if (!response.writableFinished) abort.abort(); };

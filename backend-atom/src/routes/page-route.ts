@@ -9,6 +9,7 @@ import { PagePdfRouter } from '@/routes/page/page-pdf-router';
 import { PageFilterKeyRouter } from "@/routes/page/page-filter-key-router";
 import { PageFlowRouter } from '@/routes/page/page-flow-router';
 import { PageFormRouter } from '@/routes/page/page-form-router';
+import { PagePublicationOwnerRouter } from '@/routes/page-publication-route';
 import { PageHierarchyRouter } from "@/routes/page/page-hierarchy-router";
 import { PageResourceRouter } from "@/routes/page/page-resource-router";
 import { PageViewRouter } from "@/routes/page/page-view-router";
@@ -40,6 +41,7 @@ export class PageRouter extends ApplicationRouter {
     private readonly relations = new PageRelationRouter(),
     private readonly formulas = new PageFormulaRouter(),
     private readonly pdfs = new PagePdfRouter(),
+    private readonly publications = new PagePublicationOwnerRouter(),
   ) {
     super();
   }
@@ -57,6 +59,7 @@ export class PageRouter extends ApplicationRouter {
     this.router.use(this.values.build());
     this.router.use(this.documents.build());
     this.router.use(this.pdfs.build());
+    this.router.use(this.publications.build());
     this.router.use(this.viewQueries.build());
     this.router.use(this.rowMoves.build());
     this.router.use(this.relations.build());

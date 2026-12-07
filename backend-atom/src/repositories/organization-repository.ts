@@ -1,3 +1,4 @@
+import { readBrandingTemplate } from '@/contracts/organization-branding';
 import { rqlite } from '@/db/client-db';
 import type { Schema } from '@/db/schemas/index';
 import access, { accessGuard } from './scoped-access-repository.js';
@@ -17,11 +18,12 @@ class OrganizationStore {
     const granted = await access.get('organization', id, userId);
     if (!granted?.permissions.read.includes('view')) return null;
     const catalog = granted.permissions.read.includes('workspaces');
-    const [rows] = await rqlite<{ name: string; data: unknown; workspace_count: number }>([[`SELECT name, data,
+    const [rows] = await rqlite<{ name: string; data: unknown; workspace_count: number; template: unknown }>([[`SELECT name, data, template,
       (SELECT COUNT(*) FROM workspaces WHERE organization_id = organizations.id AND ?) AS workspace_count
       FROM organizations WHERE id = ?`, catalog ? 1 : 0, id]], 'query');
     const row = rows?.[0];
-    return row ? { ...granted, id, name: row.name, data: parseData(row.data), role: granted.roleId, workspaceCount: row.workspace_count } : null;
+    return row ? { ...granted, id, name: row.name, data: parseData(row.data), role: granted.roleId, workspaceCount: row.workspace_count,
+      brandingTemplate: readBrandingTemplate(row.template) } : null;
   }
   async getMembership(organizationId: string, userId: string) {
     const [rows] = await rqlite<Schema.OrganizationMember>([[

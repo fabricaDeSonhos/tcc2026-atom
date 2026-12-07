@@ -534,6 +534,9 @@ ordem. Alterar a revisão de ordem invalida o token com `409 { message, code: "S
 `anchorId` permite reconciliar a faixa já carregada. Movimentos usam
 `POST /pages/:id/views/:viewId/rows/:rowId/move`, âncoras e `expectedOrderRevision`,
 preservando linhas não carregadas e confirmando select/ordem no mesmo commit.
+O Socket.IO publica um único `row-order-updated` por movimento confirmado.
+Quando o commit altera o select, o mesmo evento inclui `selectChange` e,
+se disponível, `databaseUpdatedAt` com o horário persistido da base.
 
 O frontend aplica primeiro a mudança no estado React: célula, coluna do Board,
 posição relativa e contadores já carregados. Drag, edição de célula e Flow usam
