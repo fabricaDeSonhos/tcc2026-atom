@@ -177,6 +177,21 @@ If any check fails, preserve every volume and the remaining quorum; stop rather
 than removing additional members. On later rqlite versions, inspect that
 version's supported role-change API and test it before choosing a procedure.
 
+### Conversion used in 2026-12 (no operator credential)
+
+When no `remove` credential exists, enroll each candidate under a provisional
+non-voter ID (`cubs-aws`, `cubs-azure`) and convert it by rejoining under its
+final ID at the **same** advertised address. A rehearsal on disposable 10.3.3
+containers showed the leader removes the member that shares the address and adds
+the new ID as a voter, using only the `join` permission. Rejoining with the
+same ID, even with fresh data, is ignored and the node stays a non-voter.
+
+Per candidate, after the all-pairs and replication checks: stop its API and
+rqlite, archive the replica volume on that host, remove the container and that
+volume, set `CLUSTER_NODE_ID=<final id>` and `CLUSTER_NON_VOTER=false`, then
+`up -d --no-deps rqlite`. Confirm `voter: true` and converged indexes before
+converting the next one. Never do this to the origin or an existing voter.
+
 ## Later rollouts
 
 The cluster tolerates one failed voter, not two lost sites. Measure cross-site
