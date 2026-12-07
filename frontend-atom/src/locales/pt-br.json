@@ -274,7 +274,23 @@
       "criar-conta": "Criar conta",
       "entrar-conta": "Entrar na conta",
       "criar-areas-de-trabalho": "Crie suas Áreas de trabalho",
-      "ou": "ou"
+      "ou": "ou",
+      "abrir-app": "Abrir o {{appName}}",
+      "logo-alt": "Logo do {{appName}}",
+      "recursos": {
+        "paginas": {
+          "titulo": "Páginas e bases de dados",
+          "texto": "Organize documentos, tarefas e projetos em páginas, tabelas e quadros."
+        },
+        "agenda": {
+          "titulo": "Agenda e calendário",
+          "texto": "Acompanhe prazos e fixe na agenda as páginas que importam."
+        },
+        "colaboracao": {
+          "titulo": "Colaboração em tempo real",
+          "texto": "Edite junto, converse nas páginas e receba notificações."
+        }
+      }
     },
     "sign-in": {
       "entre-seja-bem-vindo": "Entre e seja bem-vindo!",
