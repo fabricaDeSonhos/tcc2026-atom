@@ -80,15 +80,14 @@ export class NotificationStore {
     recipientUserId: NonEmptyString,
     notificationId: NonEmptyString,
   ): Promise<boolean> {
-    const rows = await db.sqlRaw<{ id: string }>({
+    const rows = await db.sqlWriteThenRead<{ id: string }>({
       text: `UPDATE notifications
         SET read_at = COALESCE(read_at, CURRENT_TIMESTAMP),
           updated_at = CASE WHEN read_at IS NULL THEN CURRENT_TIMESTAMP ELSE updated_at END
         WHERE id = ? AND workspace_id = ? AND recipient_user_id = ?
-          AND ${chatNotificationGuard('notifications')}
-        RETURNING id`,
+          AND ${chatNotificationGuard('notifications')}`,
       values: [notificationId, workspaceId, recipientUserId],
-    }, 'request');
+    }, { text: 'SELECT id FROM notifications WHERE id = ? AND changes() > 0', values: [notificationId] });
     return rows.length === 1;
   }
 

@@ -4,10 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const doubles = vi.hoisted(() => ({
   rqlite: vi.fn(),
   sqlRaw: vi.fn(),
+  sqlWriteThenRead: vi.fn(),
 }));
 
 vi.mock('@/db/client-db', () => ({ rqlite: doubles.rqlite, sqlTimestamp: (value: string) => new Date(value).toISOString().replace('T', ' ').slice(0, 19) }));
-vi.mock('@models/index', () => ({ default: { sqlRaw: doubles.sqlRaw } }));
+vi.mock('@models/index', () => ({ default: { sqlRaw: doubles.sqlRaw, sqlWriteThenRead: doubles.sqlWriteThenRead } }));
 
 import { NotificationStore } from './notification-repository.js';
 
@@ -93,6 +94,7 @@ describe('NotificationStore', () => {
 
     doubles.rqlite.mockReset();
     doubles.sqlRaw.mockReset();
+    doubles.sqlWriteThenRead.mockReset();
     doubles.rqlite.mockImplementation(async (
       statements: RqliteStatement[],
       endpoint: string,
@@ -112,6 +114,10 @@ describe('NotificationStore', () => {
       }
     });
     doubles.sqlRaw.mockImplementation(async (statement: SqlStatement) => runStatement(statement));
+    doubles.sqlWriteThenRead.mockImplementation(async (write: SqlStatement, read: SqlStatement) => {
+      runStatement(write);
+      return runStatement(read);
+    });
   });
 
   afterEach(() => sqlite.close());

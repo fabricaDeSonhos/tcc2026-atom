@@ -1,6 +1,6 @@
 import {CompatibilityModel} from '@cubs/rqlite-client/compat';
 import type {TableDescriptor} from '@cubs/rqlite-client/schema';
-import sql,{rqlite} from '../db/client-db.js';
+import sql,{rqlite,sqlBatch} from '../db/client-db.js';
 import type {ModelOptions,MutationOptions} from '@cubs/rqlite-client/compat';
 export type {ModelOptions,MutationOptions} from '@cubs/rqlite-client/compat';
 
@@ -72,6 +72,19 @@ export class Model<T> extends CompatibilityModel<T> {
     // o parametrizado quando a query levar input do usuário (ex.: breadcrumb),
     // pelo mesmo motivo do resto da camada: bind, nunca concatenação.
     const rows = await sql<R>(query, endpoint);
+    return Array.isArray(rows) ? rows : [];
+  }
+
+  /**
+   * Escrita guardada seguida de uma leitura, no mesmo lote transacional.
+   * O rqlite só devolve as linhas de RETURNING quando o parser dele entende a
+   * instrução inteira; guardas com CTE recursiva dentro de EXISTS (accessGuard,
+   * canReadChat) não passam, e o RETURNING some sem erro embora a escrita
+   * aconteça. Mande a escrita sem RETURNING e condicione a leitura à escrita
+   * com `changes() > 0` (a leitura roda na mesma conexão, logo depois).
+   */
+  public static async sqlWriteThenRead<R = unknown>(write: SqlStatement, read: SqlStatement): Promise<R[]> {
+    const [, rows] = await sqlBatch<R>([wire(write), wire(read)], 'request', { transaction: true });
     return Array.isArray(rows) ? rows : [];
   }
 }

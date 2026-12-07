@@ -69,7 +69,7 @@ export class ScheduleStore {
     WHERE page.id = ?
       AND page.deleted_at IS NULL
       AND (
-        ?::text IS NULL OR (
+        ? IS NULL OR (
           color_column.id IS NOT NULL
           AND color_column.type = 'select'
           AND color_column.deleted_at IS NULL

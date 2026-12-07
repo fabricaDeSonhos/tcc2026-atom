@@ -134,7 +134,7 @@ export class PageDashboardStore {
     for (;;) {
       const batch = await this.execute<{ id: string; title: string | null; flags: string }>({
         text: `WITH matched AS MATERIALIZED (
-          SELECT source.id, source.title, jsonb_build_array(${flagSql.join(', ')})::text AS flags
+          SELECT source.id, source.title, json_array(${flagSql.join(', ')}) AS flags
           FROM page_edges edge JOIN pages source ON source.id = edge.child_id
           JOIN pages candidate ON candidate.id = source.id
           WHERE edge.parent_id = ? AND source.id > ? AND source.deleted_at IS NULL AND ${guard.text}
@@ -169,7 +169,7 @@ export class PageDashboardStore {
     if (destinations.length) {
       const readable = correlatedPageReadGuard('target.id', actor);
       state.dependencies = (await this.execute<{ id: string }>({ text: `SELECT target.id FROM pages target
-        WHERE target.id IN (SELECT jsonb_array_elements_text(?::jsonb)) AND ${readable.text}`,
+        WHERE target.id IN (SELECT value FROM json_each(?)) AND ${readable.text}`,
       values: [JSON.stringify(destinations), ...readable.values] })).map(row => row.id);
     }
     await this.viewStore.requirePageAccess(pageId, actor);
@@ -186,7 +186,7 @@ export class PageDashboardStore {
     const [cells, evaluated, summaries] = await Promise.all([
       stored.length ? this.execute<{ page_id: string; page_column_id: string; data: string }>({
         text: `SELECT page_id, page_column_id, data FROM page_columns_values
-          WHERE page_id IN (SELECT jsonb_array_elements_text(?::jsonb)) AND page_column_id IN (SELECT jsonb_array_elements_text(?::jsonb))`,
+          WHERE page_id IN (SELECT value FROM json_each(?)) AND page_column_id IN (SELECT value FROM json_each(?))`,
         values: [JSON.stringify(ids), JSON.stringify(stored.map(col => col.id))],
       }) : [],
       this.formulaStore.evaluateColumns(pageId, formulaColumns.map(col => ({ id: col.id,

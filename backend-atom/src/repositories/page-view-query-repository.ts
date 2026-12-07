@@ -130,18 +130,36 @@ export class PageViewQueryStore {
     if (Number(state.matches) !== request.expectedCount) throw new PageViewQueryError(409, 'A seleção mudou. Atualize a visualização.', 'SELECTION_CHANGED');
     if (!request.expectedCount) return [];
     // Conjunto, contagem e autorização são reconferidos no próprio UPDATE: ou todas as linhas saem, ou nenhuma.
-    const deleted = await this.write<{ id: string }>({
-      text: `UPDATE pages SET deleted_at = CURRENT_TIMESTAMP
-        WHERE deleted_at IS NULL AND id IN (${matches.text})
-          AND (SELECT COUNT(*) FROM (${matches.text})) = ?
-          AND ${owner.text} AND ${activeView.text}
-        RETURNING id`,
-      values: [...matches.values, ...matches.values, request.expectedCount, ...owner.values, ...activeView.values],
-    });
-    if (deleted.length !== request.expectedCount) throw new PageViewQueryError(409, 'A seleção mudou. Atualize a visualização.', 'SELECTION_CHANGED');
+    // Os ids são lidos antes do UPDATE no mesmo lote: o rqlite descarta o RETURNING
+    // de instruções com guardas que o parser dele não entende (CTE dentro de EXISTS).
+    const [selected, , outcome] = await this.writeBatch([
+      { text: `SELECT id FROM (${matches.text}) ORDER BY id`, values: matches.values },
+      {
+        text: `UPDATE pages SET deleted_at = CURRENT_TIMESTAMP
+          WHERE deleted_at IS NULL AND id IN (${matches.text})
+            AND (SELECT COUNT(*) FROM (${matches.text})) = ?
+            AND ${owner.text} AND ${activeView.text}`,
+        values: [...matches.values, ...matches.values, request.expectedCount, ...owner.values, ...activeView.values],
+      },
+      { text: 'SELECT changes() AS deleted', values: [] },
+    ]);
+    const deleted = (selected as { id: string }[]).map(row => row.id);
+    if (Number((outcome?.[0] as { deleted?: unknown } | undefined)?.deleted) !== request.expectedCount
+      || deleted.length !== request.expectedCount) throw new PageViewQueryError(409, 'A seleção mudou. Atualize a visualização.', 'SELECTION_CHANGED');
     const [touch, ...touchValues] = pageActivityTouchStatement(pageId);
     await this.write({ text: touch as string, values: touchValues });
-    return deleted.map(row => row.id);
+    return deleted;
+  }
+
+  /** Lote transacional na ordem dada; executores de teste rodam cada instrução na mesma conexão. */
+  private async writeBatch(statements: QuerySqlFragment[]): Promise<unknown[][]> {
+    if (this.execute !== executeQuery) {
+      const results: unknown[][] = [];
+      for (const statement of statements) results.push(await this.execute<unknown>(statement));
+      return results;
+    }
+    const results = await sqlBatch<unknown>(statements.map(statement => [statement.text, ...statement.values]), 'request', { transaction: true });
+    return results.map(result => Array.isArray(result) ? result : []);
   }
 
   /** Escritas passam pelo endpoint de escrita do rqlite; executores de teste recebem o SQL direto. */

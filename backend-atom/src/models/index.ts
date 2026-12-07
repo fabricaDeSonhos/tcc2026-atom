@@ -29,4 +29,5 @@ export default {
     notificationDeliveries,
     schedulePinRequests,
     sqlRaw: Model.sqlRaw,
+    sqlWriteThenRead: Model.sqlWriteThenRead,
 };

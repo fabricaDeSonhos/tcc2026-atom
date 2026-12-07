@@ -10,9 +10,9 @@ describe('workspace variables', () => {
   let sql: DatabaseSync; let store: WorkspaceVariableStore;
   beforeEach(() => {
     sql = new DatabaseSync(':memory:'); sql.exec("CREATE TABLE workspaces(id TEXT PRIMARY KEY,data TEXT,updated_at TEXT); INSERT INTO workspaces VALUES('w','{\"keep\":{\"nested\":1}}',NULL)");
-    store = new WorkspaceVariableStore(async <T>(statement: string | SqlStatement) => {
-      if (typeof statement === 'string') throw new Error('Expected bound statement');
-      return sql.prepare(statement.text).all(...statement.values as SQLInputValue[]) as T[];
+    store = new WorkspaceVariableStore(async <T>(write: SqlStatement, read: SqlStatement) => {
+      sql.prepare(write.text).run(...write.values as SQLInputValue[]);
+      return sql.prepare(read.text).all(...read.values as SQLInputValue[]) as T[];
     });
   });
   afterEach(() => sql.close());

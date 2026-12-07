@@ -9,9 +9,9 @@ describe('organization text variables', () => {
   let sql: DatabaseSync, store: OrganizationVariableStore;
   beforeEach(() => {
     sql = new DatabaseSync(':memory:'); sql.exec("CREATE TABLE organizations(id TEXT PRIMARY KEY,data TEXT,updated_at TEXT); INSERT INTO organizations VALUES('o','{\"metadata\":{\"keep\":true}}',NULL)");
-    store = new OrganizationVariableStore(async <T>(statement: string | SqlStatement) => {
-      if (typeof statement === 'string') throw new Error('Expected binds');
-      return sql.prepare(statement.text).all(...statement.values as SQLInputValue[]) as T[];
+    store = new OrganizationVariableStore(async <T>(write: SqlStatement, read: SqlStatement) => {
+      sql.prepare(write.text).run(...write.values as SQLInputValue[]);
+      return sql.prepare(read.text).all(...read.values as SQLInputValue[]) as T[];
     });
   });
   afterEach(() => sql.close());

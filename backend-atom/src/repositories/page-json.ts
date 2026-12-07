@@ -135,8 +135,8 @@ export async function updatePageDashboardJson(pageId: string, viewId: string, ac
   const statement = buildUpdatePageJsonPathsStatement(pageId, patches, viewId);
   const guard = accessGuard('page', pageId, actor, 'write', 'update');
   const [updated] = await sqlBatch([wire({
-    text: `${statement.text} AND cubs_json_extract(data, ?) = ?
-      AND COALESCE(cubs_json_extract(data, ?), '0') = ? AND ${guard.text}`,
+    text: `${statement.text} AND json_extract(data, ?) = ?
+      AND CAST(COALESCE(json_extract(data, ?), 0) AS TEXT) = ? AND ${guard.text}`,
     values: [...statement.values, jsonPath([viewId, 'view']), currentKind, jsonPath([viewId, 'dashboard', 'revision']), String(revision), ...guard.values],
   })], 'execute');
   return updated === true;

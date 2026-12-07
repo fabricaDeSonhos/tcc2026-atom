@@ -21,6 +21,11 @@ function object(value: unknown): Record<string, unknown> | null {
   }
 }
 
+/** Lê `pages.data` só quando o UPDATE guardado imediatamente anterior alterou a linha. */
+function savedData(pageId: NonEmptyString): SqlStatement {
+  return { text: 'SELECT data FROM pages WHERE id = ? AND changes() > 0', values: [pageId] };
+}
+
 export function parseColumnLocks(data: unknown): ColumnLocksDocument {
   const root = object(data);
   const raw = object(root?.columnLocks);
@@ -93,18 +98,16 @@ export class ColumnLockStore {
       ? {
           text: `UPDATE pages
             SET data = json_remove(COALESCE(data, '{}'), ?), updated_at = CURRENT_TIMESTAMP
-            WHERE id = ? AND deleted_at IS NULL AND ${guard.text}
-            RETURNING data`,
+            WHERE id = ? AND deleted_at IS NULL AND ${guard.text}`,
           values: [path, parentId, ...guard.values],
         }
       : {
           text: `UPDATE pages
             SET data = json_set(COALESCE(data, '{}'), ?, json(?)), updated_at = CURRENT_TIMESTAMP
-            WHERE id = ? AND deleted_at IS NULL AND ${guard.text}
-            RETURNING data`,
+            WHERE id = ? AND deleted_at IS NULL AND ${guard.text}`,
           values: [path, JSON.stringify({ userIds }), parentId, ...guard.values],
         };
-    const rows = await db.sqlRaw<{ data: unknown }>(statement, 'request');
+    const rows = await db.sqlWriteThenRead<{ data: unknown }>(statement, savedData(parentId));
     return rows[0] ? parseColumnLocks(rows[0].data) : null;
   }
 
@@ -136,21 +139,19 @@ export class ColumnLockStore {
     const statement = userIds.length === 0
       ? {
           text: `UPDATE pages
-            SET data = cubs_json_remove(COALESCE(data, '{}'), ?), updated_at = clock_timestamp()
-            WHERE id = ? AND deleted_at IS NULL AND cubs_json_type(COALESCE(data, '{}'), ?) IS NOT NULL
-              AND ${guard.text}
-            RETURNING data`,
+            SET data = json_remove(COALESCE(data, '{}'), ?), updated_at = CURRENT_TIMESTAMP
+            WHERE id = ? AND deleted_at IS NULL AND json_type(COALESCE(data, '{}'), ?) IS NOT NULL
+              AND ${guard.text}`,
           values: [path, parentId, viewPath, ...guard.values],
         }
       : {
           text: `UPDATE pages
-            SET data = cubs_json_set(COALESCE(data, '{}'), ?, (?::jsonb)), updated_at = clock_timestamp()
-            WHERE id = ? AND deleted_at IS NULL AND cubs_json_type(COALESCE(data, '{}'), ?) IS NOT NULL
-              AND ${guard.text}
-            RETURNING data`,
+            SET data = json_set(COALESCE(data, '{}'), ?, json(?)), updated_at = CURRENT_TIMESTAMP
+            WHERE id = ? AND deleted_at IS NULL AND json_type(COALESCE(data, '{}'), ?) IS NOT NULL
+              AND ${guard.text}`,
           values: [path, JSON.stringify({ userIds }), parentId, viewPath, ...guard.values],
         };
-    const rows = await db.sqlRaw<{ data: unknown }>(statement, 'request');
+    const rows = await db.sqlWriteThenRead<{ data: unknown }>(statement, savedData(parentId));
     return rows[0] ? object(rows[0].data) ?? {} : null;
   }
 

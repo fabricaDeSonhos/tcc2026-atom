@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const doubles = vi.hoisted(() => ({ sqlRaw: vi.fn() }));
+const doubles = vi.hoisted(() => ({ sqlRaw: vi.fn(), sqlWriteThenRead: vi.fn() }));
 
-vi.mock('@models/index', () => ({ default: { sqlRaw: doubles.sqlRaw } }));
+vi.mock('@models/index', () => ({ default: { sqlRaw: doubles.sqlRaw, sqlWriteThenRead: doubles.sqlWriteThenRead } }));
 
 import { ColumnLockStore } from './column-lock-repository.js';
 
@@ -48,25 +48,27 @@ describe('ColumnLockStore.listEligibleViewers', () => {
 });
 
 describe('ColumnLockStore.saveViewViewers', () => {
-  beforeEach(() => doubles.sqlRaw.mockReset());
+  beforeEach(() => doubles.sqlWriteThenRead.mockReset());
 
   it('grava a allowlist dentro do snapshot da view com guard lock_columns', async () => {
-    doubles.sqlRaw.mockResolvedValueOnce([{ data: { V: { view: 'table', viewers: { userIds: ['A'] } } } }]);
+    doubles.sqlWriteThenRead.mockResolvedValueOnce([{ data: { V: { view: 'table', viewers: { userIds: ['A'] } } } }]);
     const viewId = '01K00000000000000000000003';
 
     await new ColumnLockStore().saveViewViewers('01K00000000000000000000002', viewId, ['01K00000000000000000000001'], '01K00000000000000000000001');
 
-    const statement = doubles.sqlRaw.mock.calls[0]?.[0] as SqlStatement;
-    expect(statement.text).toContain('cubs_json_set');
+    const [statement, read] = doubles.sqlWriteThenRead.mock.calls[0] as [SqlStatement, SqlStatement];
+    expect(statement.text).toContain('json_set(');
+    expect(statement.text).not.toMatch(/RETURNING|cubs_json|::/);
     expect(statement.values[0]).toBe(`$."${viewId}".viewers`);
     expect(statement.values).toContain('lock_columns');
+    expect(read.text).toContain('changes() > 0');
   });
 
   it('remove a chave quando a lista fica vazia', async () => {
-    doubles.sqlRaw.mockResolvedValueOnce([]);
+    doubles.sqlWriteThenRead.mockResolvedValueOnce([]);
 
     await expect(new ColumnLockStore().saveViewViewers('01K00000000000000000000002', '01K00000000000000000000003', [], '01K00000000000000000000001'))
       .resolves.toBeNull();
-    expect((doubles.sqlRaw.mock.calls[0]?.[0] as SqlStatement).text).toContain('cubs_json_remove');
+    expect((doubles.sqlWriteThenRead.mock.calls[0]?.[0] as SqlStatement).text).toContain('json_remove(');
   });
 });
