@@ -8,7 +8,7 @@ import type {
   SchedulePropertyRow,
   ScheduleReminderCandidateRow,
 } from "@/repositories/types/schedule-repository.types";
-import { accessGuard } from "@/repositories/scoped-access-repository";
+import { correlatedPageReadGuard } from "@/repositories/scoped-access-repository";
 
 export interface UpsertSchedulePinInput {
   workspaceId: NonEmptyString;
@@ -20,20 +20,18 @@ export interface UpsertSchedulePinInput {
 
 /** Persistência do schedule. SQL de joins/CTE fica isolado nesta camada. */
 export class ScheduleStore {
-  /** Uma única leitura resolve a visibilidade atual de todos os pins. */
+  /** Uma única leitura, com uma única cópia da guarda, resolve a visibilidade atual de todos os pins. */
   public async listReadablePageIds(
     userId: NonEmptyString,
     pageIds: readonly NonEmptyString[],
   ): Promise<Set<string>> {
     const uniqueIds = [...new Set(pageIds)];
     if (uniqueIds.length === 0) return new Set();
-    const values: unknown[] = [];
-    const text = uniqueIds.map((pageId) => {
-      const guard = accessGuard("page", pageId, userId, "read", "view");
-      values.push(pageId, ...guard.values);
-      return `SELECT ? AS page_id WHERE ${guard.text}`;
-    }).join(" UNION ALL ");
-    const rows = await db.sqlRaw<{ page_id: string }>({ text, values }, "query");
+    const guard = correlatedPageReadGuard("candidate.value", userId);
+    const rows = await db.sqlRaw<{ page_id: string }>({
+      text: `SELECT candidate.value AS page_id FROM json_each(?) candidate WHERE ${guard.text}`,
+      values: [JSON.stringify(uniqueIds), ...guard.values],
+    }, "query");
     return new Set(rows.map((row) => row.page_id));
   }
 

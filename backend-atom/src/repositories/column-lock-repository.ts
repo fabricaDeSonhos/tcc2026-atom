@@ -1,5 +1,5 @@
 import db from '@models/index';
-import { accessGuard } from '@/repositories/scoped-access-repository';
+import { accessGuard, correlatedUserGuard } from '@/repositories/scoped-access-repository';
 import { isActivePageView } from '@/services/pages/views/page-view-parsers';
 import type {
   ColumnLockEditorRow,
@@ -202,20 +202,15 @@ export class ColumnLockStore {
     }, 'query');
     if (!candidates.length) return [];
 
-    const values: unknown[] = [];
-    const statements = candidates.map((candidate) => {
-      const update = accessGuard('page', parentId, candidate.id, kind, action);
-      // A allowlist restringe quem já pode editar; ela não concede acesso.
-      // Exigir `edit_subpages` aqui tornava inelegível quem pode editar/travar
-      // a própria database, embora `canManage` e as rotas de schema aceitem
-      // corretamente `update + lock_columns`. Células continuam protegidas
-      // pela permissão da página-linha e pelo middleware de lock.
-      values.push(candidate.id, ...update.values);
-      return `SELECT ? AS id WHERE ${update.text}`;
-    });
+    // A allowlist restringe quem já pode editar; ela não concede acesso.
+    // Exigir `edit_subpages` aqui tornava inelegível quem pode editar/travar
+    // a própria database, embora `canManage` e as rotas de schema aceitem
+    // corretamente `update + lock_columns`. Células continuam protegidas
+    // pela permissão da página-linha e pelo middleware de lock.
+    const update = correlatedUserGuard('page', parentId, 'candidate.value', kind, action);
     const allowed = await db.sqlRaw<{ id: string }>({
-      text: statements.join(' UNION ALL '),
-      values,
+      text: `SELECT candidate.value AS id FROM json_each(?) candidate WHERE ${update.text}`,
+      values: [JSON.stringify(candidates.map((candidate) => candidate.id)), ...update.values],
     }, 'query');
     const ids = new Set(allowed.map((row) => row.id));
     return candidates.filter((candidate) => ids.has(candidate.id));

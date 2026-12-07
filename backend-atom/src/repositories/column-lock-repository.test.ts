@@ -23,7 +23,9 @@ describe('ColumnLockStore.listEligibleEditors', () => {
 
     expect(result).toHaveLength(1);
     const permissionProbe = doubles.sqlRaw.mock.calls[1]?.[0] as SqlStatement;
-    expect(permissionProbe.text).toContain('SELECT ? AS id WHERE');
+    expect(permissionProbe.text).toContain('FROM json_each(?) candidate WHERE');
+    expect(permissionProbe.text).not.toContain('UNION ALL');
+    expect(permissionProbe.values[0]).toBe(JSON.stringify(['01K00000000000000000000001']));
     expect(permissionProbe.values).toContain('update');
     expect(permissionProbe.values).not.toContain('edit_subpages');
   });

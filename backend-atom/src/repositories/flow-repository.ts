@@ -6,7 +6,7 @@ import db from '@models/index';
 import pageCellStore from '@/repositories/page-cell-repository';
 import pageCollaboratorStore from '@/repositories/page-collaborator-repository';
 import { emailDeliveryInsert, notificationInsert } from '@/repositories/notification-repository';
-import { accessGuard } from '@/repositories/scoped-access-repository';
+import { accessGuard, correlatedUserGuard } from '@/repositories/scoped-access-repository';
 import type {
   CommitFlowExecutionInput,
   FlowExecutionSource,
@@ -27,13 +27,12 @@ export class FlowStore {
     workspaceId: string, pageId: string, ids: NonEmptyString[], pageAction: 'view' | 'subpages' = 'view',
   ): Promise<NonEmptyString[]> {
     if (!ids.length) return [];
-    const values: unknown[] = [];
-    const probes = ids.map((id) => {
-      const guard = alertRecipientGuard(workspaceId, pageId, id, pageAction);
-      values.push(id, ...guard.values);
-      return 'SELECT ? AS id WHERE ' + guard.text;
-    });
-    const rows = await db.sqlRaw<{ id: NonEmptyString }>({ text: probes.join(' UNION ALL '), values }, 'query');
+    const workspace = correlatedUserGuard('workspace', workspaceId, 'candidate.value', 'read', 'view');
+    const page = correlatedUserGuard('page', pageId, 'candidate.value', 'read', pageAction);
+    const rows = await db.sqlRaw<{ id: NonEmptyString }>({
+      text: `SELECT candidate.value AS id FROM json_each(?) candidate WHERE ${workspace.text} AND ${page.text} ORDER BY candidate.key`,
+      values: [JSON.stringify(ids), ...workspace.values, ...page.values],
+    }, 'query');
     return rows.map((row) => row.id);
   }
 
@@ -182,15 +181,10 @@ export class FlowStore {
     }, 'query');
     if (!candidates.length) return [];
 
-    const values: unknown[] = [];
-    const probes = candidates.map((candidate) => {
-      const guard = accessGuard('page', parentId, candidate.id, 'read', 'view');
-      values.push(candidate.id, ...guard.values);
-      return `SELECT ? AS id WHERE ${guard.text}`;
-    });
+    const guard = correlatedUserGuard('page', parentId, 'candidate.value', 'read', 'view');
     const allowed = await db.sqlRaw<{ id: string }>({
-      text: probes.join(' UNION ALL '),
-      values,
+      text: `SELECT candidate.value AS id FROM json_each(?) candidate WHERE ${guard.text}`,
+      values: [JSON.stringify(candidates.map((candidate) => candidate.id)), ...guard.values],
     }, 'query');
     const ids = new Set(allowed.map((row) => row.id));
     return candidates.filter((candidate) => ids.has(candidate.id));

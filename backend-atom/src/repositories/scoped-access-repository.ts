@@ -87,6 +87,22 @@ export function correlatedPageReadGuard(pageIdColumn: string, userId: string): S
   };
 }
 
+/**
+ * `accessGuard` com o usuário vindo de uma coluna da consulta externa, para
+ * autorizar N candidatos com uma única cópia da guarda
+ * (`SELECT candidate.value FROM json_each(?) candidate WHERE ...`). Nunca monte
+ * um `UNION ALL` com uma guarda por candidato: no SQLite 3.53 do rqlite, uma
+ * cadeia de ~150 ramos estoura a pilha na compilação e derruba o processo, e o
+ * 3.54 já recusa ~24 guardas numa instrução ("VIEWs and/or subqueries nested
+ * too deep").
+ */
+export function correlatedUserGuard(scope: AccessScope, scopeId: string, userIdColumn: string,
+  kind: PermissionKind | "owner", action: string): SqlStatement {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*$/.test(userIdColumn)) throw new Error('Invalid correlated user identifier');
+  const guard = accessGuard(scope, scopeId, '', kind, action);
+  return { text: guard.text.replace('VALUES (?, ?, ?, ?)', `SELECT ?, ${userIdColumn}, ?, ?`), values: [scopeId, kind, action] };
+}
+
 export function correlatedWorkspaceReadGuard(workspaceIdColumn: string, userId: string): SqlStatement {
   if (!/^[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*$/.test(workspaceIdColumn)) throw new Error('Invalid correlated workspace identifier');
   const guard = accessGuard('workspace', '', userId, 'read', 'view');

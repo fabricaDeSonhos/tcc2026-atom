@@ -135,4 +135,48 @@ describe.skipIf(!url)('SQL portado roda no SQLite do rqlite', () => {
     const [alive] = await modules.sqlBatch<{ id: string }>([['SELECT id FROM pages WHERE id IN (?, ?, ?) AND deleted_at IS NULL', ...gridRows]], 'query');
     expect((alive ?? []).map(item => item.id)).toEqual([gridRows[0]]);
   });
+
+  it('agrupa uma view com mais de 50 grupos e mantém os totais dos ancestrais', async () => {
+    const { sqlBatch, views } = modules;
+    const { ensurePageViewRowOrder } = await import('@/repositories/page-view-row-order');
+    const { VALUE_CODECS } = await import('@/services/value-codec');
+    const groups = ulid(), view = ulid(), text = ulid(), status = ulid(), option = ulid();
+    const rows = Array.from({ length: 120 }, () => ulid());
+    const filters = (groupBy: string[]) => ({ version: 2, clauses: [], groupBy, passthrough: [] });
+    await sqlBatch([
+      ['INSERT INTO pages (id, title, owner_id, data) VALUES (?, ?, ?, ?)', groups, 'Grupos', owner,
+        JSON.stringify({ [view]: { view: 'table', name: 'Tabela', filters: filters([text]), orderedRows: rows } })],
+      ['INSERT INTO page_edges (id, parent_id, child_id) VALUES (?, ?, ?)', ulid(), root, groups],
+      ['INSERT INTO page_columns (id, name, type, data, parent_id) VALUES (?, ?, ?, NULL, ?), (?, ?, ?, ?, ?)',
+        text, 'Nome', 'text', groups, status, 'Status', 'select', JSON.stringify({ options: [{ id: option, value: 'Aberta', color: 'blue' }] }), groups],
+      ...rows.flatMap((child, index) => [
+        ['INSERT INTO pages (id, title, owner_id) VALUES (?, ?, ?)', child, `Linha ${index + 1}`, owner],
+        ['INSERT INTO page_edges (id, parent_id, child_id) VALUES (?, ?, ?)', ulid(), groups, child],
+        ['INSERT INTO page_columns_values (id, page_id, page_column_id, data) VALUES (?, ?, ?, ?), (?, ?, ?, ?)',
+          ulid(), child, text, VALUE_CODECS.text.encode(`Grupo ${index + 1}`), ulid(), child, status, VALUE_CODECS.select.encode(option)],
+      ]),
+    ], 'execute', { transaction: true });
+    await ensurePageViewRowOrder(groups, view);
+
+    const first = await views.query(groups, view, owner, {});
+    expect(first.groups).toHaveLength(50);
+    expect(first.windows.reduce((sum, window) => sum + window.rows.length, 0)).toBe(50);
+    const next = await views.query(groups, view, owner, { groupCursor: first.groupsNextCursor ?? null });
+    expect(next.groups?.[0]?.label).toBe('Grupo 51');
+
+    await sqlBatch([['UPDATE pages SET data = json_set(data, ?, json(?)) WHERE id = ?', `$."${view}".filters`, JSON.stringify(filters([status, text])), groups]], 'execute');
+    const nested = await views.query(groups, view, owner, {});
+    expect(nested.groups?.[0]?.total).toBe(120);
+    expect(nested.groups?.[0]?.children).toHaveLength(50);
+  });
+
+  it('autoriza centenas de páginas e pessoas numa só instrução sem derrubar o rqlite', async () => {
+    const schedule = (await import('@/repositories/schedule-repository')).default;
+    const flows = (await import('@/repositories/flow-repository')).default;
+    const strangers = Array.from({ length: 300 }, () => ulid() as NonEmptyString);
+    const readable = await schedule.listReadablePageIds(owner, [row, other, database, ...strangers] as NonEmptyString[]);
+    expect([...readable].sort()).toEqual([row, other, database].sort());
+    expect(await flows.eligibleAlertRecipients(workspace, database, [member, owner, ...strangers], 'view')).toEqual([owner]);
+    expect((await modules.locks.listEligibleEditors(database)).map(person => person.id)).toEqual([owner]);
+  });
 });

@@ -2,7 +2,7 @@ import { rqlite } from '@/db/client-db';
 import type { Schema } from '@/db/schemas/index';
 import db from '@models/index';
 import { emailDeliveryInsert, notificationInsert } from '@/repositories/notification-repository';
-import { accessGuard } from '@/repositories/scoped-access-repository';
+import { accessGuard, correlatedUserGuard } from '@/repositories/scoped-access-repository';
 import type { EmailOutboxPayload, NotificationContent } from '@/repositories/types/notification-repository.types';
 import type {
   SchedulePinRequestRow,
@@ -132,16 +132,11 @@ export class SchedulePinRequestStore {
     }, 'query');
     if (!candidates.length) return [];
 
-    const values: unknown[] = [];
-    const checks = candidates.map((candidate) => {
-      const page = accessGuard('page', pageId, candidate.id, 'read', 'view');
-      const workspace = accessGuard('workspace', workspaceId, candidate.id, 'read', 'view');
-      values.push(candidate.id, ...page.values, ...workspace.values);
-      return `SELECT ? AS id WHERE ${page.text} AND ${workspace.text}`;
-    });
+    const page = correlatedUserGuard('page', pageId, 'candidate.value', 'read', 'view');
+    const workspace = correlatedUserGuard('workspace', workspaceId, 'candidate.value', 'read', 'view');
     const allowed = await db.sqlRaw<{ id: string }>({
-      text: checks.join(' UNION ALL '),
-      values,
+      text: `SELECT candidate.value AS id FROM json_each(?) candidate WHERE ${page.text} AND ${workspace.text}`,
+      values: [JSON.stringify(candidates.map((candidate) => candidate.id)), ...page.values, ...workspace.values],
     }, 'query');
     const ids = new Set(allowed.map((row) => row.id));
     return candidates.filter((candidate) => ids.has(candidate.id));

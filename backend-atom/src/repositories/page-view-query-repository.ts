@@ -415,6 +415,26 @@ export class PageViewQueryStore {
     }};
   }
 
+  /**
+   * Junção `scopes` × `filtered` equivalente a `scopeCondition`, com os valores
+   * de cada escopo vindos do JSON (`IS` casa os grupos sem valor).
+   */
+  private scopeMatch(base: BaseQuery, scopes: readonly PageViewQueryScope[]): { columns: string; text: string; values: (string | null)[][] } {
+    if (scopes.every((scope): scope is Extract<PageViewQueryScope, { type: 'board' }> => scope.type === 'board')) {
+      if (!base.selectColumn) throw new PageViewQueryError(400, 'Escolha uma coluna select válida');
+      return { columns: "json_extract(value, '$.values[0]') AS value_0", text: 'filtered.board_key = scopes.value_0', values: scopes.map((scope) => [scope.optionId]) };
+    }
+    if (scopes.every((scope): scope is Extract<PageViewQueryScope, { type: 'group' }> => scope.type === 'group')) {
+      for (const scope of scopes) this.scopeCondition(base, scope);
+      const levels = base.groupColumnIds.map((_, index) => index);
+      return {
+        columns: ['NULL AS unused', ...levels.map((index) => `json_extract(value, '$.values[${index}]') AS value_${index}`)].join(', '),
+        text: levels.map((index) => `filtered.group_${index} IS scopes.value_${index}`).join(' AND ') || '1',
+        values: scopes.map((scope) => scope.path.map((entry) => entry.value)),
+      };
+    }
+    throw new PageViewQueryError(400, 'Janelas incompatíveis com a consulta');
+  }
   private scopeCondition(base: BaseQuery, scope: PageViewQueryScope): QuerySqlFragment {
     if (scope.type === 'board') {
       if (!base.selectColumn) throw new PageViewQueryError(400, 'Escolha uma coluna select válida');
@@ -497,16 +517,25 @@ export class PageViewQueryStore {
     }
     return streams.filter((stream) => stream.quota > 0);
   }
+  /**
+   * Lê todas as janelas com uma única referência a `filtered`: as janelas chegam
+   * como JSON e `ROW_NUMBER()` aplica a cota de cada uma. Um `UNION ALL` por
+   * janela copiava a consulta base, com as guardas de acesso, em cada ramo; o
+   * SQLite 3.54 recusa isso ("nested too deep") e o 3.53 do rqlite estoura a
+   * pilha em cadeias longas.
+   */
   private async readAllocated(context: QueryContext, base: BaseQuery, streams: AllocatedStream[]): Promise<PageViewQueryWindow[]> {
     if (!streams.length) return [];
-    const values: unknown[] = [...base.sql.values], selects: string[] = [];
-    for (const stream of streams) {
-      const condition = this.scopeCondition(base, stream.scope), key = pageViewScopeKey(stream.scope);
-      selects.push(`SELECT * FROM (SELECT id,title,rank_key,? AS window_key FROM filtered WHERE ${condition.text} ORDER BY rank_key,id LIMIT ?)`);
-      values.push(key, ...condition.values, stream.quota);
-    }
-    const selected = `WITH filtered AS (${base.sql.text}) ${selects.join(' UNION ALL ')}`;
-    const rows = await this.execute<SqlRow>({ text: this.datasetSql(selected), values });
+    const match = this.scopeMatch(base, streams.map((stream) => stream.scope));
+    const payload = streams.map((stream, index) => ({ key: pageViewScopeKey(stream.scope), quota: stream.quota, values: match.values[index] }));
+    const selected = `WITH filtered AS MATERIALIZED (${base.sql.text}), scopes AS MATERIALIZED (
+        SELECT json_extract(value, '$.key') AS key, json_extract(value, '$.quota') AS quota, ${match.columns} FROM json_each(?)
+      ), ranked AS (
+        SELECT filtered.id, filtered.title, filtered.rank_key, scopes.key AS window_key, scopes.quota,
+          ROW_NUMBER() OVER (PARTITION BY scopes.key ORDER BY filtered.rank_key, filtered.id) AS ordinal
+        FROM scopes JOIN filtered ON ${match.text}
+      ) SELECT id, title, rank_key, window_key FROM ranked WHERE ordinal <= quota`;
+    const rows = await this.execute<SqlRow>({ text: this.datasetSql(selected), values: [...base.sql.values, JSON.stringify(payload)] });
     return streams.map((stream) => {
       const key = pageViewScopeKey(stream.scope), found = rows.filter((row) => row.window_key === key), last = found[found.length - 1];
       return { key, scope: stream.scope, rows: found.map((row) => this.toDataset(row)), total: stream.total, previousCursor: null,
@@ -564,13 +593,18 @@ export class PageViewQueryStore {
     // Ancestor counts include leaves whose headers were not materialized yet.
     const ancestors = [...all.values()].filter((node) => node.children);
     if (ancestors.length) {
-      const selects: string[] = [], values: unknown[] = [...base.sql.values];
-      for (const node of ancestors) {
-        const conditions = node.path.map((entry, index) => entry.value === null ? `group_${index} IS NULL` : `group_${index} = ?`);
-        selects.push(`SELECT ? AS key,COUNT(*) AS total FROM filtered WHERE ${conditions.join(' AND ')}`);
-        values.push(node.key, ...node.path.flatMap((entry) => entry.value === null ? [] : [entry.value]));
-      }
-      const counts = await this.execute<{ key: string; total: number }>({ text: `WITH filtered AS (${base.sql.text}) ${selects.join(' UNION ALL ')}`, values });
+      // Prefixos de tamanhos diferentes numa só leitura: `depth` desliga os níveis abaixo do ancestral.
+      const depth = Math.max(...ancestors.map((node) => node.path.length));
+      const levels = Array.from({ length: depth }, (_, index) => index);
+      const payload = ancestors.map((node) => ({ key: node.key, depth: node.path.length, values: node.path.map((entry) => entry.value) }));
+      const counts = await this.execute<{ key: string; total: number }>({
+        text: `WITH filtered AS MATERIALIZED (${base.sql.text}), prefixes AS MATERIALIZED (
+            SELECT json_extract(value, '$.key') AS key, json_extract(value, '$.depth') AS depth,
+              ${levels.map((index) => `json_extract(value, '$.values[${index}]') AS value_${index}`).join(', ')} FROM json_each(?)
+          ) SELECT prefixes.key, COUNT(filtered.id) AS total FROM prefixes LEFT JOIN filtered
+            ON ${levels.map((index) => `(prefixes.depth <= ${index} OR filtered.group_${index} IS prefixes.value_${index})`).join(' AND ')}
+          GROUP BY prefixes.key`,
+        values: [...base.sql.values, JSON.stringify(payload)] });
       for (const count of counts) { const node = all.get(count.key); if (node) node.total = count.total; }
     }
     const last = visible[visible.length - 1];
