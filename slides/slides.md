@@ -91,6 +91,45 @@ style: |
     filter: contrast(0) brightness(2) invert(1);
   }
 
+  /* Capa final com QR codes dos três campi */
+  section.cover.final-qr > h3 {
+    position: absolute;
+    top: 48px;
+    left: 80px;
+    right: 80px;
+    margin: 0;
+    font-size: 1.15rem;
+  }
+  section.cover.final-qr .qr-row {
+    position: absolute;
+    top: 200px;
+    left: 80px;
+    right: 80px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 40px;
+    justify-items: center;
+  }
+  section.cover.final-qr .qr-row figure { margin: 0; text-align: center; }
+  section.cover.final-qr .qr-row img {
+    display: block;
+    width: 230px;
+    height: 230px;
+    margin: 0 auto;
+    border: 3px solid var(--primary);
+    border-radius: 14px;
+    box-shadow: 0 10px 28px rgba(116, 10, 255, 0.22);
+    background: #fff;
+  }
+  section.cover.final-qr .qr-row figcaption {
+    margin-top: 0.5em;
+    font-size: 0.75rem;
+    line-height: 1.35;
+  }
+  section.cover.final-qr .qr-row figcaption strong,
+  section.cover.final-qr .qr-row figcaption span { display: block; }
+  section.cover.final-qr .qr-row figcaption span { font-size: 0.8em; }
+
   .c4-shared { display: block; width: 100%; height: auto; max-height: 450px; object-fit: contain; }
 
   /* Reserva espaço para cabeçalho e numeração */
@@ -960,8 +999,25 @@ flowchart TB
 
 ---
 
-<!-- _class: cover -->
+<!-- _class: cover final-qr -->
 
 ### **ATOM**: DESENVOLVIMENTO DE UMA ARQUITETURA DISTRIBUÍDA TOLERANTE A FALTAS COMO BASE DO DESENVOLVIMENTO DE SOFTWARE NA FÁBRICA DE SOFTWARE DO IFC CAMPUS BLUMENAU
 
+<div class="qr-row">
+<figure>
+  <img src="../assets/qr-ifc-blumenau.svg" alt="QR code para https://ifc-blumenau.cubsonline.com.br">
+  <figcaption><strong>Blumenau</strong><span>ifc-blumenau.cubsonline.com.br</span></figcaption>
+</figure>
+<figure>
+  <img src="../assets/qr-ifc-videira.svg" alt="QR code para https://ifc-videira.cubsonline.com.br">
+  <figcaption><strong>Videira</strong><span>ifc-videira.cubsonline.com.br</span></figcaption>
+</figure>
+<figure>
+  <img src="../assets/qr-ifc-riodosul.svg" alt="QR code para https://ifc-riodosul.cubsonline.com.br">
+  <figcaption><strong>Rio do Sul</strong><span>ifc-riodosul.cubsonline.com.br</span></figcaption>
+</figure>
+</div>
+
 <!-- _footer: <img class="ifc-logo" src="./ifc-logo.png" alt="Instituto Federal Catarinense — Campus Blumenau"><span>Helder Martins Dos Santos<br>Orientador: Dr. Hylson Vescovi Netto</span> -->
+
+<!-- QR codes gerados por scripts/generate-qr.py (verificados por leitura de volta). Cada campus é um nó do cluster ATOM. -->

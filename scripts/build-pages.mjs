@@ -15,6 +15,9 @@ const entries = [
   ['assets/atom-c4-horizontal.png', 'assets/atom-c4-horizontal.png'],
   ['assets/sigaa-selecao-vinculo.png', 'assets/sigaa-selecao-vinculo.png'],
   ['assets/sigaa-contexto-campus.png', 'assets/sigaa-contexto-campus.png'],
+  ['assets/qr-ifc-blumenau.svg', 'assets/qr-ifc-blumenau.svg'],
+  ['assets/qr-ifc-videira.svg', 'assets/qr-ifc-videira.svg'],
+  ['assets/qr-ifc-riodosul.svg', 'assets/qr-ifc-riodosul.svg'],
   ['monografia/document/figuras/raft-protocol.png', 'monografia/document/figuras/raft-protocol.png'],
   ['monografia/monografia.pdf', 'monografia/monografia.pdf'],
 ];
