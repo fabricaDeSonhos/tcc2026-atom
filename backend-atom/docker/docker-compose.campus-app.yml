@@ -33,7 +33,7 @@ services:
 
   frontend:
     build:
-      context: ../../cubs-frontend
+      context: ../../frontend-atom
       args:
         VITE_CUBS_API_URL: https://${CLUSTER_PUBLIC_HOST:?}/api/v1
     environment:
