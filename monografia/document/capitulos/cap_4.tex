@@ -2,7 +2,7 @@
 \pagestyle{myheadings}
 \markright{}
 
-Este capítulo apresenta o embasamento científico que sustenta a arquitetura proposta, percorrendo os estudos sobre infraestrutura de sistemas distribuídos, o paradigma de computação de borda (\textit{edge computing}) e o desenvolvimento de software a ele aplicado. Busca-se, ainda, analisar os padrões e critérios de qualidade relacionados ao desenvolvimento de software e a arquiteturas distribuídas. A fundamentação aqui exposta visa fornecer as ferramentas teóricas necessárias para compreender como o sistema pode operar sob condições de instabilidade e latência variáveis, características intrínsecas das infraestruturas multicampi de instituições de ensino. Para isso, serão explorados os conceitos de sistemas distribuídos, o teorema CAP e as adaptações modernas do motor de banco de dados SQLite para ambientes de rede descentralizados.
+Este capítulo apresenta o embasamento científico que sustenta a arquitetura proposta, percorrendo os estudos sobre infraestrutura de sistemas distribuídos, o paradigma de computação de borda (\textit{edge computing}), os níveis de consistência de leitura e o tratamento de escritas concorrentes. Por fim, delimita-se o atributo de qualidade que orienta a análise: a confiabilidade. A fundamentação aqui exposta visa fornecer as ferramentas teóricas necessárias para compreender como o sistema pode operar sob condições de instabilidade e latência variáveis, características intrínsecas das infraestruturas multicampi de instituições de ensino. Para isso, serão explorados os conceitos de sistemas distribuídos, o teorema CAP e as adaptações modernas do motor de banco de dados SQLite para ambientes de rede descentralizados.
 
 \section{SISTEMAS DISTRIBUÍDOS E TOLERÂNCIA A FALTAS}
 
@@ -12,13 +12,13 @@ Na discussão de uma solução em que um único nó processa a aplicação compa
 
 Parte dessa descentralização apoia-se no paradigma de computação de borda (\textit{edge computing}), que consiste em deslocar o processamento e o armazenamento de dados para mais próximo de onde são gerados e consumidos, em vez de concentrá-los em data centers remotos. Essa proximidade caracteriza a chamada borda da rede. Ao reduzir a distância entre o usuário e a infraestrutura que o atende, esse modelo pode reduzir a latência de acesso a serviços locais e parte da dependência de conectividade externa. Na proposta multicampi, a coordenação de escritas continua dependente da comunicação com uma maioria do cluster. É sob essa perspectiva que os termos ``borda'' e ``nó local'' são empregados ao longo deste capítulo, sendo sua aplicação prática à infraestrutura detalhada na Seção~\ref{sec:nuvem-incerta}.
 
-\subsection{O TEOREMA CAP E A CONSISTÊNCIA DE DADOS}
+\subsection{O teorema CAP e a consistência de dados}
 
 No desenvolvimento de sistemas distribuídos, o teorema CAP explicita um limite para serviços sujeitos a partições de rede \cite{Brewer2000,GilbertLynch2012}. Nesse contexto, consistência refere-se à linearizabilidade: as operações devem admitir uma ordem única compatível com a ordem de tempo real das operações que não se sobrepõem. Disponibilidade exige que toda requisição recebida por um nó não faltoso termine com uma resposta válida para a operação solicitada; uma simples resposta de erro não satisfaz esse requisito. Tolerar partições implica considerar a perda de comunicação entre grupos de participantes. Enquanto a partição persistir, não se pode garantir simultaneamente linearizabilidade e disponibilidade para todas as requisições.
 
-A escolha de consistência adotada pela arquitetura busca preservar o estado compartilhado. No caminho de confirmação de escritas pelo Raft, usualmente caracterizado como CP, uma partição que separe um nó da maioria impede que esse participante confirme novas alterações \cite{Ongaro2014,RqliteReadConsistency}. Isso não exige que todos os nós visualizem o mesmo estado no mesmo instante. No rqlite, a garantia das consultas depende também do nível de leitura selecionado: leituras locais no nível \texttt{none} podem retornar dados desatualizados. O nível \texttt{weak}, padrão da API, também não oferece linearizabilidade; os níveis \texttt{linearizable} e \texttt{strong} empregam coordenação adicional. \cite{RqliteReadConsistency}.
+A escolha de consistência adotada pela arquitetura busca preservar o estado compartilhado. No caminho de confirmação de escritas pelo Raft, usualmente caracterizado como CP, uma partição que separe um nó da maioria impede que esse participante confirme novas alterações \cite{Ongaro2014,RqliteReadConsistency}. Isso não exige que todos os nós visualizem o mesmo estado no mesmo instante. No rqlite, a garantia das consultas depende também do nível de leitura selecionado: leituras locais no nível \texttt{none} podem retornar dados desatualizados. O nível \texttt{weak}, padrão da API, também não oferece linearizabilidade; os níveis \texttt{linearizable} e \texttt{strong} empregam coordenação adicional \cite{RqliteReadConsistency}. Esses níveis são detalhados na Seção~\ref{sec:niveis-leitura}.
 
-\subsection{ALGORITMOS DE CONSENSO: O PROTOCOLO RAFT}
+\subsection{Algoritmos de consenso: o protocolo Raft}
 
 No domínio dos sistemas distribuídos, a manutenção de um estado coerente entre múltiplos nós exige mecanismos de coordenação. O Raft é um algoritmo de gerenciamento de logs replicados,\footnote{Nesse contexto, log é o registro ordenado de operações usado para coordenar o estado das réplicas, e não apenas um arquivo de mensagens de diagnóstico.} concebido para oferecer segurança equivalente à de Paxos e facilitar a compreensão do consenso \cite{Ongaro2014}. Sua contribuição é preservar a ordem e as decisões confirmadas sob falhas não bizantinas, segundo as premissas do protocolo. A aplicação de entradas nos seguidores pode ocorrer com atraso, e o progresso depende de comunicação suficiente entre uma maioria dos votantes.
 
@@ -99,11 +99,45 @@ As linhas com três e quatro votantes evidenciam que acrescentar uma réplica ne
 
 A perda de quórum suspende a confirmação de novas escritas. A existência de SQLite local não autoriza um campus isolado a alterar unilateralmente o estado compartilhado. Consultas locais podem continuar com o nível de consistência \texttt{none}, se permitido pela aplicação, mas podem retornar dados desatualizados; não equivalem à garantia de uma leitura consistente com o cluster \cite{RqliteReadConsistency}.
 
-\subsection{O TEOREMA CAP E A ADAPTAÇÃO PARA A BORDA}
+\subsection{O teorema CAP e a adaptação para a borda}
 
 A distribuição geográfica dos votantes pode ampliar o tempo necessário à confirmação de escritas, pois o líder depende da comunicação com uma maioria. A replicação de operações não elimina esse custo de coordenação. As adaptações de SQLite para a borda apresentam escolhas distintas de consistência e persistência \cite{Ahlstrom2025}; elas não devem ser atribuídas indistintamente ao rqlite. Nessa implementação, escritas enfileiradas constituem um modo opcional, e o recebimento na fila não equivale à confirmação pelo consenso \cite{RqliteQueuedWrites}. O caminho da aplicação examinado neste trabalho não habilita esse modo, conforme a Seção~\ref{sec:requisicoes-indisponiveis}. Não se pressupõem logs voláteis nem redução das garantias de durabilidade como configuração da ATOM.
 
-\subsection{RESILIÊNCIA E REPLICAÇÃO DE ESTADO}
+\subsection{Níveis de leitura e escritas concorrentes no rqlite}
+\label{sec:niveis-leitura}
+
+No rqlite, toda escrita passa pelo log do Raft. Um seguidor que recebe uma escrita a encaminha ao líder, e o líder a acrescenta ao log na posição seguinte \cite{RqliteApi}. O log estabelece, portanto, uma ordem total: todas as réplicas aplicam as mesmas escritas na mesma sequência \cite{Ongaro2014}. Duas escritas nunca ``empatam'', pois cada uma ocupa uma posição própria no log, mesmo quando chegam ao líder no mesmo milissegundo.
+
+Essa ordenação garante que as réplicas convirjam, mas não decide qual intenção de usuário deve prevalecer. Se duas pessoas alteram o mesmo registro a partir da mesma versão, a escrita posicionada depois no log sobrescreve a anterior, e a primeira alteração se perde sem aviso. O rqlite não oferece detecção automática desse conflito nem mantém uma transação aberta entre duas requisições. A documentação recomenda tratar o problema na aplicação, por controle de concorrência otimista:\footnote{Controle de concorrência otimista é a técnica em que a aplicação não bloqueia o registro durante a edição. No momento de gravar, ela verifica se o registro ainda está na versão que foi lida; se outra escrita chegou antes, a gravação é recusada e a aplicação decide como prosseguir.} uma coluna de versão, uma atualização condicionada a \texttt{WHERE version = ?} e a conferência do número de linhas alteradas \cite{RqliteMultiStatement}. O parâmetro \texttt{transaction} complementa esse recurso: as instruções de uma requisição formam uma única entrada do log e são aplicadas integralmente ou não são aplicadas \cite{RqliteApi,RqliteMultiStatement}.
+
+A aleatoriedade aparece em dois pontos distintos, e nenhum deles resolve conflitos entre escritas. O primeiro é o próprio Raft, que sorteia o tempo de espera de cada seguidor antes de iniciar uma eleição. Assim, dificilmente dois candidatos disputam o mesmo termo, o que reduz os empates de votos (Seção~\ref{sec:limites-progresso}) \cite{Ongaro2014}. O segundo é o tratamento das funções não determinísticas do SQL,\footnote{Função não determinística é aquela que pode retornar resultados diferentes a cada execução com os mesmos argumentos, como \texttt{RANDOM()}, que gera um número aleatório, ou \texttt{CURRENT\_TIMESTAMP}, que lê o relógio.} como \texttt{RANDOM()} e \texttt{CURRENT\_TIMESTAMP}. Se cada réplica avaliasse essas funções por conta própria, os nós gravariam valores diferentes para a mesma instrução e as cópias divergiriam. Para evitar isso, o nó que recebe a escrita registra junto a ela o instante e uma semente aleatória antes de enviá-la ao log, e todas as réplicas reexecutam a instrução com esses mesmos valores. Versões anteriores obtinham o mesmo efeito reescrevendo a instrução antes da replicação \cite{RqliteNonDeterministic}. Os dois mecanismos garantem que réplicas diferentes cheguem ao mesmo resultado a partir da mesma sequência de escritas; não escolhem um vencedor entre escritas concorrentes.
+
+As leituras, ao contrário das escritas, admitem níveis de consistência escolhidos a cada requisição. A Tabela~\ref{tab:niveis-leitura} resume os níveis documentados para o rqlite.
+
+\begin{table}[H]
+    \centering
+    \caption{Níveis de consistência de leitura do rqlite.}
+    \label{tab:niveis-leitura}
+    \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.17\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
+        \toprule
+        \textbf{Nível} & \textbf{Como a leitura é atendida} & \textbf{Garantia e custo} \\
+        \midrule
+        \texttt{none} & O nó lê seu SQLite local, sem consultar o líder nem o restante do cluster. & Responde mesmo isolado, mas pode devolver dados desatualizados. O parâmetro \texttt{freshness} limita há quanto tempo o nó falou com o líder. \\
+        \texttt{weak} (padrão) & O nó confere localmente se é o líder; se não for, encaminha a leitura ao líder. & Rápido, porém não linearizável: um líder recém-destituído pode responder por um breve intervalo com dados antigos. \\
+        \texttt{linearizable} & O líder confirma, por \textit{heartbeats}, que a maioria ainda o reconhece e aguarda a aplicação do índice confirmado antes de ler. & Linearizável sem gravar no log; exige maioria comunicante. \\
+        \texttt{strong} & A leitura é enviada pelo próprio log do Raft. & Linearizável, porém mais custosa; a documentação a considera inadequada para produção, por não oferecer vantagem sobre \texttt{linearizable}. \\
+        \texttt{auto} & Escolhe \texttt{none} em réplicas de leitura e \texttt{weak} nos demais nós. & Conveniência de configuração, sem garantia própria. \\
+        \bottomrule
+    \end{tabularx}
+    \par\vspace{4pt}
+    \small Fonte: Elaborado pelo autor com base em \textcite{RqliteReadConsistency}.
+\end{table}
+
+A tabela mostra que a escolha do nível define o comportamento durante uma partição. Com \texttt{none}, um campus isolado continua respondendo consultas a partir de sua cópia, possivelmente desatualizada. Com \texttt{linearizable} ou \texttt{strong}, a mesma consulta falha enquanto não houver maioria, pois a garantia depende do quórum. Nenhum nível permite que o campus isolado confirme escritas. A escolha adotada pela aplicação e suas consequências são discutidas na Seção~\ref{sec:cliente-concorrencia}.
+
+A edição colaborativa de texto em tempo real exige um mecanismo adicional, pois várias pessoas alteram o mesmo documento ao mesmo tempo e recusar cada alteração concorrente tornaria a edição impraticável. Os tipos de dados replicados livres de conflito, ou CRDT,\footnote{Sigla de \textit{Conflict-free Replicated Data Type}. Cada participante altera sua cópia localmente e troca as alterações com os demais; as regras do tipo de dado garantem que todas as cópias cheguem ao mesmo conteúdo depois de receberem o mesmo conjunto de alterações, em qualquer ordem.} foram formalizados por \textcite{Shapiro2011} para esse tipo de problema: as atualizações concorrentes convergem para o mesmo estado sem coordenação no momento da edição. A biblioteca Yjs implementa CRDTs para edição colaborativa \cite{Yjs}. Na ATOM, o CRDT combina as edições simultâneas de um texto, enquanto o consenso do rqlite ordena e persiste o resultado.
+
+\subsection{Resiliência e replicação de estado}
 
 A resiliência é examinada neste trabalho pela preservação do estado e pelas condições de recuperação após as falhas consideradas. Um ponto único de falha ocorre quando a perda de um componente crítico sem alternativa operacional interrompe o serviço que dele depende. Isso pode ocorrer em um servidor central, em um enlace ou em uma dependência compartilhada por vários nós. Distribuir processos e dados não elimina automaticamente esses riscos: a proposta precisa considerar os domínios de falha e os requisitos de coordenação, além da existência de réplicas \cite{Ongaro2014,RqliteGuidelines}.
 
@@ -137,7 +171,7 @@ A segurança do estado replicado e a capacidade de continuar processando operaç
 
 Na ausência de uma maioria comunicante, novas escritas não podem ser confirmadas. Essa condição é tratada neste trabalho como um impasse de coordenação, e não como um \textit{deadlock} clássico de processos que aguardam recursos uns dos outros. Para o planejamento experimental, importa observar quanto tempo a indisponibilidade persiste, se há eleições repetidas e como as solicitações da aplicação são encerradas ou retomadas. Preservar a consistência não equivale, por si só, a assegurar uma resposta útil a cada usuário durante a interrupção.
 
-\subsection{Sistemas de Arquivos Hierárquicos e Estruturação de Dados em Árvore}
+\subsection{Sistemas de arquivos hierárquicos e estruturação de dados em árvore}
 
 Os fundamentos de consenso e replicação discutidos nas subseções anteriores explicam como preservar um estado compartilhado entre nós. A fundamentação do artefato de estudo exige também compreender como as informações desse estado podem ser organizadas e relacionadas pela aplicação. Para essa segunda dimensão, os sistemas de arquivos hierárquicos oferecem um referencial teórico de composição e navegação em árvore, independentemente do mecanismo empregado para persistir e replicar os dados.
 
@@ -155,7 +189,7 @@ Neste trabalho, esse referencial fundamenta a organização lógica do conteúdo
 Esta seção analisa dependências de infraestrutura relevantes para a proposta multicampi. A expressão ``nuvem incerta'' remete à discussão mais ampla de incertezas em serviços de nuvem \cite{Mezni2018}; aqui, o recorte concentra-se na conectividade, na disponibilidade dos hospedeiros e na portabilidade. As subseções seguintes discutem a aproximação dos serviços aos usuários e os limites dessa estratégia.
 
 
-\subsection{A Nuvem Incerta e a Necessidade da Borda (\textit{Edge})}
+\subsection{A nuvem incerta e a necessidade da borda (\textit{edge})}
 
 Embora a computação em nuvem ofereça recursos de escalabilidade, o acesso a serviços remotos depende da conectividade e da disponibilidade da infraestrutura contratada. A literatura sobre incertezas em nuvem contempla diferentes fontes de variação e risco \cite{Mezni2018}. No recorte institucional estudado, a interrupção do enlace externo pode impedir o uso das ferramentas hospedadas remotamente, motivando a investigação de alternativas de implantação local.
 
@@ -163,7 +197,7 @@ Dessa forma, a arquitetura proposta aproxima processamento e armazenamento dos u
 
 Tal abordagem foi adotada com o propósito de mitigar os efeitos de falhas localizadas. O frontend e a API podem executar localmente, e o rqlite conserva uma réplica do estado aplicado. Contudo, a confirmação de novas escritas exige maioria comunicante; leituras locais potencialmente desatualizadas dependem da política de consistência. A continuidade da experiência do usuário exige ainda serviços acessíveis, recuperação das conexões e, diante da perda do hospedeiro local, uma estratégia de acesso alternativo.
 
-\subsection{Portabilidade de Nós e Independência de Provedor}
+\subsection{Portabilidade de nós e independência de provedor}
 
 A descentralização do processamento para a borda exige uma infraestrutura que facilite a reprodução do ambiente em diferentes provedores de hospedagem. A dependência de um único fornecedor, conhecida como \textit{vendor lock-in}, surge quando a arquitetura de software se apoia em serviços e APIs proprietárias que tornam a migração para outros ambientes técnica ou financeiramente inviável \cite{Rozanska2019}. Em uma estrutura institucional multicampi, tal dependência configura um risco estratégico, pois submete a continuidade dos serviços acadêmicos às políticas e à disponibilidade de terceiros.
 
@@ -196,27 +230,17 @@ Para a ATOM, essa distinção ajuda a esboçar um contrato de leitura. A identid
 
 A autorização e o escopo do tenant também são distintos da consistência da leitura. O backend define quais dados podem ser consultados no contexto autorizado; a política de leitura do rqlite define quão atualizado pode estar o resultado. Uma leitura pode respeitar o escopo do tenant e ainda depender do nível de consistência escolhido.
 
-\section{PADRÕES DE QUALIDADE E MELHORIA CONTÍNUA}
+\section{Confiabilidade como atributo de qualidade}
 
-A construção de arquiteturas distribuídas complexas, como a proposta neste trabalho, exige um rigoroso controle de qualidade para evitar a degradação sistêmica ao longo do tempo. Segundo Martinelli \cite{Martinelli2009}, qualidade não deve ser vista como um estágio final de inspeção, mas como uma característica intrínseca a todos os processos de concepção e execução. A padronização e a melhoria contínua são práticas que favorecem a previsibilidade operacional e o atendimento aos requisitos estabelecidos, minimizando retrabalhos e falhas em ambientes onde a consistência do dado é crítica.
+Para relacionar as decisões de projeto a critérios de avaliação, utiliza-se o modelo de qualidade da ISO/IEC 25010:2023 \cite{ISO25010}, restrito à característica de confiabilidade, por ser a que se relaciona diretamente com a tolerância a faltas investigada. A norma oferece um vocabulário de referência; sua utilização não comprova conformidade nem substitui a definição de métricas. A atenção a atributos de qualidade durante o projeto arquitetural também é discutida por \textcite{SilveiraNeto2025}.
 
-Neste contexto, para orientar esta análise sob a qualidade, no âmbito do desenvolvimento de software, utiliza-se o modelo de qualidade da ISO/IEC 25010:2023 \cite{ISO25010}. 
-
-Confiabilidade e manutenibilidade oferecem critérios pertinentes às arquiteturas distribuídas; sua utilização como referencial não comprova conformidade nem substitui a definição de métricas. A atenção a atributos de qualidade durante o projeto arquitetural também é discutida por \textcite{SilveiraNeto2025}.
-
-Sob o domínio da Confiabilidade, destacam-se quatro subcaracterísticas relevantes à análise da proposta:
+Sob o domínio da confiabilidade, destacam-se quatro subcaracterísticas relevantes à análise da proposta:
 
 \begin{itemize}
-    \item \textbf{Ausência de falhas (\textit{Faultlessness}):} Refere-se ao funcionamento sem falhas nas condições normais especificadas. A coordenação de escritas pelo Raft contribui para a segurança do estado replicado, mas não assegura ausência de defeitos na aplicação.
-    \item \textbf{Disponibilidade (\textit{Availability}):} Refere-se à condição de o produto estar operacional e acessível quando necessário. Na ATOM, depende tanto do cluster quanto da API, da interface e dos caminhos de acesso.
-    \item \textbf{Tolerância a falhas (\textit{Fault Tolerance}):} Refere-se à operação nas condições de falha especificadas. No cluster, o progresso das escritas depende da manutenção de quórum e das condições de comunicação e operação.
-    \item \textbf{Recuperabilidade (\textit{Recoverability}):} Refere-se à recuperação dos dados e do estado operacional após uma interrupção. No banco replicado, o retorno pode envolver reconciliação de logs ou instalação de snapshots; a retomada da aplicação requer verificações adicionais.
+    \item \textbf{Ausência de falhas (\textit{Faultlessness}):} refere-se ao funcionamento sem falhas nas condições normais especificadas. A coordenação de escritas pelo Raft contribui para a segurança do estado replicado, mas não assegura ausência de defeitos na aplicação;
+    \item \textbf{Disponibilidade (\textit{Availability}):} refere-se à condição de o produto estar operacional e acessível quando necessário. Na ATOM, depende tanto do cluster quanto da API, da interface e dos caminhos de acesso;
+    \item \textbf{Tolerância a falhas (\textit{Fault Tolerance}):} refere-se à operação nas condições de falha especificadas. No cluster, o progresso das escritas depende da manutenção de quórum e das condições de comunicação e operação;
+    \item \textbf{Recuperabilidade (\textit{Recoverability}):} refere-se à recuperação dos dados e do estado operacional após uma interrupção. No banco replicado, o retorno pode envolver reconciliação de logs ou instalação de snapshots; a retomada da aplicação requer verificações adicionais.
 \end{itemize}
 
-Portanto, a norma oferece um vocabulário comum para relacionar decisões de projeto a critérios de avaliação, sem inferir que o Raft satisfaça sozinho todos esses atributos.
-
-\subsection{GESTÃO ÁGIL E A QUALIDADE DE SOFTWARE APLICADA}
-
-O desenvolvimento de ferramentas voltadas para a gestão de projetos e equipes exige que a arquitetura caminhe em sincronia com os ciclos de entrega ágeis. A agilidade em sistemas complexos é mantida por meio de ciclos rápidos de inspeção e adaptação, permitindo que a qualidade seja testada de forma incremental \cite{Sutherland2014}. Fluxos de trabalho como Scrum e Kanban materializam esses ciclos ao organizar o trabalho da equipe em quadros de tarefas, nos quais o estado de cada atividade é continuamente inspecionado e ajustado. Para sustentar a colaboração e a atualização desse estado compartilhado, é necessária uma infraestrutura estável.
-
-Essa relação não é, neste trabalho, apenas teórica. Visando entregar também neste trabalho, valor quanto a software de gestão de tarefas e processos atrelados à rotina da Fábrica de Software do IFC, o Cub's, se propõe a oferecer, quadros de organização de tarefas em equipe, com dados que se articulam em diferentes ferramentas da administração de processos, como Kanban e Gráficos de Gantt, apoiados sobre a arquitetura distribuída descrita neste capítulo.
+Portanto, a norma oferece um vocabulário comum para relacionar decisões de projeto a critérios de avaliação, sem inferir que o Raft satisfaça sozinho todos esses atributos. Os capítulos seguintes empregam esse vocabulário ao descrever os cenários experimentais e ao interpretar os resultados.

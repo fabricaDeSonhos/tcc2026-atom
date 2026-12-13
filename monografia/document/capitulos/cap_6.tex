@@ -2,9 +2,9 @@
 \pagestyle{myheadings}
 \markright{}
 
-Este projeto, combina uma entrega de um modelo de persistência descentralizado junto a uma amostra de uma plataforma ágil de gerenciamento de tarefas. A natureza distribuida, justifica-se especificamente para ambientes institucionais com redes intermitentes e suscetíveis a falhas globais.
+Este capítulo apresenta um modelo de persistência descentralizado e a aplicação colaborativa que o exercita. A distribuição justifica-se em ambientes institucionais com redes intermitentes, nos quais a falha de um servidor central não deveria interromper o trabalho de todos os campi.
 
-A apresentação inicia pela justificativa do artefato e por seu modelo de páginas, contextos e acessos. Em seguida, descreve a arquitetura de persistência, o ambiente de execução e os ensaios de falha. Os diagramas de classes representam um recorte do modelo implementado; os diagramas de processo relacionam as ações do usuário à coordenação distribuída do banco de dados.
+A apresentação inicia pela justificativa do artefato e por seu modelo de páginas, contextos e acessos. Em seguida, descreve a arquitetura de persistência, o cliente rqlite e o tratamento de edições simultâneas, o ambiente de execução e os resultados dos cenários experimentais. Os diagramas de classes representam um recorte do modelo implementado; os diagramas de processo, ao final, relacionam as ações do usuário à coordenação distribuída do banco de dados.
 
 \section{JUSTIFICATIVA DO ARTEFATO DE DESENVOLVIMENTO}
 \label{sec:justificativa-artefato}
@@ -114,7 +114,7 @@ A estrutura PageTree permite organizar informações em uma hierarquia recursiva
 
 Além da organização hierárquica, as propriedades associadas às páginas permitem estruturar os dados e utilizá-los em diferentes formas de visualização. Essa combinação possibilita que informações organizadas como páginas também sejam apresentadas em estruturas tabulares, quadros de acompanhamento e outras representações, conforme as características dos dados e a finalidade da consulta.
 
-No modelo de persistência, as propriedades são definidas por meio da tabela \texttt{page\_columns}, que registra cada propriedade, seu tipo e a página à qual essa definição pertence. A tabela \texttt{page\_columns\_values}, por sua vez, associa os valores às páginas e às respectivas propriedades. Assim, as tarefas subordinadas podem ser apresentadas como registros de uma base, com atributos comuns definidos no contexto da página que as organiza. A definição de uma propriedade e seu preenchimento em cada tarefa constituem operações distintas.
+No modelo de persistência, as propriedades são definidas na tabela \texttt{page\_columns}, que registra cada propriedade, seu tipo e a página à qual essa definição pertence. A tabela \texttt{page\_columns\_values}, por sua vez, associa os valores às páginas e às respectivas propriedades. Assim, as tarefas subordinadas podem ser apresentadas como registros de uma base, com atributos comuns definidos no contexto da página que as organiza. A definição de uma propriedade e seu preenchimento em cada tarefa constituem operações distintas.
 
 A partir dessa organização, as informações podem ser consultadas por diferentes formas de visualização. Uma tabela favorece a comparação de atributos; um quadro permite acompanhar a situação das tarefas; e um calendário destaca seus prazos. A Tabela~\ref{tab:visualizacoes-pagetree} sintetiza as formas de apresentação disponíveis nesse recorte do artefato.
 
@@ -197,6 +197,48 @@ A Figura~\ref{fig:c4-atom} organiza os contêineres de acesso e persistência po
 Os campi A e N repetem frontend, backend e rqlite; o ensaio empregou três votantes. Os papéis de líder e seguidor são transitórios. O acesso alternativo não representa redirecionamento automático validado. A ligação Raft indica coordenação entre réplicas, sem serviço central adicional; entradas confirmadas podem ser aplicadas com atraso nos seguidores.
 \end{landscape}
 
+\section{CLIENTE RQLITE AUTORAL E TRATAMENTO DE EDIÇÕES CONCORRENTES}
+\label{sec:cliente-concorrencia}
+
+A ordenação das escritas pelo Raft garante que todas as réplicas cheguem ao mesmo estado, mas não decide o que acontece quando duas pessoas alteram o mesmo conteúdo ao mesmo tempo (Seção~\ref{sec:niveis-leitura}). Em uma aplicação colaborativa em tempo real, essa situação é frequente. Esta seção descreve como o Cub's acessa o rqlite e como trata essas edições simultâneas. Os mecanismos descritos correspondem ao código do backend e da biblioteca na versão 1.1.0; seu comportamento sob falhas entre campi não foi medido.
+
+\subsection{Adoção de um cliente próprio}
+
+O rqlite expõe uma API HTTP: qualquer programa pode enviar instruções SQL em formato JSON\footnote{JSON é um formato de texto para representar dados estruturados, como listas e pares de nome e valor. É o formato usado pela API do rqlite tanto nas requisições quanto nas respostas.} e receber os resultados \cite{RqliteApi}. Em vez de montar essas requisições em cada parte do código, o Cub's concentra o acesso ao banco em um pacote autoral, o \texttt{@cubs/rqlite-client}, publicado no registro npm\footnote{Disponível em \url{https://www.npmjs.com/package/@cubs/rqlite-client}.} \cite{CubsRqliteClient}. A biblioteca foi escrita para reunir em um único ponto as decisões que afetam a consistência dos dados:
+
+\begin{itemize}
+    \item \textbf{Esquemas e migrações declarativos:} as tabelas são descritas em TypeScript,\footnote{TypeScript é uma extensão da linguagem JavaScript que acrescenta tipos às variáveis e funções. Os tipos permitem que erros, como consultar uma coluna inexistente, sejam detectados antes da execução.} e as alterações de estrutura são aplicadas como migrações versionadas, na mesma ordem em todos os ambientes;
+    \item \textbf{Nível de leitura explícito:} toda consulta informa ao rqlite o nível de consistência desejado, com padrão \texttt{strong};
+    \item \textbf{Escritas de resultado incerto:} quando a resposta de uma escrita se perde, a biblioteca não informa sucesso nem falha, mas o código \texttt{COMMIT\_UNKNOWN}, acompanhado da orientação de não repetir a operação às cegas;
+    \item \textbf{Lotes transacionais:} várias instruções podem ser enviadas como um único lote atômico, recurso usado pela camada de concorrência descrita adiante.
+\end{itemize}
+
+O consenso e a replicação continuam sendo responsabilidades dos nós rqlite. A biblioteca não reimplementa o Raft; ela padroniza a forma como a aplicação pede leituras e escritas e interpreta as respostas. Por estar publicada separadamente, pode ser reutilizada por outros sistemas institucionais que adotem o rqlite.
+
+\subsection{Nível de leitura adotado e comportamento durante uma partição}
+
+Na versão 1.1.0, a biblioteca envia o nível \texttt{strong} sempre que a chamada não informa outro, e o backend do Cub's não altera esse padrão. Esse padrão difere do nível \texttt{weak}, adotado pela própria API do rqlite quando o nível não é informado \cite{CubsRqliteClient,RqliteReadConsistency}. Com \texttt{strong}, a consulta é enviada pelo próprio log do Raft, e o nó que a recebe garante que todas as entradas confirmadas já foram aplicadas ao SQLite antes de executá-la. A documentação do rqlite observa que esse comportamento elimina a incerteza entre alterações confirmadas e alterações efetivamente aplicadas \cite{RqliteReadConsistency}. É esse o uso registrado na documentação da biblioteca: quando a resposta de uma migração se perde, o resultado é reconciliado com uma leitura \texttt{strong}, sem repetir a operação às cegas \cite{CubsRqliteClient}. Ao adotar \texttt{strong} como padrão, a implementação atual estende às demais consultas a garantia utilizada na reconciliação de migrações. Essa decisão não oferece uma garantia de linearizabilidade superior à do nível \texttt{linearizable}: obtém a mesma propriedade por meio da inclusão da consulta no log do Raft, com custo operacional maior, discutido adiante.
+
+A consequência para a aplicação é que todas as leituras do Cub's são linearizáveis e dependem da maioria do cluster. Durante uma partição, em um campus isolado da maioria, as escritas já não podem ser confirmadas e, com o nível \texttt{strong}, também as leituras falham. A aplicação prefere, portanto, informar a indisponibilidade a exibir um dado possivelmente antigo como se fosse atual. A alternativa seria usar o nível \texttt{none} em um modo de somente leitura, mantendo a consulta à cópia local com aviso de possível desatualização. Essa alternativa não foi implementada e permanece como trabalho futuro.
+
+A garantia, contudo, tem um custo operacional. Cada leitura \texttt{strong} envolve o líder, a comunicação com pelo menos uma maioria dos nós e operações de disco, além de consumir espaço em disco por passar pelo log. A documentação do rqlite classifica esse nível como inadequado para sistemas em produção, por ser custoso e não oferecer benefício em relação ao nível \texttt{linearizable}, e reserva seu uso a cenários específicos de teste \cite{RqliteReadConsistency}. O nível \texttt{linearizable} oferece a mesma garantia de leitura linearizável por outro caminho: o líder registra o índice de confirmação, confirma por \textit{heartbeats} que uma maioria ainda o reconhece e aguarda a aplicação das entradas até esse índice antes de ler, sem inserir a consulta no log. Por isso, a documentação o indica como a alternativa para aplicações que precisam dessa garantia \cite{RqliteReadConsistency}. A ressalva registrada pela documentação é que leituras \texttt{linearizable} não são robustas em clusters com réplicas somente de leitura, que não fazem parte da topologia avaliada neste trabalho.
+
+Para uma eventual utilização em produção, portanto, \texttt{linearizable} é a escolha tecnicamente mais adequada para as leituras da aplicação. Ela preserva a garantia e o comportamento sob partição descritos acima, mas evita gravar cada consulta no log e as operações de disco correspondentes. A troca do padrão da biblioteca não foi realizada nem avaliada neste trabalho, e seus efeitos sobre a latência das leituras devem ser medidos antes da adoção. Essa recomendação não se confunde com a consulta de verificação de consenso empregada nos ensaios do cenário C4 (Seção~\ref{sec:variaveis-observadas}). Essa consulta é feita pelo painel de falhas, e não pela aplicação, e já utiliza o nível \texttt{linearizable}, com limite de 2 segundos, apenas para constatar se o cluster dispõe de liderança reconhecida pela maioria.
+
+\subsection{Camada de resolução de edições simultâneas}
+
+Para editar um texto ou uma célula, o usuário não bloqueia o registro. O Cub's combina quatro mecanismos, que atuam em momentos diferentes.
+
+\textbf{Aviso de presença.} Quando um usuário começa a editar uma célula ou um bloco de texto, a API avisa os demais usuários que estão com a mesma página aberta, indicando o nome, a cor e o local em edição. O aviso expira em 45 segundos, no caso das células, e em 30 segundos, no caso dos blocos de texto, e é renovado enquanto a edição continua. No perfil de cluster, as APIs dos diferentes campi trocam esses avisos por meio do Redis.\footnote{Redis é um banco de dados mantido em memória, muito rápido, usado aqui como canal de mensagens entre as APIs. Quando uma API publica um aviso, as APIs dos outros campi o recebem e o repassam aos usuários conectados a elas.} O aviso é apenas informativo: reduz a chance de duas pessoas editarem o mesmo ponto, mas não impede que a outra pessoa salve. Uma trava registrada em um serviço intermediário dependeria da disponibilidade desse serviço e precisaria ser liberada mesmo quando o editor perde a conexão; por isso, a garantia de consistência fica no banco replicado.
+
+\textbf{Gravação condicionada à revisão.} Cada documento de texto guarda um número de revisão. Ao salvar, a API envia um lote transacional que contém a atualização condicionada à revisão lida, na forma \texttt{UPDATE \ldots{} WHERE revision = ?}, seguida de uma instrução de guarda. A guarda é uma inserção construída para falhar quando a instrução anterior não alterou nenhuma linha, o que faz o rqlite reverter o lote inteiro. A API reconhece essa falha como conflito de escrita. Como o lote ocupa uma única entrada do log, a verificação e a gravação acontecem juntas em todas as réplicas, seguindo o padrão recomendado pela documentação \cite{RqliteMultiStatement}. Se duas pessoas salvam a partir da mesma revisão, apenas a escrita posicionada primeiro no log é aplicada; a segunda encontra a revisão já alterada e é recusada.
+
+\textbf{Releitura e mesclagem.} Uma gravação recusada não é simplesmente descartada. No texto, a API relê o estado atual, reaplica sobre ele a operação do usuário por meio da biblioteca Yjs, que implementa CRDT (Seção~\ref{sec:niveis-leitura}), e tenta gravar novamente, até cinco vezes. As alterações dos dois usuários são, assim, combinadas. Já as alterações de estrutura, como mudanças em uma tabela inserida no documento, levam a revisão esperada. Se outra pessoa alterou a estrutura antes, a operação é recusada com a indicação de conflito, e o editor precisa recarregar o conteúdo antes de continuar. Desse modo, uma edição baseada em uma estrutura que já mudou é cancelada, em vez de sobrescrever o trabalho de outra pessoa.
+
+\textbf{Identificador de operação.} Cada operação enviada pelo editor carrega um identificador único, que é gravado no mesmo lote da alteração. Se a resposta se perder e o editor reenviar a operação, a API encontra o identificador já registrado e devolve a revisão confirmada, sem aplicar a alteração duas vezes. Esse mecanismo responde ao risco de duplicação descrito na Seção~\ref{sec:requisicoes-indisponiveis} para as escritas de resultado incerto.
+
+Esses mecanismos têm um limite que precisa ser registrado. Os valores das células de propriedades são atualizados sem conferência de revisão: se duas pessoas alteram a mesma célula ao mesmo tempo, prevalece a escrita posicionada por último no log, e a anterior é sobrescrita. Nesse caso, apenas o aviso de presença reduz a chance do conflito. Estender a gravação condicionada às células é uma evolução direta do mecanismo já empregado nos documentos.
+
 \section{AMBIENTE DE EXECUÇÃO E IMPLANTAÇÃO EXPERIMENTAL}
 \label{sec:ambiente-experimental}
 
@@ -213,40 +255,72 @@ Não se fixa aqui uma quantidade mínima de memória ou processador, pois esse l
 \subsection{Integração da aplicação com o rqlite em rede local}
 \label{sec:integracao-rqlite}
 
-A comunicação entre a camada de aplicação e o banco é apoiada pelo pacote autoral \texttt{@cubs/rqlite-client}, publicado no registro npm em \url{https://www.npmjs.com/package/@cubs/rqlite-client}. O pacote oferece cliente tipado para rqlite, definição declarativa de esquemas e migrações \cite{CubsRqliteClient}. Seu papel é organizar o acesso aos dados pela aplicação; o consenso e a replicação continuam sendo responsabilidades dos nós rqlite. Essa separação permite evoluir o código da aplicação sem reimplementar o protocolo Raft no cliente.
+A comunicação entre a API e o banco é feita pelo pacote autoral \texttt{@cubs/rqlite-client}, cuja adoção e cujas escolhas de consistência são discutidas na Seção~\ref{sec:cliente-concorrencia}. O consenso e a replicação continuam sendo responsabilidades dos nós rqlite; o cliente apenas organiza as requisições que a aplicação envia a eles.
 
-Na versão 1.1.0 inspecionada, o transporte do cliente utiliza o nível \texttt{strong} por padrão nas chamadas de consulta e ao endpoint unificado, permitindo especificar outro nível na operação em lote. Esse padrão do cliente difere do nível \texttt{weak} adotado pela API rqlite quando a chamada não informa o nível de consistência \cite{CubsRqliteClient,RqliteReadConsistency}. Essa característica de implementação não equivale a uma validação de todos os fluxos da aplicação nem implica leitura local disponível em um campus isolado.
+Durante o desenvolvimento, foram realizados testes em uma rede local, chamada de LAN, sigla de \textit{Local Area Network} (cenário C1 da Tabela~\ref{tab:cenarios-experimentais}). Nesses testes, outros dispositivos conectados à mesma rede, como um celular, acessavam a interface disponibilizada pelo computador de desenvolvimento. A interface encaminhava as solicitações e as conexões de atualização em tempo real\footnote{Conexão de atualização em tempo real é um canal que permanece aberto entre o navegador e a API, pelo qual o servidor envia avisos assim que algo muda, sem esperar que o usuário recarregue a página. No Cub's, esse canal usa a biblioteca Socket.IO.} ao backend, sem que esses dispositivos precisassem acessar diretamente o rqlite.
 
-Durante o desenvolvimento, foram realizados testes em uma rede local, chamada de LAN, sigla de \textit{Local Area Network}. Nesses testes, outros dispositivos conectados à mesma rede, como um celular, acessavam a interface disponibilizada pelo computador de desenvolvimento. A interface encaminhava as solicitações e as conexões de atualização em tempo real ao backend, sem que esses dispositivos precisassem acessar diretamente o rqlite.
+Para verificar a replicação Raft, foram necessários ensaios específicos com os nós do banco. Neles, a análise considera quais nós participam do cluster, qual exerce a liderança, até onde os dados foram replicados e como o serviço se recupera após uma interrupção controlada. Os resultados desses ensaios são apresentados na Seção~\ref{sec:cenarios-resiliencia}.
 
-Para verificar a replicação Raft, foram necessários ensaios específicos com os nós do banco. Neles, a análise considera quais nós participam do cluster, qual exerce a liderança, até onde os dados foram replicados e como o serviço se recupera após uma interrupção controlada. Os testes com três nós são detalhados na seção de cenários de teste e simulação de resiliência.
-
-\subsection{Simulação dos nós geolocalizados nos campi}
+\subsection{Hospedeiros que representam os campi}
 \label{sec:simulacao-campi}
 
-Para organizar a evolução do laboratório para um ambiente entre hospedeiros, foram definidos três participantes com as identidades \texttt{ifc-videira}, \texttt{ifc-blumenau} e \texttt{ifc-riodosul}. Esses nomes representam unidades experimentais associadas aos campi, e não comprovam, por si só, instalação nos centros de dados físicos da instituição. Cada participante representa um ponto de execução completo: interface, API e membro local do banco distribuído. O papel de líder é eleito pelo Raft e não fica permanentemente atribuído a Blumenau ou a qualquer outra unidade.
+Para levar o experimento do ambiente único para hospedeiros separados, foram definidos três participantes com as identidades \texttt{ifc-blumenau}, \texttt{ifc-videira} e \texttt{ifc-riodosul}. Conforme a Seção~\ref{sec:cenarios-experimentais}, esses nomes são rótulos lógicos: indicam qual campus cada hospedeiro representa na topologia proposta, e não onde ele foi executado. No cenário C4, \texttt{ifc-blumenau} executou no computador pessoal do autor, com sistema Linux, em Blumenau; \texttt{ifc-videira}, em uma máquina virtual da AWS na região de Ohio, nos Estados Unidos; e \texttt{ifc-riodosul}, em uma máquina virtual da Azure na região leste dos Estados Unidos, com processador de arquitetura Arm.\footnote{Arm é uma família de processadores diferente da x86 usada na maioria dos computadores pessoais. Programas compilados para uma arquitetura não executam diretamente na outra; por isso, as imagens Docker desse nó foram construídas na própria máquina virtual.} A diversidade de provedores foi intencional: cada nó depende de energia, rede e fornecedor diferentes, o que aproxima a condição de domínios de falha independentes prevista para os campi.
+
+Cada participante representa um ponto de execução completo: interface, API e membro do banco distribuído. O papel de líder é eleito pelo Raft e não fica permanentemente atribuído a Blumenau ou a qualquer outra unidade; nos ensaios, a liderança passou pelos três nós.
 
 Na construção do ambiente de teste, foram definidos os nomes de domínio \nolinkurl{ifc-videira.cubsonline.com.br}, \nolinkurl{ifc-blumenau.cubsonline.com.br} e \nolinkurl{ifc-riodosul.cubsonline.com.br} para identificar os participantes do cenário experimental. Esses nomes são registrados apenas para documentar a configuração adotada no período dos testes, sem constituir uma oferta de acesso ao leitor. A continuidade de seu registro e dos serviços associados não é pressuposta após o experimento, e sua eventual indisponibilidade não altera a descrição do ambiente utilizado.
 
 Na camada de acesso desse ambiente, o Cloudflare Tunnel estabelece uma conexão de saída do hospedeiro para a rede da Cloudflare e publica a aplicação por HTTPS \cite{CloudflareTunnel}. Essa abordagem permite experimentar o acesso externo sem exigir a exposição direta das portas internas de cada serviço.
 
-É necessário distinguir publicação da aplicação e comunicação do cluster. O túnel público atende ao tráfego web dos usuários; ele não substitui, por si só, uma rede privada bidirecional entre os membros Raft. O procedimento de interligação prevê Cloudflare Mesh para a comunicação privada entre os hospedeiros, com endereços alcançáveis entre os participantes \cite{CloudflareMesh}. No rqlite, a API HTTP e o transporte de consenso utilizam serviços distintos, normalmente nas portas 4001 e 4002. Os endereços anunciados por cada nó precisam ser acessíveis pelos demais, com regras de acesso restritas ao ambiente experimental.
+É necessário distinguir publicação da aplicação e comunicação do cluster. O túnel público atende ao tráfego web dos usuários; ele não substitui, por si só, uma rede privada bidirecional entre os membros Raft. Para a comunicação privada entre os hospedeiros, foi utilizado o Cloudflare Mesh, que atribui a cada participante um endereço privado alcançável pelos demais, como se estivessem na mesma rede local \cite{CloudflareMesh}. No rqlite, a API HTTP e o transporte de consenso utilizam serviços distintos, normalmente nas portas\footnote{Porta é o número que identifica um serviço dentro de um mesmo computador na rede. Um hospedeiro pode atender a vários serviços no mesmo endereço, cada um em sua porta.} 4001 e 4002. Os endereços anunciados por cada nó precisam ser acessíveis pelos demais, com regras de acesso restritas ao ambiente experimental. Em verificações pontuais com \textit{ping}, o tempo de ida e volta das mensagens foi da ordem de 150 a 300 milissegundos entre Blumenau e as máquinas virtuais e de cerca de 36 milissegundos entre as duas máquinas virtuais. Esses valores não constituem medição sistemática, mas indicam que cada confirmação de escrita envolveu comunicação de longa distância.
 
 O roteiro foi consolidado na \textit{skill} operacional \texttt{cubs-linux-cluster-deploy}, entendida aqui como um conjunto versionado de instruções, scripts e verificações para repetir a implantação. Ele registra a identidade do hospedeiro, os serviços Compose, os volumes persistentes, a conectividade privada, a associação ao cluster e a verificação de prontidão. Também distingue o ingresso inicial de um participante sem voto de sua inclusão posterior como votante. Publicar um endereço HTTPS não equivale a concluir essa associação.
 
-Os registros consultados documentam a publicação e a verificação do serviço de Blumenau, além de testes isolados de coordenação da aplicação. A topologia dos três participantes e o procedimento de interligação estão documentados; esses artefatos não bastam para declarar concluída uma validação de alta disponibilidade entre os três hospedeiros. Essa validação exige confirmar os três membros votantes, testar escrita e leitura entre eles e interromper um hospedeiro mantendo o serviço nos dois restantes. A distinção evita atribuir ao experimento em LAN resultados de uma implantação geográfica ainda não demonstrada pelos registros.
+Seguindo esse roteiro, os nós de Videira e Rio do Sul ingressaram inicialmente sem direito a voto, receberam o estado do banco e só então foram convertidos em votantes. A partir desse ponto, o cluster passou a contar com três votantes em hospedeiros separados, o que permitiu executar os ensaios do cenário C4 descritos na Seção~\ref{sec:cenarios-resiliencia}. Os registros documentam o comportamento do rqlite nesses ensaios; a continuidade da API e das notificações em tempo real entre campi não foi medida e permanece como etapa futura.
 
-\section{CENÁRIOS DE TESTE E SIMULAÇÃO DE RESILIÊNCIA}
+\section{RESULTADOS DOS CENÁRIOS EXPERIMENTAIS}
+\label{sec:cenarios-resiliencia}
 
-Os ensaios de desenvolvimento utilizaram um cluster rqlite local com três nós votantes ($N=3$). Nesse arranjo, $Q=\lfloor 3/2\rfloor+1=2$ e $F=\lfloor(3-1)/2\rfloor=1$. Portanto, a operação de escrita depende de dois participantes comunicantes; um nó isolado não pode confirmar alterações. Essa condição é a mesma que deverá ser preservada no cenário com as identidades dos três campi.
+Os cenários C2 e C4 utilizaram um cluster rqlite com três nós votantes ($N=3$). Nesse arranjo, $Q=\lfloor 3/2\rfloor+1=2$ e $F=\lfloor(3-1)/2\rfloor=1$. Portanto, a operação de escrita depende de dois participantes comunicantes; um nó isolado não pode confirmar alterações. Os cenários C1 e C3 confirmaram o acesso à aplicação a partir de outro dispositivo na rede local e pela internet, respectivamente, e não envolveram interrupções do cluster.
 
-No cenário de isolamento de um seguidor, interrompeu-se a recepção dos \textit{heartbeats} do líder. Após o tempo limite de eleição, observou-se a tentativa de eleição do nó isolado em novos termos, sem obtenção de maioria. O resultado ilustra a preservação da consistência: a ausência de comunicação não autoriza o participante a constituir uma liderança válida sozinho. Os dois nós que permanecem comunicantes podem conservar o quórum.
+\subsection{Consenso em um mesmo ambiente}
+\label{sec:resultados-c2}
+
+No ensaio de isolamento de um seguidor, observou-se que o nó deixou de receber os \textit{heartbeats} do líder, embora o processo do rqlite permanecesse em execução. Esse comportamento caracteriza uma condição de perda de comunicação com o líder, distinta de uma parada ou suspensão do processo (Seção~\ref{sec:variaveis-observadas}). Após o tempo limite de eleição, observou-se a tentativa de eleição do nó isolado em novos termos, sem obtenção de maioria. O resultado ilustra a preservação da consistência: a ausência de comunicação não autoriza o participante a constituir uma liderança válida sozinho. Os dois nós que permanecem comunicantes podem conservar o quórum.
 
 Os ensaios também contemplaram a interrupção de nós e a retomada do serviço. A perda de um seguidor conserva a maioria; a perda do líder exige uma eleição entre os sobreviventes antes da retomada das escritas. Existe, portanto, um intervalo de detecção e eleição: a propriedade de tolerância a uma falha não deve ser interpretada como ausência de qualquer atraso ou requisição malsucedida. A recuperação de um nó requer reconciliar seu log com o líder e aplicar as entradas confirmadas, utilizando transferência de estado quando necessária \cite{Ongaro2014}.
 
 Com a indisponibilidade de dois participantes, resta apenas um nó e o quórum é perdido. Novas escritas não podem ser confirmadas. Eventual leitura local depende da política da aplicação e do nível \texttt{none}, podendo retornar uma versão anterior dos dados \cite{RqliteReadConsistency}. Isso delimita a autonomia do campus: a cópia local preserva acesso potencial ao estado conhecido, mas não oferece escrita independente durante uma partição.
 
-Na avaliação dos resultados, devem ser separados três níveis: acesso funcional pela LAN; consenso e recuperação do banco em laboratório; e continuidade da aplicação entre hospedeiros que representam os campi. A validação deste último nível inclui, além do rqlite, as conexões da API, as notificações e a atualização em tempo real. Os testes isolados desses componentes e a publicação por túnel constituem etapas de preparação, sem substituir o ensaio integrado de falha de um campus.
+\subsection{Três hospedeiros geograficamente separados}
+
+No cenário C4, o painel de falhas descrito na Metodologia executou cinco ações de interrupção, cada uma seguida do retorno do nó, sobre o cluster de três votantes distribuídos entre Blumenau, a AWS e a Azure. A Tabela~\ref{tab:resultados-c4} resume o que os registros mostram em cada uma.
+
+\begin{table}[H]
+    \centering
+    \caption{Ações executadas no cenário C4 e comportamento registrado.}
+    \label{tab:resultados-c4}
+    \small
+    \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.27\textwidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{0.24\textwidth}}
+        \toprule
+        \textbf{Ação} & \textbf{Comportamento registrado} & \textbf{Retorno do nó} \\
+        \midrule
+        Parar o seguidor \texttt{ifc-videira} (líder: \texttt{ifc-blumenau}) & O consenso não foi interrompido; o líder e \texttt{ifc-riodosul} mantiveram a maioria. & Ao ser reiniciado, voltou em cerca de 1,5 s e sincronizou em cerca de 4,8 s. \\
+        Suspender por 15 s o líder \texttt{ifc-blumenau} & Consenso indisponível por cerca de 3,8 s; \texttt{ifc-videira} foi eleito no termo 5, cerca de 4,1 s após a ação. & Voltou como seguidor e sincronizou em cerca de 15,9 s, logo após o fim da suspensão. \\
+        Suspender por 15 s o líder \texttt{ifc-videira} & Consenso indisponível por cerca de 3,7 s; \texttt{ifc-riodosul} foi eleito no termo 6, cerca de 3,9 s após a ação. & Voltou como seguidor e sincronizou em cerca de 16,1 s. \\
+        Suspender por 15 s o líder \texttt{ifc-riodosul} & Consenso indisponível por cerca de 4,3 s; \texttt{ifc-videira} foi eleito no termo 8, cerca de 5,0 s após a ação. & Voltou como seguidor e sincronizou em cerca de 16,0 s. \\
+        Parar o seguidor \texttt{ifc-videira} (líder: \texttt{ifc-riodosul}) & Executada em um período de instabilidade: entre cerca de um minuto antes da parada e dez minutos depois, o painel registrou trocas sucessivas de liderança, do termo 12 ao 25. A causa não foi isolada. & Ao ser reiniciado, sincronizou em cerca de 7,3 s. \\
+        \bottomrule
+    \end{tabularx}
+    \par\vspace{4pt}
+    \small Fonte: Elaborado pelo autor com base nos registros do painel de falhas (2026).
+\end{table}
+
+Os registros atendem aos critérios definidos na Metodologia. A perda de um seguidor não interrompeu o consenso, e a perda do líder levou os dois nós restantes a eleger outro líder em um termo maior, em intervalos da ordem de 4 a 5 segundos. Nesse intervalo, a consulta de teste falhou, o que confirma que a tolerância a uma falha não significa ausência de interrupção (Seção~\ref{sec:limites-progresso}). No terceiro caso de suspensão, o termo passou de 6 para 8, o que indica uma rodada de eleição sem vencedor antes da escolha do novo líder, situação prevista pelo protocolo e resolvida pelo sorteio dos tempos de eleição. Em todos os casos, o nó interrompido voltou como seguidor e alcançou o índice confirmado pelo líder.
+
+A última ação, porém, ocorreu em condições diferentes das anteriores. Cerca de um minuto antes da parada, o painel já registrava perdas momentâneas de liderança, e as trocas de termo continuaram por cerca de dez minutos, inclusive depois do retorno de \texttt{ifc-videira}. Na maior parte dessas trocas, a liderança voltou ao nó de Blumenau, que depende de conexão residencial e tem o maior tempo de ida e volta até os demais. Como o painel também executa em Blumenau, não é possível afirmar, apenas por esses registros, se houve eleições de fato ou instabilidade na conexão desse hospedeiro. A observação indica, no entanto, que a estabilidade da liderança depende da qualidade da comunicação entre os votantes, e não apenas da quantidade de nós ativos. Essa leitura é reforçada pelos registros dos dias seguintes: sem nenhuma ação do painel, a liderança mudou espontaneamente diversas vezes, e o termo passou de 25 para 50 entre 7 e 8 de dezembro de 2026. Em uma rede de longa distância, atrasos ocasionais nos \textit{heartbeats} podem ultrapassar o tempo de eleição e provocar trocas de líder desnecessárias, cada uma acompanhada de um breve intervalo sem confirmação de escritas. Ajustar os tempos de eleição à latência entre os campi e medir a frequência dessas trocas são, portanto, etapas necessárias antes de uma implantação institucional.
+
+Na avaliação dos resultados, devem ser separados três níveis: acesso funcional à aplicação (C1 e C3); consenso e recuperação do banco, observados em C2 e em C4; e continuidade da aplicação completa entre os hospedeiros que representam os campi. A validação deste último nível inclui, além do rqlite, as conexões da API, as notificações e a atualização em tempo real, e não foi realizada neste trabalho.
 
 \section{PLANEJAMENTO DE RECUPERAÇÃO E REMANEJAMENTO DOS NÓS}
 \label{sec:recuperacao-nos}
@@ -295,7 +369,7 @@ Se a maioria for perdida permanentemente, a situação passa a ser de recuperaç
 
 O cenário destacado na Seção~\ref{sec:snapshot-recuperacao} merece um ensaio próprio. Um campus pode permanecer isolado enquanto os demais continuam recebendo alterações. No retorno, sua réplica pode estar suficientemente atrasada para exigir um snapshot, e não apenas as operações recentes. O volume transferido dependerá do estado armazenado e do mecanismo da versão utilizada; não se presume que toda reconexão envolva uma transferência de grande porte.
 
-Para analisar a restrição de banda, propõe-se utilizar como referência idealizada a relação:
+Para analisar a restrição de banda,\footnote{Banda, ou largura de banda, é a quantidade de dados que um enlace de rede consegue transmitir por segundo.} propõe-se utilizar como referência idealizada a relação:
 \begin{equation}
     T_{\mathrm{transf}} \geq \frac{S_{\mathrm{transf}}}{B_{\mathrm{disp}}},
     \label{eq:tempo-transferencia-estado}
@@ -311,7 +385,7 @@ O critério de recuperação proposto inclui confirmar o estado instalado, acomp
 
 Os efeitos de uma falha também precisam ser examinados no caminho entre o usuário e o serviço. Uma requisição enviada a um nó indisponível pode terminar por recusa da conexão, interrupção do transporte ou expiração do tempo de espera. Se o nó que receberia a solicitação não está acessível, ele não pode encaminhá-la ao líder. O encaminhamento de escritas entre um participante disponível e a liderança do rqlite é um mecanismo distinto da escolha de outro endereço pelo cliente \cite{RqliteApi}.
 
-No perfil de publicação por campus descrito neste trabalho, o proxy encaminha as chamadas da API ao backend local. Essa configuração não constitui um balanceamento entre os três domínios experimentais. Da mesma forma, a composição da conexão de banco no backend utiliza um endereço configurado. Assim, a existência de outros membros Raft não deve ser interpretada como troca automática de destino em todas as camadas. O acesso por outra unidade depende de sua disponibilidade e do procedimento de acesso previsto para a aplicação.
+No perfil de publicação por campus descrito neste trabalho, o \textit{proxy}\footnote{\textit{Proxy} é um serviço intermediário que recebe as requisições do navegador e as repassa ao serviço adequado. No Cub's, ele entrega as páginas da interface e encaminha as chamadas de API ao backend do mesmo hospedeiro.} encaminha as chamadas da API ao backend local. Essa configuração não constitui um balanceamento entre os três domínios experimentais. Da mesma forma, a composição da conexão de banco no backend utiliza um endereço configurado. Assim, a existência de outros membros Raft não deve ser interpretada como troca automática de destino em todas as camadas. O acesso por outra unidade depende de sua disponibilidade e do procedimento de acesso previsto para a aplicação.
 
 Na versão 1.1.0 do cliente \texttt{@cubs/rqlite-client} inspecionada no projeto, o transporte usa um tempo limite padrão de 30 segundos, sem que esse valor represente um compromisso de tempo de resposta do sistema completo. No caminho de envio de operações, a biblioteca pode sinalizar \texttt{COMMIT\_UNKNOWN} quando não consegue determinar o resultado de uma escrita. Nesse caminho, não repete automaticamente a operação; as tentativas de verificação de prontidão existentes na biblioteca têm outra finalidade \cite{CubsRqliteClient}.
 
@@ -326,29 +400,187 @@ Como estratégia a investigar, propõem-se tentativas limitadas, com intervalos 
 \section{PROCESSOS DE USO E COORDENAÇÃO ENTRE CAMPI}
 \label{sec:processos-bpm}
 
-A Figura~\ref{fig:bpm-logica-cubs} apresenta o processo de acesso ao workspace, navegação e consulta ou alteração de páginas. A confirmação da escrita é uma etapa distinta da edição na interface, pois depende da decisão do cluster. Os conectores de retomada indicam a continuidade da interação em uma nova execução do fluxo.
+Os fluxogramas desta seção reúnem, em forma de processo, o que foi descrito ao longo do capítulo. O percurso foi dividido em cinco etapas, cada uma em uma figura própria: o acesso e a consulta, a gravação de uma alteração, a replicação da escrita entre os nós, a eleição após a falha do líder e o retorno de um participante. As duas primeiras mostram o processo do ponto de vista do usuário; as três últimas, o que acontece entre os nós do rqlite.
+
+Todas as figuras seguem a mesma convenção. Retângulos azuis representam atividades; losangos amarelos, decisões; retângulos de cantos arredondados em lilás, o início do processo ou a passagem para outra figura; retângulos vermelhos, recusas e falhas; e retângulos verdes, conclusões bem-sucedidas. Os fluxogramas são conceituais e não seguem integralmente a notação BPMN.\footnote{BPMN, sigla de \textit{Business Process Model and Notation}, é uma notação padronizada para diagramas de processo, com símbolos próprios para eventos, tarefas e decisões. Aqui foram usados apenas os símbolos básicos de fluxograma.}
+
+\subsection{Acesso e consulta}
+
+O processo começa quando o usuário acessa o Cub's pelo endereço do campus. Antes de qualquer leitura, a API confirma a identidade e o vínculo com o \textit{workspace}, conforme o modelo de acesso descrito no início deste capítulo. A Figura~\ref{fig:bpm-acesso} mostra esse percurso e a decisão entre consultar e alterar uma página.
 
 \begin{figure}[H]
     \centering
-    \caption{Processo de uso da aplicação e confirmação de alterações.}
-    \label{fig:bpm-logica-cubs}
-    \includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{../../assets/01-bpm-logica-cubs-branco.png}
+    \caption{Processo de acesso, autorização e consulta de uma página.}
+    \label{fig:bpm-acesso}
+    \vspace{6pt}
+    \begin{tikzpicture}[bpm]
+        \node[evt] (i) {Usuário acessa o Cub's no campus};
+        \node[ativ, below=of i] (a) {Autenticar e selecionar o \textit{workspace}};
+        \node[dec, below=of a] (c) {Acesso autorizado?};
+        \node[erro, right=of c] (x) {Informar restrição de acesso};
+        \node[ativ, below=of c] (d) {Abrir uma página da árvore};
+        \node[dec, below=of d] (e) {Operação desejada?};
+        \node[evt, right=of e, text width=5.0cm] (g) {Seguir para a gravação (Figura~\ref{fig:bpm-gravacao})};
+        \node[ativ, below=of e] (r) {Ler conteúdo e propriedades no nível \texttt{strong}};
+        \node[dec, below=of r] (q) {Maioria disponível?};
+        \node[erro, right=of q] (n) {Informar indisponibilidade, sem exibir dado possivelmente antigo};
+        \node[okk, below=of q] (v) {Exibir a página na visualização escolhida};
+        \draw[seta] (i) -- (a);
+        \draw[seta] (a) -- (c);
+        \draw[seta] (c) -- node[rot, above] {Não} (x);
+        \draw[seta] (c) -- node[rot, right] {Sim} (d);
+        \draw[seta] (d) -- (e);
+        \draw[seta] (e) -- node[rot, above] {Alterar} (g);
+        \draw[seta] (e) -- node[rot, right] {Consultar} (r);
+        \draw[seta] (r) -- (q);
+        \draw[seta] (q) -- node[rot, above] {Não} (n);
+        \draw[seta] (q) -- node[rot, right] {Sim} (v);
+    \end{tikzpicture}
     \par\vspace{4pt}
     \small Fonte: Elaborado pelo autor com base no artefato de estudo da arquitetura ATOM.
 \end{figure}
 
-No fluxo de uso, a autorização antecede a manipulação dos dados, e consultar uma página não implica executar uma escrita. A alteração segue um caminho próprio de persistência e confirmação antes de ser comunicada como concluída. Os caminhos de retomada representam novas interações do usuário; não significam que uma requisição interrompida seja automaticamente repetida com segurança.
+A autorização antecede qualquer manipulação dos dados, e consultar uma página não implica executar uma escrita. Como a aplicação lê no nível \texttt{strong}, a consulta também depende da maioria do cluster: em um campus isolado, o usuário recebe um aviso de indisponibilidade em vez de um conteúdo que poderia estar desatualizado. Essa é a escolha discutida na Seção~\ref{sec:cliente-concorrencia}, que privilegia a consistência sobre a disponibilidade também nas leituras.
 
-A Figura~\ref{fig:bpm-raft-campi} detalha as mensagens de replicação, as decisões por maioria, a eleição e a recuperação de participantes.
+\subsection{Gravação de uma alteração}
+
+Quando o usuário altera uma página, a alteração segue um caminho próprio até ser confirmada. A Figura~\ref{fig:bpm-gravacao} mostra esse caminho para um documento de texto, no qual atuam a gravação condicionada à revisão e o identificador de operação descritos na Seção~\ref{sec:cliente-concorrencia}.
 
 \begin{figure}[H]
     \centering
-    \caption{Processo de comunicação Raft e tratamento de eventos entre campi.}
-    \label{fig:bpm-raft-campi}
-    \includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{../../assets/02-bpm-raft-inter-campi-branco.png}
+    \caption{Processo de gravação de uma alteração em um documento de texto.}
+    \label{fig:bpm-gravacao}
+    \vspace{6pt}
+    \begin{tikzpicture}[bpm]
+        \node[evt] (i) {Usuário salva uma alteração};
+        \node[ativ, below=of i] (v) {API do campus confere a permissão e os dados};
+        \node[dec, below=of v] (ok) {Alteração válida?};
+        \node[erro, right=of ok] (e1) {Recusar e exibir o erro ao usuário};
+        \node[ativ, below=of ok] (l) {Montar o lote: atualização condicionada à revisão, guarda e identificador da operação};
+        \node[ativ, below=of l] (s) {Enviar o lote ao rqlite, que o encaminha ao líder};
+        \node[dec, below=of s] (m) {Maioria confirmou?};
+        \node[erro, right=of m] (inc) {Resultado incerto: consultar o identificador antes de repetir};
+        \node[dec, below=of m] (rv) {Revisão ainda era a lida?};
+        \node[erro, right=of rv] (cf) {Conflito: o lote é revertido por inteiro};
+        \node[lado, below=of cf] (mg) {Reler o estado e mesclar com Yjs (até cinco tentativas)};
+        \node[okk, below=of rv] (f) {Confirmar ao usuário e notificar quem está com a página aberta};
+        \draw[seta] (i) -- (v);
+        \draw[seta] (v) -- (ok);
+        \draw[seta] (ok) -- node[rot, above] {Não} (e1);
+        \draw[seta] (ok) -- node[rot, right] {Sim} (l);
+        \draw[seta] (l) -- (s);
+        \draw[seta] (s) -- (m);
+        \draw[seta] (m) -- node[rot, above] {Não} (inc);
+        \draw[seta] (m) -- node[rot, right] {Sim} (rv);
+        \draw[seta] (rv) -- node[rot, above] {Não} (cf);
+        \draw[seta] (cf) -- (mg);
+        \draw[seta] (rv) -- node[rot, right] {Sim} (f);
+        \draw[seta] (mg.east) -- ++(5mm,0) |- node[rot, pos=0.25, right] {nova tentativa} (l.east);
+    \end{tikzpicture}
     \par\vspace{4pt}
     \small Fonte: Elaborado pelo autor com base no artefato de estudo da arquitetura ATOM.
 \end{figure}
 
-O fluxo distingue a perda de um participante da perda da maioria. Uma maioria comunicante pode eleger nova liderança; sem quórum, suspendem-se confirmações de escrita. O retorno exige reconciliar o estado e o log. Esses mecanismos não substituem os ensaios integrados de API, conexões e hospedeiros propostos neste trabalho.
+O fluxo separa duas situações que, para o usuário, parecem semelhantes. Na primeira, o cluster não confirmou a escrita a tempo, e a API não sabe se ela foi aplicada; o identificador da operação permite verificar isso antes de repetir, evitando duplicações. Na segunda, a escrita foi confirmada pelo cluster, mas a guarda detectou que outra pessoa salvou antes; o lote é revertido, e a API relê o estado e mescla as duas alterações. Em nenhum dos casos uma alteração concorrente é sobrescrita sem verificação. As células de propriedades, como registrado na Seção~\ref{sec:cliente-concorrencia}, ainda não passam pela verificação de revisão.
+
+\subsection{Replicação de uma escrita entre os campi}
+
+A etapa ``Enviar o lote ao rqlite'' da Figura~\ref{fig:bpm-gravacao} esconde a coordenação entre os nós. A Figura~\ref{fig:bpm-replicacao} detalha essa etapa: como uma escrita recebida em qualquer campus chega ao líder e se torna uma entrada confirmada do log.
+
+\begin{figure}[H]
+    \centering
+    \caption{Processo de replicação de uma escrita pelo Raft.}
+    \label{fig:bpm-replicacao}
+    \vspace{6pt}
+    \begin{tikzpicture}[bpm]
+        \node[evt] (i) {Um nó recebe uma escrita};
+        \node[dec, below=of i] (lid) {O nó é o líder?};
+        \node[lado, right=of lid] (enc) {Encaminhar a escrita ao líder};
+        \node[ativ, below=of lid] (app) {Líder acrescenta a entrada ao log e envia \textit{AppendEntries} aos seguidores};
+        \node[ativ, below=of app] (seg) {Seguidores gravam a entrada em seus logs e respondem};
+        \node[dec, below=of seg] (maj) {Maioria (2 de 3) gravou?};
+        \node[erro, right=of maj] (no) {Entrada não confirmada: cliente recebe erro ou tempo esgotado};
+        \node[okk, below=of maj] (cm) {Líder confirma a entrada, aplica ao SQLite e responde};
+        \node[okk, below=of cm] (ap) {Seguidores aplicam a entrada ao receber o novo índice de confirmação};
+        \draw[seta] (i) -- (lid);
+        \draw[seta] (lid) -- node[rot, above] {Não} (enc);
+        \draw[seta] (lid) -- node[rot, right] {Sim} (app);
+        \draw[seta] (enc.south) |- (app.east);
+        \draw[seta] (app) -- (seg);
+        \draw[seta] (seg) -- (maj);
+        \draw[seta] (maj) -- node[rot, above] {Não} (no);
+        \draw[seta] (maj) -- node[rot, right] {Sim} (cm);
+        \draw[seta] (cm) -- (ap);
+    \end{tikzpicture}
+    \par\vspace{4pt}
+    \small Fonte: Elaborado pelo autor com base em \textcite{Ongaro2014} e \textcite{RqliteApi}.
+\end{figure}
+
+A confirmação depende de a entrada estar gravada na maioria, e não em todos os nós. Com três votantes, o líder e um seguidor bastam; o terceiro nó aplica a entrada depois, ao receber o novo índice de confirmação. Por isso, um campus lento ou momentaneamente inacessível não impede as escritas dos demais. No cenário C4, essa maioria envolve sempre comunicação de longa distância, o que torna cada confirmação mais demorada do que em uma rede local.
+
+\subsection{Eleição após a falha do líder}
+
+Os ensaios de suspensão do líder relatados na Tabela~\ref{tab:resultados-c4} percorreram o processo da Figura~\ref{fig:bpm-eleicao}. Ele começa quando um seguidor deixa de receber os \textit{heartbeats} que confirmam a existência de um líder.
+
+\begin{figure}[H]
+    \centering
+    \caption{Processo de eleição de um novo líder.}
+    \label{fig:bpm-eleicao}
+    \vspace{6pt}
+    \begin{tikzpicture}[bpm]
+        \node[evt] (i) {Seguidor deixa de receber \textit{heartbeats}};
+        \node[ativ, below=of i] (t) {Aguardar o tempo de eleição, sorteado para cada nó};
+        \node[dec, below=of t] (hb) {Chegou \textit{heartbeat} de um líder válido?};
+        \node[okl, right=of hb] (s) {Permanecer seguidor};
+        \node[ativ, below=of hb] (c) {Tornar-se candidato: novo termo, votar em si e pedir votos (\textit{RequestVote})};
+        \node[dec, below=of c] (v) {Recebeu votos da maioria?};
+        \node[erro, right=of v] (nv) {Nenhum vencedor neste termo};
+        \node[okk, below=of v] (l) {Assumir a liderança e enviar \textit{heartbeats}};
+        \draw[seta] (i) -- (t);
+        \draw[seta] (t) -- (hb);
+        \draw[seta] (hb) -- node[rot, above] {Sim} (s);
+        \draw[seta] (hb) -- node[rot, right] {Não} (c);
+        \draw[seta] (c) -- (v);
+        \draw[seta] (v) -- node[rot, above] {Não} (nv);
+        \draw[seta] (v) -- node[rot, right] {Sim} (l);
+        \draw[seta] (nv.east) -- ++(5mm,0) |- node[rot, pos=0.75, above] {novo sorteio} (t.east);
+    \end{tikzpicture}
+    \par\vspace{4pt}
+    \small Fonte: Elaborado pelo autor com base em \textcite{Ongaro2014} e \textcite{RqliteApi}.
+\end{figure}
+
+O retorno ao sorteio, à direita da figura, explica o salto do termo 6 para o 8 observado em um dos ensaios: houve uma rodada sem vencedor antes da eleição do novo líder. Sem maioria comunicante, esse ciclo se repete sem produzir liderança, e nenhuma escrita é confirmada. Essa é a situação de impasse de coordenação discutida na Seção~\ref{sec:limites-progresso}.
+
+\subsection{Retorno de um participante}
+
+A última etapa trata do nó que volta após uma interrupção, como nos ensaios em que o contêiner foi reiniciado ou retomado. A Figura~\ref{fig:bpm-retorno} mostra os dois caminhos possíveis para que ele alcance o estado do cluster.
+
+\begin{figure}[H]
+    \centering
+    \caption{Processo de retorno e sincronização de um participante.}
+    \label{fig:bpm-retorno}
+    \vspace{6pt}
+    \begin{tikzpicture}[bpm]
+        \node[evt] (i) {Nó interrompido volta a executar};
+        \node[ativ, below=of i] (h) {Retomar como seguidor ao receber \textit{heartbeat} do líder atual};
+        \node[dec, below=of h] (d) {O líder ainda guarda as entradas que faltam?};
+        \node[lado, right=of d] (sn) {Receber e instalar um \textit{snapshot} do estado};
+        \node[ativ, below=of d] (e) {Receber as entradas que faltam};
+        \node[ativ, below=of e] (a) {Aplicar as entradas até alcançar o índice confirmado};
+        \node[okk, below=of a] (f) {Nó sincronizado: o cluster volta a tolerar uma falha};
+        \draw[seta] (i) -- (h);
+        \draw[seta] (h) -- (d);
+        \draw[seta] (d) -- node[rot, right] {Sim} (e);
+        \draw[seta] (d) -- node[rot, above] {Não} (sn);
+        \draw[seta] (sn.south) |- node[rot, pos=0.25, right] {entradas posteriores} (e.east);
+        \draw[seta] (e) -- (a);
+        \draw[seta] (a) -- (f);
+    \end{tikzpicture}
+    \par\vspace{4pt}
+    \small Fonte: Elaborado pelo autor com base em \textcite{Ongaro2014} e \textcite{RqliteApi}.
+\end{figure}
+
+Nos ensaios do cenário C4, as interrupções duraram segundos, e os nós sincronizaram poucos segundos após voltar a executar; os registros do painel, porém, não indicam qual dos dois caminhos foi utilizado. O caminho do \textit{snapshot}, à direita, corresponde ao isolamento prolongado discutido na Seção~\ref{sec:recuperacao-nos} e ainda não foi medido. Enquanto o nó não termina a sincronização, o cluster opera com apenas dois votantes atualizados e não suporta outra falha.
+
+Em conjunto, as cinco figuras mostram que a consistência da ATOM se apoia em duas camadas complementares. O Raft garante que todas as réplicas apliquem as mesmas escritas na mesma ordem e que nada seja confirmado sem maioria; a aplicação garante que escritas concorrentes sobre o mesmo documento não se sobrescrevam sem verificação. A continuidade do acesso, por sua vez, depende da manutenção do quórum e da qualidade da comunicação entre os campi, como mostraram os resultados do cenário C4.
 \clearpage
