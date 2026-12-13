@@ -1,0 +1,86 @@
+#!/bin/sh
+# Agente do painel de falhas: só age sobre UM container rqlite deste host.
+# Uso local:  CUBS_CHAOS_CONTAINER=cubs-rqlite cubs-chaos-agent state
+# Uso remoto: forced command no authorized_keys (lê SSH_ORIGINAL_COMMAND).
+# Verbos: state | stop | start | pause <1-120 s> | unpause
+# Nunca recria, remove ou mexe em volumes: start/stop reaproveitam o container
+# exatamente como o Compose o criou (com overlays e env do cluster).
+set -eu
+die() { printf 'erro: %s\n' "$*" >&2; exit 2; }
+
+container=${CUBS_CHAOS_CONTAINER:-}
+case "$container" in '' | *[!A-Za-z0-9_.-]*) die 'CUBS_CHAOS_CONTAINER ausente ou inválido' ;; esac
+
+if [ -n "${SSH_ORIGINAL_COMMAND+x}" ]; then
+  request=$SSH_ORIGINAL_COMMAND
+else
+  request=$*
+fi
+case "$request" in *[!a-z0-9\ ]*) die 'comando com caracteres não permitidos' ;; esac
+set -f
+# shellcheck disable=SC2086
+set -- $request
+set +f
+verb=${1:-}
+
+if ! docker info >/dev/null 2>&1; then die 'sem acesso ao Docker'; fi
+service=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}}' "$container" 2>/dev/null) ||
+  die "container $container não existe"
+[ "$service" = rqlite ] || die "$container não é o serviço rqlite"
+
+marker=/tmp/cubs-chaos-pause-$container
+state() { docker inspect -f '{{.State.Status}}' "$container"; }
+clear_marker() { rm -f "$marker"; }
+resume_if_paused() {
+  if [ "$(state)" = paused ]; then docker unpause "$container" >/dev/null; fi
+}
+
+case "$verb" in
+  state)
+    [ "$#" = 1 ] || die 'state não recebe argumentos'
+    state
+    ;;
+  stop)
+    [ "$#" = 1 ] || die 'stop não recebe argumentos'
+    clear_marker
+    resume_if_paused
+    docker stop --time 30 "$container" >/dev/null
+    state
+    ;;
+  start)
+    [ "$#" = 1 ] || die 'start não recebe argumentos'
+    clear_marker
+    resume_if_paused
+    docker start "$container" >/dev/null
+    state
+    ;;
+  pause)
+    [ "$#" = 2 ] || die 'pause exige os segundos'
+    seconds=$2
+    case "$seconds" in '' | *[!0-9]*) die 'segundos inválidos' ;; esac
+    [ "$seconds" -ge 1 ] && [ "$seconds" -le 120 ] || die 'pausa deve ter de 1 a 120 s'
+    [ "$(state)" = running ] || die 'só é possível pausar um container em execução'
+    token=$(date +%s%N)-$$
+    printf '%s\n' "$token" >"$marker"
+    docker pause "$container" >/dev/null
+    # Retomada automática no próprio host: funciona mesmo se o painel ou a
+    # Mesh caírem. Só retoma se esta pausa ainda for a vigente.
+    setsid nohup sh -c '
+      sleep "$1"
+      if [ "$(cat "$2" 2>/dev/null)" = "$3" ]; then
+        rm -f "$2"
+        docker unpause "$4" >/dev/null 2>&1 || true
+      fi' cubs-chaos-unpause "$seconds" "$marker" "$token" "$container" \
+      >/dev/null 2>&1 </dev/null &
+    state
+    ;;
+  unpause)
+    [ "$#" = 1 ] || die 'unpause não recebe argumentos'
+    clear_marker
+    resume_if_paused
+    state
+    ;;
+  *)
+    die 'verbo não permitido (use state, stop, start, pause N ou unpause)'
+    ;;
+esac
